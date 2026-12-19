@@ -68,6 +68,7 @@ end
 | Try a single byte immediately | `read_byte_nonblock`, `write_byte_nonblock` |
 | Exchange fixed-width numbers with explicit byte order | `read_bytes`, `read_bytes?`, `write_bytes`, `write_bytes?` |
 | Require an exact transfer | `read_fully`, `write_fully` |
+| Allow an exact transfer to time out without progress | `read_fully?`, `write_fully?` |
 | Accept a partial write | `write_up_to`, `write_nonblock` |
 | Wait for transmission or discard queued bytes | `drain`, `discard` |
 | Wait on one port or several | `Port#wait`, `EventSet` |
@@ -430,11 +431,14 @@ without waiting, use `read_byte_nonblock` (`nil` if no byte is available)
 or `write_byte_nonblock` (`false` if the byte was not accepted). A zero
 byte is valid data.
 
-The optional methods below wait for a complete value. A finite timeout
+The optional methods below wait for a complete transfer. A finite timeout
 returns `nil` or `false` **only if no bytes were transferred**.
 
 | Method | Success | Timeout without progress | Partial timeout |
 | --- | --- | --- | --- |
+| `read_fully?(count)` | `Bytes` | `nil` | Raises with received prefix |
+| `read_fully?(buffer)` | Byte count | `nil` | Raises with progress in the buffer |
+| `write_fully?` | `true` | `false` | Raises with accepted count |
 | `read_byte?` | `UInt8` | `nil` | Not applicable |
 | `read_bytes?` | Decoded number | `nil` | Raises with received prefix |
 | `write_byte?` | `true` | `false` | Not applicable |
@@ -482,10 +486,22 @@ finish and what happens if only part of the input arrives:
 | `read_up_to` | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |
 | `read_bytes` | Complete number or timeout | Raises | Raises with received prefix |
 | `read_fully` | Full request or timeout | Raises | Raises with progress |
+| `read_fully?` | Full request or timeout | `nil` | Raises with progress |
 
 These read timeouts raise `SerialPort::TransferTimeoutError` where indicated.
 By contrast, an expired `deadline.remaining` raises
 `SerialPort::DeadlineExceededError` before the read starts.
+
+If the port might be busy or the device might not reply, use the optional
+forms. Neither retries, and both raise on a partial transfer:
+
+```crystal
+if port.write_fully?("PING", timeout: 100.milliseconds)
+  if reply = port.read_fully?(4, timeout: 1.second)
+    STDOUT.write(reply)
+  end
+end
+```
 
 `write_up_to` waits for the OS to accept all bytes or a timeout.
 `write_nonblock` returns immediately. Both return the accepted byte count.
@@ -536,6 +552,9 @@ configuration, even when there is nothing to write.
 | --- | --- |
 | `read_fully(0)`, `read_available(max: 0)` | Empty slice |
 | `read_nonblock(Bytes.empty)`, `write_fully("")` | `0` |
+| `read_fully?(0)` | Empty slice |
+| `read_fully?(Bytes.empty)` | `0` |
+| `write_fully?("")` | `true` |
 | `read_fully(0, Time::Span::ZERO)` | `ArgumentError` |
 | `apply_config(empty_config)`, `update_config`, `configure` | `SerialPort::ClosedError` |
 
