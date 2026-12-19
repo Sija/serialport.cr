@@ -6,7 +6,7 @@ Crystal bindings for [libserialport](http://sigrok.org/wiki/Libserialport): cros
 
 ### Prerequisites
 
-  * Crystal 1.x (tested with 1.22.1)
+  * Crystal >= 1.19.0 and < 2.0.0
   * libserialport >= 0.1.1
 
 To install the latest libserialport, you can use `homebrew` or `apt-get`, depending on the platform:
