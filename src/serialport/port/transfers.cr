@@ -40,6 +40,21 @@ module SerialPort
       write_fully(Bytes.new(pointerof(byte), 1), timeout)
     end
 
+    # Reads currently queued input without waiting for more bytes. The queue
+    # size is a snapshot; the result may contain fewer bytes. Pass *max* to
+    # limit the allocation, or zero to return an empty slice without I/O.
+    def read_available(max : Int32? = nil) : Bytes
+      if max
+        raise ::ArgumentError.new("Negative byte limit") if max.negative?
+        return Bytes.empty if max.zero?
+      end
+
+      count = bytes_available
+      count = Math.min(count, max) if max
+      return Bytes.empty if count.zero?
+      read_nonblock(count)
+    end
+
     # A short blocking transfer already exhausted the native timeout.
     private def check_transfer(operation : TransferTimeoutError::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil) : Int32
       return transferred if transferred == expected
