@@ -259,7 +259,8 @@ Close ports explicitly or use block-scoped `Port.open`. If the operation and
 cleanup both fail, the library propagates the operation exception and tries
 to log the close failure. A failed close retires that port permanently because the OS may
 already have released its handle. `closed?` includes both reusable closed
-ports and retired ports. When `retired?` is true, construct a fresh port
+ports and retired ports. Use `reopenable?` to identify a reusable closed port.
+When `retired?` is true, construct a fresh port
 to reconnect.
 
 Separate ports may be used concurrently. A shared port permits one reader

@@ -64,6 +64,22 @@ describe SerialPort::Port do
     result.mode.should be_nil
   end
 
+  it "is reopenable only while closed and not retired" do
+    port = TestPort.new
+    port.reopenable?.should be_true
+    port.open
+    port.reopenable?.should be_false
+    port.close
+    port.reopenable?.should be_true
+    port.finalize
+    port.reopenable?.should be_false
+
+    disconnected = DisconnectedPort.new("test")
+    disconnected.open
+    expect_raises(SerialPort::OSError) { disconnected.close }
+    disconnected.reopenable?.should be_false
+  end
+
   it "tracks only the mode of the current open connection" do
     port = TestPort.new
     port.mode.should be_nil

@@ -30,6 +30,11 @@ module SerialPort
       @state.open?
     end
 
+    # Whether this port is closed and can be opened again.
+    def reopenable? : Bool
+      @state.closed?
+    end
+
     # A retired port can never be reopened.
     def retired? : Bool
       @state.close_failed? || @state.finalized?
