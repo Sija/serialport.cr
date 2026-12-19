@@ -92,26 +92,29 @@ module SerialPort
       protected def with_open(mode : Mode, label : String?, &)
         raise UnsupportedOperationError.new("Port is already open") unless open(mode)
         generation = open_generation
+        cleanup = -> { close if same_connection?(generation); nil }
+        with_cleanup("close", label, cleanup) { yield self }
+      end
+
+      private def with_cleanup(action : String, label : String?, cleanup : ->, &)
         failed = false
         begin
-          yield self
+          yield
         rescue ex
           failed = true
           raise ex
         ensure
-          if same_connection?(generation)
-            begin
-              close
-            rescue error
-              raise error unless failed
-              log_close_failure(label, error)
-            end
+          begin
+            cleanup.call
+          rescue error
+            raise error unless failed
+            log_cleanup_failure(action, label, error)
           end
         end
       end
 
-      private def log_close_failure(label : String?, error : ::Exception) : Nil
-        Log.warn(exception: error) { "Failed to close #{label || inspect} while handling another error" }
+      private def log_cleanup_failure(action : String, label : String?, error : ::Exception) : Nil
+        Log.warn(exception: error) { "Failed to #{action} #{label || inspect} while handling another error" }
       rescue
         # Preserve the operation's exception even if the logging backend fails.
       end
