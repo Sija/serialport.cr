@@ -1,5 +1,25 @@
 require "./spec_helper"
 
+private struct TimeoutConverter
+  include SerialPort::Port::Data
+
+  def convert(timeout : Time::Span)
+    timeout_ms(timeout)
+  end
+end
+
+describe SerialPort::Port::Data do
+  it "reserves zero for infinite waits and rounds fractional milliseconds up" do
+    converter = TimeoutConverter.new
+    converter.convert(Time::Span::ZERO).should eq(0_u32)
+    converter.convert(1.nanosecond).should eq(1_u32)
+    converter.convert(1.second + 1.nanosecond).should eq(1001_u32)
+    converter.convert(UInt32::MAX.milliseconds).should eq(UInt32::MAX)
+    expect_raises(ArgumentError) { converter.convert(-1.nanosecond) }
+    expect_raises(ArgumentError) { converter.convert(UInt32::MAX.milliseconds + 1.nanosecond) }
+  end
+end
+
 {% if flag?(:darwin) %}
   @[Link("util")]
   lib LibPTY
@@ -27,13 +47,13 @@ require "./spec_helper"
         port.bluetooth_address.should be_nil
         port.close.should be_false
         port.nonblocking_read(0).should be_empty
-        [0, 1, 65535, 65536, 120000].each do |timeout|
+        [Time::Span::ZERO, 1.nanosecond, 65535.milliseconds, 65536.milliseconds, 2.minutes].each do |timeout|
           port.blocking_read_next(0, timeout).should be_empty
         end
-        port.blocking_write("", 120000).should eq(0)
+        port.blocking_write("", timeout: 2.minutes).should eq(0)
         port.nonblocking_write(Bytes.empty).should eq(0)
         expect_raises(ArgumentError) { port.blocking_read(-1) }
-        expect_raises(ArgumentError) { port.blocking_read(1, -1) }
+        expect_raises(ArgumentError) { port.blocking_read(1, -1.nanosecond) }
         expect_raises(ArgumentError) { port.nonblocking_read("abc".to_slice) }
       end
     end
@@ -45,7 +65,7 @@ require "./spec_helper"
           expect_raises(SerialPort::ArgumentError) { port.{{method.id}} }
         {% end %}
         expect_raises(SerialPort::ArgumentError) { port.nonblocking_write("hello") }
-        expect_raises(SerialPort::ArgumentError) { port.blocking_read_next(1, 120000) }
+        expect_raises(SerialPort::ArgumentError) { port.blocking_read_next(1, timeout: 2.minutes) }
         expect_raises(SerialPort::ArgumentError) { port.parity = :even }
       end
     end
@@ -95,13 +115,13 @@ describe SerialPort::Port do
         snapshot.baudrate.should eq(9600)
         port.config.baudrate.should eq(115200)
         port.flush
-        port.blocking_write(Bytes[1, 0, 2], 1000).should eq(3)
+        port.blocking_write(Bytes[1, 0, 2], 1.second).should eq(3)
         buffer = Bytes.new(8)
-        port.blocking_read(buffer, 250).should eq(3)
+        port.blocking_read(buffer, 250.milliseconds).should eq(3)
         buffer[0, 3].should eq(Bytes[1, 0, 2])
         port.nonblocking_read(buffer).should eq(0)
-        port.blocking_write("OK", 1000).should eq(2)
-        port.blocking_read(2, 1000).should eq("OK".to_slice)
+        port.blocking_write("OK", 1.second).should eq(2)
+        port.blocking_read(2, 1.second).should eq("OK".to_slice)
         raise "finished"
       end
     end

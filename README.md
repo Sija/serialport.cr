@@ -50,7 +50,7 @@ SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
   end
 
   buffer = Bytes.new(1024)
-  count = port.blocking_read_next(buffer, timeout_ms: 500)
+  count = port.blocking_read_next(buffer, timeout: 500.milliseconds)
   STDOUT.write(buffer[0, count])
 end
 ```
@@ -63,12 +63,16 @@ normally. Edit only the snapshot inside the block.
 Read methods accept a byte count and return `Bytes`, or accept a writable
 `Bytes` buffer and return the number of bytes filled. Writes return the number
 of bytes sent. Check for partial transfers. Zero-length operations return
-immediately. A zero timeout waits indefinitely for nonempty blocking operations.
+immediately. Blocking reads and writes take a `Time::Span` timeout. Omitting it
+or passing `Time::Span::ZERO` waits indefinitely for nonempty operations.
+Positive durations round up to whole milliseconds. Negative durations and
+values above `UInt32::MAX.milliseconds` raise `ArgumentError`.
 Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.
 
 ## Migration
 
+- Replace integer timeouts such as `timeout_ms: 500` with `timeout: 500.milliseconds`.
 - Pass enum values or symbol literals such as `port.open(:read_write)`,
   `port.flush(:both)` and `config.parity = :even`. Crystal auto-casts literals.
   For a runtime `Symbol`, convert it explicitly with the corresponding enum,
