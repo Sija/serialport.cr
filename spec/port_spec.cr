@@ -1,5 +1,80 @@
 require "./spec_helper"
 
+{% if flag?(:darwin) %}
+  @[Link("util")]
+  lib LibPTY
+    fun openpty(master : Int32*, slave : Int32*, name : UInt8*, termios : Void*, winsize : Void*) : Int32
+  end
+
+  private def with_pty(&)
+    name = Bytes.new(1024)
+    raise "openpty failed" unless LibPTY.openpty(out master, out slave, name, nil, nil) == 0
+    begin
+      yield String.new(name.to_unsafe)
+    ensure
+      LibC.close(master)
+      LibC.close(slave)
+    end
+  end
+
+  describe SerialPort::Port do
+    it "handles missing metadata and validates buffers before native calls" do
+      with_pty do |name|
+        port = SerialPort::Port.new(name)
+        port.usb_serial.should be_nil
+        port.usb_product.should be_nil
+        port.usb_manufacturer.should be_nil
+        port.bluetooth_address.should be_nil
+        port.close.should be_false
+        port.nonblocking_read(0).should be_empty
+        [0, 1, 65535, 65536, 120000].each do |timeout|
+          port.blocking_read_next(0, timeout).should be_empty
+        end
+        port.blocking_write("", 120000).should eq(0)
+        port.nonblocking_write(Bytes.empty).should eq(0)
+        expect_raises(ArgumentError) { port.blocking_read(-1) }
+        expect_raises(ArgumentError) { port.blocking_read(1, -1) }
+        expect_raises(ArgumentError) { port.nonblocking_read("abc".to_slice) }
+      end
+    end
+
+    it "reports native argument errors for operations on a closed port" do
+      with_pty do |name|
+        port = SerialPort::Port.new(name)
+        {% for method in %w(config handle signals start_break end_break drain input_waiting output_waiting) %}
+          expect_raises(SerialPort::ArgumentError) { port.{{method.id}} }
+        {% end %}
+        expect_raises(SerialPort::ArgumentError) { port.nonblocking_write("hello") }
+        expect_raises(SerialPort::ArgumentError) { port.blocking_read_next(1, 120000) }
+        expect_raises(SerialPort::ArgumentError) { port.parity = :even }
+      end
+    end
+
+    it "keeps the port closed when the PTY lacks modem control" do
+      with_pty do |name|
+        port = SerialPort::Port.new(name)
+        begin
+          port.open(:read_write)
+          port.close.should be_true
+        rescue ex : SerialPort::OSError
+          ex.code.should eq(Errno::ENOTTY.value)
+        end
+        port.closed?.should be_true
+      end
+    end
+  end
+{% end %}
+
+describe SerialPort::Port do
+  it "can read copied ports after releasing the native list" do
+    SerialPort::Port.list.each do |port|
+      port.name.should_not be_empty
+      port.description
+      port.transport
+    end
+  end
+end
+
 # Exercise the configuration block with real native snapshots and no device.
 private class ConfigurationRecorder
   include SerialPort::Port::Configuration
