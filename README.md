@@ -64,6 +64,7 @@ end
 | Read immediately into a buffer or collect queued input | `read_nonblock`, `read_available` |
 | Wait for any input or collect up to a requested size | `read_some`, `read_up_to` |
 | Exchange a single byte | `read_byte`, `read_byte_nonblock`, `write_byte` |
+| Exchange fixed-width numbers with explicit byte order | `read_bytes`, `write_bytes` |
 | Require an exact transfer | `read_fully`, `write_fully` |
 | Accept a partial write | `write_up_to`, `write_nonblock` |
 | Wait for transmission or discard queued bytes | `drain`, `discard` |
@@ -285,7 +286,7 @@ A short transfer raises without retrying. Rescue `SerialPort::TransferFailure`
 to inspect progress for both timeouts and incomplete indefinite transfers.
 Use `error.read?` or `error.write?` to identify the operation. `transferred`,
 `expected` and `remaining` count bytes, not characters. Received bytes remain in the
-buffer, and writes may have partially succeeded. For allocating reads,
+buffer, and writes may have partially succeeded. For allocating reads and `read_bytes`,
 `error.partial` holds just the received bytes, possibly an empty slice.
 For writes, single-byte reads and reads into a caller-provided buffer, it is
 `nil`. Use `error.progress?` to check whether any bytes were transferred.
@@ -321,6 +322,37 @@ values above `UInt32::MAX.milliseconds` raise `ArgumentError`. On Windows,
 retain the entire range.
 Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.
+
+### Binary protocols
+
+`read_bytes` and `write_bytes` transfer one fixed-width number exactly. Both
+require an explicit `IO::ByteFormat`. Supported types are signed and unsigned
+8-, 16-, 32-, 64- and 128-bit integers, plus `Float32` and `Float64`.
+Use a typed literal when writing so its width matches the protocol.
+
+For example, suppose a device accepts a one-byte command followed by a
+little-endian 16-bit record ID. Its reply starts with a little-endian 16-bit
+payload length. Check that length before allocating the payload:
+
+```crystal
+SerialPort::Port.open("/dev/ttyUSB0") do |port|
+  port.configure(baud_rate: 115200, data_bits: 8, parity: :none,
+    stop_bits: 1, flow_control: :none)
+
+  format = IO::ByteFormat::LittleEndian
+  port.write_byte(0x01_u8, timeout: 1.second)
+  port.write_bytes(42_u16, format, timeout: 1.second)
+
+  length = port.read_bytes(UInt16, format, timeout: 1.second)
+  raise "Unexpected frame size: #{length}" if length > 4096
+  payload = port.read_fully(length.to_i, timeout: 1.second)
+  STDOUT.write(payload)
+end
+```
+
+Each transfer has its own one-second timeout, not a shared deadline for
+the exchange. A short typed read raises before decoding. Its `partial`
+contains the bytes received in wire order, not a decoded number.
 
 ### Waiting for events
 
