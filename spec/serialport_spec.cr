@@ -395,6 +395,16 @@ describe SerialPort::Port::Config do
     config.finalize
   end
 
+  it "reads each tracked field once when duplicating and rejects a finalized source" do
+    original = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
+    reads = [] of Symbol
+    original.read_trace = reads
+    original.dup
+    reads.should eq([:baud_rate, :parity, :xon_xoff])
+    original.finalize
+    expect_raises(SerialPort::ClosedError) { original.dup }
+  end
+
   it "duplicates all settings without sharing the allocation" do
     original = SerialPort::Port::Config.new
     original.baud_rate = 9600

@@ -146,7 +146,11 @@ describe SerialPort::Port, "#with_config" do
     expect_raises(SerialPort::ClosedError) { port.with_config(baud_rate: -1) { fail "yielded" } }
     port.open
     expect_raises(ArgumentError) { port.with_config(parity: :invalid) { fail "yielded" } }
-    expect_raises(ArgumentError) { port.with_config(flow_control: :none, rts: :off) { fail "yielded" } }
+    {% for field, value in {rts: :off, cts: :ignore, dtr: :on, dsr: :ignore, xon_xoff: :disabled} %}
+      expect_raises(ArgumentError, "flow_control") do
+        port.with_config(flow_control: :none, {{ field.id }}: {{ value }}) { fail "yielded" }
+      end
+    {% end %}
     port.reads.should eq(0)
     port.configure do
       expect_raises(SerialPort::ConfigurationConflictError) { port.with_config { fail "yielded" } }
