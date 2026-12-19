@@ -77,12 +77,12 @@ describe "serial loopback" do
         config.flow_control = :none
       end
       port.xon_xoff = :in_out
-      snapshot = port.config
+      snapshot = port.read_config
       port.baud_rate = 115200
       snapshot.baud_rate.should eq(9600)
-      port.config.baud_rate.should eq(115200)
+      port.read_config.baud_rate.should eq(115200)
       port.update_config(&.baud_rate=(9600))
-      current = port.config
+      current = port.read_config
       current.baud_rate.should eq(9600)
       current.xon_xoff.should eq(SerialPort::XonXoff::InOut)
       current.data_bits.should eq(snapshot.data_bits)

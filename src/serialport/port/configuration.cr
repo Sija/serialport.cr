@@ -6,7 +6,7 @@ module SerialPort
       @editing_snapshot = false
 
       # A fresh snapshot. Changes take effect only when explicitly applied.
-      def config : Config
+      def read_config : Config
         check_open!
         config = Config.new
         SerialPort.check! LibSerialPort.get_config(self, config)
@@ -27,7 +27,7 @@ module SerialPort
       def configure(& : Config ->) : Nil
         check_config_write!
         generation = open_generation
-        settings = config
+        settings = read_config
         @editing_snapshot = true
         begin
           yield settings

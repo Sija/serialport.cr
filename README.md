@@ -72,7 +72,7 @@ Direct setters such as `port.baud_rate = 9600` take effect immediately.
 Use `configure` for several changes. It reads a fresh snapshot and applies it
 once if the block completes normally.
 
-Each `port.config` call reads a fresh `SerialPort::Port::Config` snapshot. Reuse it to inspect several
+Each `port.read_config` call reads a fresh `SerialPort::Port::Config` snapshot. Reuse it to inspect several
 settings. Calling `port.apply_config(snapshot)` applies the whole snapshot and can
 overwrite changes made since it was read.
 

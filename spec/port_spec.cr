@@ -127,7 +127,7 @@ describe SerialPort::Port do
     {% for method in %w[read_up_to read_some read_nonblock] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(Bytes.new(1)) }
     {% end %}
-    {% for method in %w[config handle signals start_break end_break drain bytes_available bytes_to_write] %}
+    {% for method in %w[read_config handle signals start_break end_break drain bytes_available bytes_to_write] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }} }
     {% end %}
     expect_raises(SerialPort::ClosedError) { port.write_nonblock("hello") }
@@ -202,9 +202,9 @@ describe SerialPort::Port do
 
   it "rejects snapshot reads on closed and retired ports" do
     port = TestPort.new
-    expect_raises(SerialPort::ClosedError) { port.config }
+    expect_raises(SerialPort::ClosedError) { port.read_config }
     port.finalize
-    expect_raises(SerialPort::ClosedError) { port.config }
+    expect_raises(SerialPort::ClosedError) { port.read_config }
   end
 
   it "rejects empty and NUL-containing port names before native lookup" do
@@ -241,7 +241,7 @@ private class ConfigurationRecorder < TestPort
 
   getter reads = 0
 
-  def config : SerialPort::Port::Config
+  def read_config : SerialPort::Port::Config
     @reads += 1
     SerialPort::Port::Config.new
   end
