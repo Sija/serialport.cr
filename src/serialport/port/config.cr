@@ -16,12 +16,12 @@ module SerialPort
         data_bits: {type: Int32, unset: -1},
         parity:    {type: Parity, unset: Parity::Invalid},
         stop_bits: {type: Int32, unset: -1},
-        rts:       {type: RTS, unset: RTS::Invalid},
-        cts:       {type: CTS, unset: CTS::Invalid},
-        dtr:       {type: DTR, unset: DTR::Invalid},
-        dsr:       {type: DSR, unset: DSR::Invalid},
+        rts:       {type: RTS, unset: RTS::Invalid, handshake: true},
+        cts:       {type: CTS, unset: CTS::Invalid, handshake: true},
+        dtr:       {type: DTR, unset: DTR::Invalid, handshake: true},
+        dsr:       {type: DSR, unset: DSR::Invalid, handshake: true},
         # libserialport 0.1.1 leaves XON/XOFF uninitialized on allocation.
-        xon_xoff: {type: XonXoff, unset: XonXoff::Invalid, initialize_unset: true},
+        xon_xoff: {type: XonXoff, unset: XonXoff::Invalid, handshake: true, initialize_unset: true},
       }
 
       # Creates a configuration from the supplied settings. Omitted fields
@@ -63,12 +63,21 @@ module SerialPort
 
       # Reject invalid input before a device error can mask it.
       protected def self.validate_update!(settings : NamedTuple, flow_control : FlowControl?) : Nil
-        if flow_control && (settings[:rts] || settings[:cts] || settings[:dtr] || settings[:dsr] || settings[:xon_xoff])
+        if flow_control && handshake_settings?(settings)
           raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
         end
 
         validate_settings!(settings)
         validate!(:flow_control, flow_control) if flow_control
+      end
+
+      private def self.handshake_settings?(settings : NamedTuple) : Bool
+        {% for field, definition in FIELDS %}
+          {% if definition[:handshake] %}
+            return true if settings[:{{ field.id }}]
+          {% end %}
+        {% end %}
+        false
       end
 
       protected def assign_settings(settings : NamedTuple, flow_control : FlowControl?) : Nil
