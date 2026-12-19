@@ -103,6 +103,33 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { original.with(**copy.to_named_tuple) }
   end
 
+  it "edits an independent copy in assignment order and returns it" do
+    original = SerialPort::Port::Config.new(baud_rate: 9600)
+    original.flow_control = :rts_cts
+    before = original.to_named_tuple
+    variant = original.with do |settings|
+      settings.flow_control = :none
+      settings.rts = :on
+      :ignored
+    end
+    variant.matches?(baud_rate: 9600, rts: :on, cts: :ignore).should be_true
+    original.to_named_tuple.should eq(before)
+  end
+
+  it "leaves the original unchanged if editing the copy raises" do
+    original = SerialPort::Port::Config.new(baud_rate: 9600)
+    error = Exception.new("edit failed")
+    expect_raises(Exception) do
+      original.with do |settings|
+        settings.baud_rate = nil
+        raise error
+      end
+    end.should be(error)
+    original.baud_rate.should eq(9600)
+    original.finalize
+    expect_raises(SerialPort::ClosedError) { original.with { fail "yielded" } }
+  end
+
   it "compares every setting symmetrically, including unspecified values" do
     config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
     copy = config.dup

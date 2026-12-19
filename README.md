@@ -214,6 +214,16 @@ To change a copy, use `fast = defaults.with(baud_rate: 115200, parity: nil)`.
 Omitted settings are copied. Here `parity: nil` clears the setting in `fast`
 so applying it will not change the device’s parity.
 
+When assignment order matters, edit a copy in a block. The block form of
+`with` returns the edited copy and leaves the original unchanged:
+
+```crystal
+variant = defaults.with do |settings|
+  settings.flow_control = :none
+  settings.rts = :on
+end
+```
+
 Use `defaults.merge(overrides)` to build an independent configuration or
 `defaults.merge!(overrides)` to update and return `defaults` in place.
 Only specified settings in `overrides` replace existing values.

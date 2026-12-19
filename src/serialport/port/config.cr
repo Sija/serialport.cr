@@ -135,6 +135,11 @@ module SerialPort
         self.class.new(**settings)
       end
 
+      # Yields an independent copy for editing and returns the copy.
+      def with(& : self ->) : self
+        dup.tap { |copy| yield copy }
+      end
+
       # Returns an independent copy with specified settings from *other* taking precedence.
       def merge(other : Config) : self
         check_usable!
