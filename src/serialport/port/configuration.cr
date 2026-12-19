@@ -13,6 +13,7 @@ module SerialPort
         config
       end
 
+      # Apply all specified settings to the open port. Unspecified fields are unchanged.
       def apply_config(config : Config) : Nil
         check_config_write!
         SerialPort.check! native_apply_config(config)
@@ -22,27 +23,31 @@ module SerialPort
         LibSerialPort.set_config(self, config)
       end
 
+      # Apply a snapshot of the current settings only if the block completes.
       def configure(& : Config ->) : Nil
-        edit_config(snapshot: true) { |settings| yield settings }
-      end
-
-      # Only explicitly assigned fields are applied. Unset fields have
-      # libserialport's ignore values. Use `configure` for flow-control presets
-      # because switching modes depends on the existing RTS and DTR settings.
-      def update_config(& : Config ->) : Nil
-        edit_config(snapshot: false) { |changes| yield changes }
-      end
-
-      private def edit_config(*, snapshot : Bool, & : Config ->) : Nil
         check_config_write!
         generation = open_generation
-        settings = snapshot ? config : Config.new
-        @editing_snapshot = snapshot
+        settings = config
+        @editing_snapshot = true
         begin
           yield settings
         ensure
           @editing_snapshot = false
         end
+        apply_edited_config(settings, generation)
+      end
+
+      # Only specified fields are applied. Use `configure` for flow-control presets
+      # because switching modes depends on the existing RTS and DTR settings.
+      def update_config(& : Config ->) : Nil
+        check_config_write!
+        generation = open_generation
+        changes = Config.new
+        yield changes
+        apply_edited_config(changes, generation)
+      end
+
+      private def apply_edited_config(settings : Config, generation : UInt64) : Nil
         unless same_connection?(generation)
           raise ClosedError.new("Port connection changed while editing configuration")
         end

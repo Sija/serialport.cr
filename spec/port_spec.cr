@@ -299,6 +299,22 @@ describe SerialPort::Port::Configuration do
     applied.baud_rate.should be_nil
   end
 
+  it "allows a snapshot within a partial update without retaining its write guard" do
+    port = ConfigurationRecorder.new
+    port.open(:read_write)
+    port.update_config do |outer|
+      outer.data_bits = 8
+      port.configure do |snapshot|
+        snapshot.baud_rate = 9600
+        expect_raises(SerialPort::ConfigurationConflictError) { port.apply_config(outer) }
+      end
+      port.applied.should_not(be_nil).baud_rate.should eq(9600)
+      port.update_config(&.stop_bits=(1))
+      port.applied.should_not(be_nil).stop_bits.should eq(1)
+    end
+    port.applied.should_not(be_nil).data_bits.should eq(8)
+  end
+
   it "releases the snapshot guard after a failed save" do
     port = ConfigurationRecorder.new
     port.open(:read_write)
