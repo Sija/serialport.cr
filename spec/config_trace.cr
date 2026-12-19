@@ -1,0 +1,28 @@
+require "./spec_helper"
+
+# Track getter and setter invocations for an individual configuration. Reopen the
+# class rather than subclassing it: both supported Crystal versions hit a
+# virtual-type compiler error when a subclass and scoped port configuration
+# are compiled into the same spec binary.
+class SerialPort::Port::Config
+  property read_trace : Array(Symbol)?
+  property write_trace : Array(Symbol)?
+  class_getter allocations = 0
+
+  def_config_keywords :initialize, Nil do |settings|
+    previous_def(**settings)
+    @@allocations += 1
+  end
+
+  {% for field, definition in SerialPort::Port::Config::FIELDS %}
+    def {{ field.id }} : {{ definition[:type] }}?
+      @read_trace.try(&.<<(:{{ field.id }}))
+      previous_def
+    end
+
+    def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
+      @write_trace.try(&.<<(:{{ field.id }}))
+      previous_def
+    end
+  {% end %}
+end
