@@ -3,10 +3,19 @@ module SerialPort
     def self.open(name : String, mode : LibSerialPort::Mode = :read_write, &)
       port = new(name)
       port.open(mode)
+      failed = false
       begin
         yield port
+      rescue ex
+        failed = true
+        raise ex
       ensure
-        port.close
+        begin
+          port.close
+        rescue close_error
+          raise close_error unless failed
+          Log.warn(exception: close_error) { "Failed to close #{name} while handling another error" }
+        end
       end
     end
 
