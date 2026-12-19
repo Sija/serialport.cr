@@ -5,8 +5,8 @@ module SerialPort
   # a registered port invalidates the set. Serialize access to the set and
   # coordinate port ownership for the duration of a wait.
   #
-  # Registration queries (`size`, `empty?`, `includes?`, `events_for`, `[]` and
-  # `[]?`) take O(n) time: any stale connection closes the set and raises
+  # Registration queries (`size`, `empty?`, `includes?`, `events_for`, `[]`,
+  # `[]?` and `fetch`) take O(n) time: any stale connection closes the set and raises
   # `ClosedError`. Prefer `each_registration` to repeated lookups for all ports.
   class EventSet
     private record Registration, port : Port, generation : UInt64, events : Event
@@ -84,7 +84,14 @@ module SerialPort
     # Returns the registered event mask, or raises `KeyError` for an absent
     # port or closed set. A stale registration raises `ClosedError` instead.
     def [](port : Port) : Event
-      self[port]? || raise KeyError.new("Port is not registered")
+      fetch(port) { raise KeyError.new("Port is not registered") }
+    end
+
+    # Returns the registered event mask, or yields *port* to the fallback block
+    # if it is absent or the set is closed. A stale registration raises
+    # `ClosedError` without invoking the block.
+    def fetch(port : Port, &)
+      self[port]? || yield port
     end
 
     # Yields registered ports and their masks in insertion order, not

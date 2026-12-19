@@ -59,6 +59,51 @@ describe SerialPort::EventSet do
     second.close
   end
 
+  it "fetches the registered mask without invoking the fallback" do
+    port = TestPort.new
+    port.open
+    RegistrationSet.open do |set|
+      set.add(port, :rx_ready)
+      set.fetch(port) { fail "Unexpected fallback" }.should eq(SerialPort::Event::RxReady)
+    end
+    port.close
+  end
+
+  it "yields the missing port to a lazy fallback and returns its result" do
+    registered, missing = TestPort.new, TestPort.new
+    registered.open
+    RegistrationSet.open do |set|
+      set.fetch(missing) { SerialPort::Event::None }.should eq(SerialPort::Event::None)
+      set.add(registered, :rx_ready)
+      set.fetch(missing) do |port|
+        port.should be(missing)
+        false
+      end.should be_false
+      set.fetch(missing) { break :done }.should eq(:done)
+      set.size.should eq(1)
+      set.close
+      set.fetch(registered) { nil }.should be_nil
+    end
+    registered.close
+  end
+
+  it "raises on a stale set before invoking the fetch fallback or returning a match" do
+    [true, false].each do |matching|
+      first, stale, missing = TestPort.new, TestPort.new, TestPort.new
+      first.open
+      stale.open
+      RegistrationSet.open do |set|
+        set.add(first, :rx_ready).add(stale, :tx_ready)
+        stale.close
+        expect_raises(SerialPort::ClosedError) do
+          set.fetch(matching ? first : missing) { fail "Unexpected fallback" }
+        end
+        set.closed?.should be_true
+      end
+      first.close
+    end
+  end
+
   it "requires all requested events for the same registered port" do
     port = TestPort.new
     port.open
