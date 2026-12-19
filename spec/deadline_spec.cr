@@ -1,0 +1,53 @@
+require "./spec_helper"
+
+describe SerialPort::Deadline do
+  it "rejects nonpositive durations" do
+    {Time::Span::ZERO, -1.nanosecond, Time::Span::MIN}.each do |duration|
+      expect_raises(ArgumentError, "Deadline duration must be positive") do
+        SerialPort::Deadline.new(duration)
+      end
+    end
+  end
+
+  it "returns the remaining positive duration using one time budget" do
+    duration = 1.hour
+    before = Time.instant
+    deadline = SerialPort::Deadline.new(duration)
+    first = deadline.remaining
+    second = deadline.remaining?.should_not be_nil
+    after = Time.instant
+
+    first.should be <= duration
+    second.should be <= first
+    second.should be >= duration - (after - before)
+    second.should be > Time::Span::ZERO
+    deadline.expired?.should be_false
+  end
+
+  it "supports the largest positive span without overflowing an absolute timestamp" do
+    duration = Time::Span::MAX
+    before = Time.instant
+    deadline = SerialPort::Deadline.new(duration)
+    remaining = deadline.remaining
+    remaining.should be <= duration
+    remaining.should be >= duration - before.elapsed
+  end
+
+  it "never supplies zero or an indefinite timeout after expiration" do
+    duration = 1.nanosecond
+    deadline = SerialPort::Deadline.new(duration)
+    after = Time.instant
+    # Observe the monotonic clock independently rather than depending on an
+    # arbitrary sleep duration or the deadline's own expiration calculation.
+    while after.elapsed < duration
+      Fiber.yield
+    end
+
+    deadline.expired?.should be_true
+    deadline.remaining?.should be_nil
+    expect_raises(IO::TimeoutError, "Deadline exceeded") { deadline.remaining }
+    expect_raises(IO::TimeoutError) do
+      TestPort.new.read_fully(0, timeout: deadline.remaining)
+    end
+  end
+end
