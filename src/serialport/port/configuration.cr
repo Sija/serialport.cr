@@ -57,11 +57,36 @@ module SerialPort
     # Applies non-nil settings to a fresh snapshot. A flow-control preset cannot
     # be combined with individual handshake settings. Empty updates skip I/O.
     def_config_keywords :configure, Nil, flow_control: true do |settings|
+      validate_snapshot_update!(settings, flow_control)
+      return if flow_control.nil? && settings.values.all?(Nil)
+      edit_snapshot { |snapshot| assign_settings(snapshot, settings, flow_control) }
+    end
+
+    # Temporarily applies settings, yields this port and returns the block result.
+    # Restores known settings on the original connection only, even after errors.
+    # Without overrides, only changes made inside the block are temporary.
+    def_config_keywords :with_config, flow_control: true, scoped: true do |settings|
+      validate_snapshot_update!(settings, flow_control)
+      generation = open_generation
+      original = read_config
+      unless flow_control.nil? && settings.values.all?(Nil)
+        temporary = original.dup
+        assign_settings(temporary, settings, flow_control)
+      end
+
+      cleanup = -> { apply_config(original) if same_connection?(generation); nil }
+      # Applying can fail after modifying the device, so include it in the scope.
+      with_cleanup("restore configuration on", nil, cleanup) do
+        apply_edited_config(temporary, generation) if temporary
+        yield self
+      end
+    end
+
+    private def validate_snapshot_update!(settings, flow_control : FlowControl?) : Nil
       check_config_write!
-      if flow_control && (rts || cts || dtr || dsr || xon_xoff)
+      if flow_control && (settings[:rts] || settings[:cts] || settings[:dtr] || settings[:dsr] || settings[:xon_xoff])
         raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
       end
-      return if flow_control.nil? && settings.values.all?(Nil)
 
       # Reject invalid input before a device error can mask it.
       {% for field in Config::FIELDS.keys %}
@@ -70,15 +95,15 @@ module SerialPort
         end
       {% end %}
       Config.validate!(:flow_control, flow_control) if flow_control
+    end
 
-      edit_snapshot do |snapshot|
-        {% for field in Config::FIELDS.keys %}
-          if value = settings[:{{ field.id }}]
-            snapshot.{{ field.id }} = value
-          end
-        {% end %}
-        snapshot.flow_control = flow_control if flow_control
-      end
+    private def assign_settings(snapshot : Config, settings, flow_control : FlowControl?) : Nil
+      {% for field in Config::FIELDS.keys %}
+        if value = settings[:{{ field.id }}]
+          snapshot.{{ field.id }} = value
+        end
+      {% end %}
+      snapshot.flow_control = flow_control if flow_control
     end
 
     # Applies only the specified settings without reading a snapshot.

@@ -59,6 +59,7 @@ end
 | Discover ports with metadata | `Port.each`, `Port.find` |
 | Open for the duration of a block | `Port.open { ... }` |
 | Read or edit a snapshot | `read_config`, `configure` |
+| Temporarily change settings | `with_config { ... }` |
 | Apply independent changes or reusable settings | `update_config`, `apply_config` |
 | Verify requested settings | `Config#matches?` |
 | Read immediately into a buffer or collect queued input | `read_nonblock`, `read_available` |
@@ -140,7 +141,7 @@ Crystal auto-casts symbol literals such as `config.parity = :even`. For a
 runtime symbol, use `config.parity = SerialPort::Parity.parse(value.to_s)`.
 
 Inside `configure`, edit the yielded snapshot. Direct port setters, `apply_config`,
-and nested `configure` or `update_config` calls on that connection raise
+and nested `configure`, `with_config` or `update_config` calls on that connection raise
 `SerialPort::ConfigurationConflictError` before writing. Otherwise the
 outer snapshot could silently overwrite the intervening change. This guard
 only applies to the original connection. A replacement connection can be
@@ -216,6 +217,28 @@ if the block raises. Closing or reopening the port during a block raises
 `SerialPort::ClosedError` when the block completes. A native failure can
 leave some settings applied. Read a fresh snapshot before deciding how to
 recover.
+
+### Temporary settings
+
+Use `with_config` to change settings for one operation. It accepts the same
+keywords as `configure`, yields the open port and returns the block result:
+
+```crystal
+reply = port.with_config(baud_rate: 9600, parity: :even) do |connection|
+  connection.read_byte(timeout: 1.second)
+end
+```
+
+Each scope reads one snapshot. Nested scopes restore the enclosing settings.
+Without keywords, `with_config` temporarily scopes changes made inside the
+block. Serialize access throughout the scope: restoration can overwrite
+other changes to that connection.
+
+Restoration is best effort, not a transaction. The port attempts to reapply
+known settings on exit, even if the initial write partially failed. It cannot
+restore unspecified fields or a connection that was closed or replaced.
+A restoration failure propagates after a successful operation. If both fail,
+the original error propagates and the cleanup error is logged.
 
 ### Transport and signals
 
