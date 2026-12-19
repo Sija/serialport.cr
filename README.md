@@ -38,7 +38,7 @@ dependencies:
 ```crystal
 require "serialport"
 
-SerialPort::Port.each { |port| puts port.name }
+SerialPort::Port.names.each { |name| puts name }
 
 SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
   port.configure(baud_rate: 115200, data_bits: 8, parity: :none,
@@ -56,9 +56,13 @@ Without a block, it returns an open port that you must close. `Port.new`
 returns a closed port. Use `port.open?` to check its state. `port.mode` reports
 the current access mode, not readiness, and is `nil` when closed.
 
-`Port.each` yields independent, closed ports. Use `Port.to_a` for an array,
-`Port.map(&.name)` for names or `Port.find(&.transport.usb?)` to stop at the
-first USB port. Open a discovered port for the duration of a block:
+Use `Port.names`, `Port.size` or `Port.empty?` to discover devices without copying
+native port descriptors. Each call obtains a fresh list. If you need both
+names and a count, use `names = SerialPort::Port.names` and `names.size`.
+
+`Port.each` yields independent, closed ports. Use `Port.to_a` for an array or
+`Port.find(&.transport.usb?)` to stop at the first USB port. Open a discovered
+port for the duration of a block:
 
 ```crystal
 if device = SerialPort::Port.find(&.transport.usb?)
@@ -128,8 +132,16 @@ To verify only the requested settings, use `port.read_config.matches?(settings)`
 Unspecified fields in `settings` are ignored, but an unspecified value in the
 device snapshot does not match a requested value.
 
-Use `settings.to_named_tuple` to compare values or pass them to
-`port.update_config(**values)`. When all settings are unspecified,
+Inspecting a configuration shows its lifetime, not its settings. To debug
+the current device settings, read a snapshot explicitly:
+
+```crystal
+values = port.read_config.to_named_tuple
+pp values
+```
+
+You can compare these values or pass them to `port.update_config(**values)`.
+When all settings are unspecified,
 `settings.empty?` is true. Both `apply_config` and `update_config` still
 validate the connection but skip the native write.
 

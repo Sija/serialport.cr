@@ -130,6 +130,7 @@ module SerialPort
       end
 
       # Shows whether the native allocation is still owned, without reading it.
+      # Use `pp config.to_named_tuple` to inspect the settings explicitly.
       def inspect(io : IO) : Nil
         io << "#<" << self.class << " finalized=" << @ptr.null? << '>'
       end
