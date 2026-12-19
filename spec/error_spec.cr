@@ -30,16 +30,16 @@ describe SerialPort::TransferFailure do
 
   it "rejects inconsistent progress metadata in both transfer failures" do
     {% for type in [SerialPort::TransferTimeoutError, SerialPort::IncompleteTransferError] %}
-      expect_raises(ArgumentError) { {{ type }}.new(:read, 0, 0) }
-      expect_raises(ArgumentError) { {{ type }}.new(:read, 0, -1) }
-      expect_raises(ArgumentError) { {{ type }}.new(:read, -1, 2) }
-      expect_raises(ArgumentError) { {{ type }}.new(:write, 2, 2) }
-      expect_raises(ArgumentError) { {{ type }}.new(:write, 3, 2) }
-      expect_raises(ArgumentError) { {{ type }}.new(:write, 1, 2, Bytes[1]) }
-      expect_raises(ArgumentError) { {{ type }}.new(:write, 0, 2, Bytes.empty) }
-      expect_raises(ArgumentError) { {{ type }}.new(:read, 1, 2, Bytes.empty) }
-      expect_raises(ArgumentError) { {{ type }}.new(:read, 0, 2, Bytes[1]) }
-      expect_raises(ArgumentError) { {{ type }}.new(SerialPort::TransferFailure::Operation.new(99), 0, 2) }
+      expect_raises(ArgumentError, "Expected byte count must be positive") { {{ type }}.new(:read, 0, 0) }
+      expect_raises(ArgumentError, "Expected byte count must be positive") { {{ type }}.new(:read, 0, -1) }
+      expect_raises(ArgumentError, "Transferred byte count must be nonnegative and less than expected") { {{ type }}.new(:read, -1, 2) }
+      expect_raises(ArgumentError, "Transferred byte count must be nonnegative and less than expected") { {{ type }}.new(:write, 2, 2) }
+      expect_raises(ArgumentError, "Transferred byte count must be nonnegative and less than expected") { {{ type }}.new(:write, 3, 2) }
+      expect_raises(ArgumentError, "Write failures cannot include partial read data") { {{ type }}.new(:write, 1, 2, Bytes[1]) }
+      expect_raises(ArgumentError, "Write failures cannot include partial read data") { {{ type }}.new(:write, 0, 2, Bytes.empty) }
+      expect_raises(ArgumentError, "Partial byte count must match transferred count") { {{ type }}.new(:read, 1, 2, Bytes.empty) }
+      expect_raises(ArgumentError, "Partial byte count must match transferred count") { {{ type }}.new(:read, 0, 2, Bytes[1]) }
+      expect_raises(ArgumentError, "Invalid transfer operation") { {{ type }}.new(SerialPort::TransferFailure::Operation.new(99), 0, 2) }
 
       {{ type }}.new(:read, 0, 2, Bytes.empty).partial.should eq(Bytes.empty)
       {{ type }}.new(:read, 1, 2, Bytes[1]).partial.should eq(Bytes[1])
