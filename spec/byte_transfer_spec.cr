@@ -2,6 +2,7 @@ require "./spec_helper"
 
 private class ByteTransferPort < TestPort
   property received : UInt8? = nil
+  property read_error : Exception?
   property? accepts_write = true
   getter read_timeouts = [] of Time::Span?
   getter write_timeouts = [] of Time::Span?
@@ -15,6 +16,9 @@ private class ByteTransferPort < TestPort
 
   def read_up_to(buffer : Bytes, timeout : Time::Span? = nil) : Int32
     read_timeouts << timeout
+    if error = read_error
+      raise error
+    end
     read_one(buffer)
   end
 
@@ -62,6 +66,35 @@ describe SerialPort::Port, "single-byte transfers" do
     port.read_timeouts.should eq([1.second])
   end
 
+  it "returns an optional byte after one finite wait" do
+    port = ByteTransferPort.new
+    port.read_byte?(timeout: 100.milliseconds).should be_nil
+    port.received = 0_u8
+    port.read_byte?(100.milliseconds).should eq(0_u8)
+    port.received = 255_u8
+    port.read_byte?.should eq(255_u8)
+    port.read_timeouts.should eq([100.milliseconds, 100.milliseconds, nil])
+    port.nonblocking_reads.should eq(0)
+  end
+
+  it "rejects a short indefinite optional byte read" do
+    port = ByteTransferPort.new
+    error = expect_raises(SerialPort::IncompleteTransferError) { port.read_byte? }
+    error.read?.should be_true
+    error.transferred.should eq(0)
+    error.expected.should eq(1)
+    error.partial.should_not(be_nil).should be_empty
+    port.read_timeouts.should eq([nil])
+  end
+
+  it "does not swallow native errors from an optional byte read" do
+    port = ByteTransferPort.new
+    error = SerialPort::OSError.new("Disconnected", 5)
+    port.read_error = error
+    expect_raises(SerialPort::OSError) { port.read_byte?(1.second) }.should be(error)
+    port.read_timeouts.should eq([1.second])
+  end
+
   it "returns nil only when no byte is immediately available" do
     port = ByteTransferPort.new
     port.read_byte_nonblock.should be_nil
@@ -96,7 +129,11 @@ describe SerialPort::Port, "single-byte transfers" do
     port = TestPort.new
     expect_raises(ArgumentError, "Zero timeout") { port.read_byte(Time::Span::ZERO) }
     expect_raises(ArgumentError, "Negative timeout") { port.write_byte(1_u8, -1.millisecond) }
+    expect_raises(ArgumentError, "Zero timeout") { port.read_byte?(Time::Span::ZERO) }
+    expect_raises(ArgumentError, "Negative timeout") { port.read_byte?(-1.millisecond) }
     expect_raises(SerialPort::ClosedError) { port.read_byte }
+    expect_raises(SerialPort::ClosedError) { port.read_byte? }
+    expect_raises(SerialPort::ClosedError) { port.read_byte?(1.second) }
     expect_raises(SerialPort::ClosedError) { port.read_byte_nonblock }
     expect_raises(SerialPort::ClosedError) { port.write_byte(1_u8) }
   end
