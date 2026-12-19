@@ -19,9 +19,7 @@ module SerialPort
         port.same?(candidate)
       end
 
-      def includes?(requested : Event) : Bool
-        events.includes?(requested)
-      end
+      delegate includes?, to: @events
     end
 
     @ptr : LibSerialPort::EventSet*
