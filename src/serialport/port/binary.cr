@@ -30,10 +30,9 @@ module SerialPort
       # Encodes one fixed-width number in the specified byte order and writes
       # all its bytes. Use `drain` to wait for transmission.
       def write_bytes(value : {{ type }}, format : IO::ByteFormat, timeout : Time::Span? = nil) : Nil
-        raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
-        buffer = raw.to_slice
-        format.encode(value, buffer)
-        write_fully(buffer, timeout)
+        unless write_bytes?(value, format, timeout)
+          raise_transfer_failure(:write, 0, sizeof({{ type }}), timeout)
+        end
       end
 
       # Encodes and writes one fixed-width number. Returns false only if a finite
