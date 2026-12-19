@@ -126,6 +126,26 @@ describe SerialPort::Port, "#write_bytes" do
     end
   end
 
+  it "writes numbers using the width inferred for their literal type" do
+    port = BinaryPort.new
+    format = IO::ByteFormat::BigEndian
+
+    port.write_bytes(1, format)
+    port.output.should eq(Bytes[0, 0, 0, 1])
+
+    port.write_bytes(1_u8, format)
+    port.output.should eq(Bytes[1])
+
+    port.write_bytes(1_u16, format)
+    port.output.should eq(Bytes[0, 1])
+
+    port.write_bytes(1.0, format)
+    port.output.should eq(Bytes[0x3f, 0xf0, 0, 0, 0, 0, 0, 0])
+
+    port.write_bytes(1.0_f32, format)
+    port.output.should eq(Bytes[0x3f, 0x80, 0, 0])
+  end
+
   it "reports accepted bytes and never retries a short write" do
     port = BinaryPort.new
     port.limit = 1
