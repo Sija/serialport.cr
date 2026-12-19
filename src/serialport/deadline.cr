@@ -50,6 +50,17 @@ module SerialPort
       remaining?.nil?
     end
 
+    # Shows the budget and its remaining time, or expiration if exhausted.
+    def inspect(io : IO) : Nil
+      io << "#<" << self.class << " duration=" << duration
+      if left = remaining?
+        io << " remaining=" << left
+      else
+        io << " expired=true"
+      end
+      io << '>'
+    end
+
     private def positive_remaining(elapsed : Time::Span) : Time::Span?
       left = duration - elapsed
       left if left.positive?

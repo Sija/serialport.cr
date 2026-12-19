@@ -84,6 +84,23 @@ describe SerialPort::Deadline do
     remaining.should be >= duration - before.elapsed
   end
 
+  it "inspects the budget and remaining time without exposing the clock timestamp" do
+    deadline = SerialPort::Deadline.new(1.hour)
+    inspection = deadline.inspect
+    inspection.should start_with("#<SerialPort::Deadline duration=#{deadline.duration} remaining=")
+    inspection.should end_with(">")
+    inspection.should_not contain("Time::Instant")
+  end
+
+  it "inspects an expired budget without raising" do
+    duration = 1.nanosecond
+    deadline = SerialPort::Deadline.new(duration)
+    while deadline.elapsed < duration
+      Fiber.yield
+    end
+    deadline.inspect.should eq("#<SerialPort::Deadline duration=#{duration} expired=true>")
+  end
+
   it "captures immutable timing metadata when the shared budget expires" do
     duration = 1.nanosecond
     deadline = SerialPort::Deadline.new(duration)
