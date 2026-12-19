@@ -109,11 +109,6 @@ module SerialPort
       SerialPort.check! LibSerialPort.set_config_xon_xoff(self, xon_xoff)
     end
 
-    def flowcontrol : LibSerialPort::FlowControl
-      SerialPort.check! LibSerialPort.get_config_flowcontrol(self, out flowcontrol)
-      flowcontrol
-    end
-
     def flowcontrol=(flowcontrol : Symbol) : Void
       flowcontrol = LibSerialPort::FlowControl.parse(flowcontrol.to_s)
       SerialPort.check! LibSerialPort.set_config_flowcontrol(self, flowcontrol)
