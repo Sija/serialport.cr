@@ -9,7 +9,7 @@ module SerialPort
 
     # Yields independent, closed ports. The native list is released on early exit.
     def self.each(& : Port ->) : Nil
-      SerialPort.check! LibSerialPort.list_ports(out list)
+      list = native_list_ports
       begin
         i = 0
         while port = list[i]
@@ -17,8 +17,17 @@ module SerialPort
           i += 1
         end
       ensure
-        LibSerialPort.free_port_list(list)
+        native_free_port_list(list)
       end
+    end
+
+    private def self.native_list_ports : LibSerialPort::Port**
+      SerialPort.check! LibSerialPort.list_ports(out list)
+      list
+    end
+
+    private def self.native_free_port_list(list : LibSerialPort::Port**) : Nil
+      LibSerialPort.free_port_list(list)
     end
 
     # Copy the port identity, never the open handle.

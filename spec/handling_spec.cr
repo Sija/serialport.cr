@@ -13,6 +13,31 @@ private class NamedTestPort < TestPort
   end
 end
 
+private class EnumerationPort < TestPort
+  class_getter releases = 0
+  class_getter copies = 0
+  getter name : String
+
+  def initialize(port : LibSerialPort::Port*)
+    super()
+    @name = "port-#{port.address}"
+    @@copies += 1
+  end
+
+  private def self.native_list_ports : LibSerialPort::Port**
+    # Fake handles are opaque and are never passed to native functions.
+    list = Pointer(LibSerialPort::Port*).malloc(3)
+    list[0] = Pointer(LibSerialPort::Port).new(1_u64)
+    list[1] = Pointer(LibSerialPort::Port).new(2_u64)
+    list[2] = Pointer(LibSerialPort::Port).null
+    list
+  end
+
+  private def self.native_free_port_list(list : LibSerialPort::Port**) : Nil
+    @@releases += 1
+  end
+end
+
 describe SerialPort::Port do
   it "inspects the port state without consulting a native descriptor" do
     port = TestPort.new
@@ -39,8 +64,34 @@ describe SerialPort::Port do
   end
 
   it "allows a copied port to escape early enumeration" do
-    first = SerialPort::Port.each { |port| break port }
-    first.try(&.name.should_not be_empty)
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    first = EnumerationPort.each { |port| break port }
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies + 1)
+    first.should_not(be_nil).name.should eq("port-1")
+  end
+
+  it "releases the native list even when the enumeration block raises" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    original = Exception.new("stop enumeration")
+    failure = expect_raises(Exception) do
+      EnumerationPort.each { raise original }
+    end
+    failure.should be(original)
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies + 1)
+  end
+
+  it "collects independent ports in native list order" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    ports = EnumerationPort.list
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies + 2)
+    ports.map(&.name).should eq(["port-1", "port-2"])
+    ports.all?(&.closed?).should be_true
   end
 
   it "retires a failed handle without retrying close or permitting stale I/O" do
