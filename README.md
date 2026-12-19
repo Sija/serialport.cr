@@ -130,6 +130,20 @@ if the block raises. Closing or reopening the port during a block raises
 leave some settings applied. Read a fresh snapshot before deciding how to
 recover.
 
+### Transport and signals
+
+Use `port.transport.usb?`, `port.transport.bluetooth?` or
+`port.transport.native?` to identify the transport without opening the port.
+On an open port, query the input lines once to check several flags from
+the same snapshot:
+
+```crystal
+signals = port.signals
+puts "Ready" if signals.cts? && signals.dsr?
+puts "Carrier detected" if signals.dcd?
+puts "Ringing" if signals.ri?
+```
+
 ### Break conditions
 
 Use `port.send_break(100.milliseconds)` for a timed break. The duration
