@@ -69,6 +69,37 @@ describe SerialPort::EventSet do
     port.close
   end
 
+  it "fetches the registered mask or the eager default" do
+    registered, missing = TestPort.new, TestPort.new
+    registered.open
+    RegistrationSet.open do |set|
+      set.fetch(missing, :none).should eq(SerialPort::Event::None)
+      set.add(registered, :rx_ready)
+      set.fetch(registered, :tx_ready).should eq(SerialPort::Event::RxReady)
+      set.fetch(missing, SerialPort::Event::Error).should eq(SerialPort::Event::Error)
+      set.close
+      set.fetch(registered, :tx_ready).should eq(SerialPort::Event::TxReady)
+    end
+    registered.close
+  end
+
+  it "rejects a stale set instead of returning the eager default or a match" do
+    [true, false].each do |matching|
+      first, stale, missing = TestPort.new, TestPort.new, TestPort.new
+      first.open
+      stale.open
+      RegistrationSet.open do |set|
+        set.add(first, :rx_ready).add(stale, :tx_ready)
+        stale.close
+        expect_raises(SerialPort::ClosedError) do
+          set.fetch(matching ? first : missing, :none)
+        end
+        set.closed?.should be_true
+      end
+      first.close
+    end
+  end
+
   it "yields the missing port to a lazy fallback and returns its result" do
     registered, missing = TestPort.new, TestPort.new
     registered.open

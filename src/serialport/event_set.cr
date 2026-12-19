@@ -87,6 +87,12 @@ module SerialPort
       fetch(port) { raise KeyError.new("Port is not registered") }
     end
 
+    # Returns the registered event mask, or *default* if the port is absent
+    # or the set is closed. A stale registration raises `ClosedError` instead.
+    def fetch(port : Port, default : Event) : Event
+      self[port]? || default
+    end
+
     # Returns the registered event mask, or yields *port* to the fallback block
     # if it is absent or the set is closed. A stale registration raises
     # `ClosedError` without invoking the block.
