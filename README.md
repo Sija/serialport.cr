@@ -67,6 +67,10 @@ if device = SerialPort::Port.find(&.transport.usb?)
 end
 ```
 
+Without a block, `port.open(mode)` returns `false` if already open, even when
+the requested mode differs. It never changes the current mode. Close and
+reopen the port to switch modes.
+
 A scoped open rejects an already-open port and closes only the connection
 it opened. If you close and reopen the device inside the block, you own the
 replacement connection.
@@ -306,10 +310,10 @@ Rescue `SerialPort::Failure` to handle both `SerialPort::Error` and
 - Exact transfers raise `SerialPort::TransferTimeoutError` on timeout or `IO::Error` if an
   indefinite transfer returns an unexpected short count.
 - Rescue `SerialPort::Error` for port state and native errors, or a specific subclass:
-  - `SerialPort::ClosedError` for operations requiring an open device or a
-    usable event set.
-  - `SerialPort::ConfigurationConflictError` for conflicting writes inside
-    `configure`.
+  - `SerialPort::InvalidStateError` for a scoped open on an open port or
+    conflicting break operations. Its subclasses include `ClosedError` for
+    unusable connections or event sets and `ConfigurationConflictError` for
+    conflicting writes during snapshot editing.
   - `SerialPort::UnsupportedOperationError` for operations the wrapper
     disallows, such as duplicating an event set.
   - `SerialPort::NativeError` for libserialport failures, including

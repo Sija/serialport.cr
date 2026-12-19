@@ -78,7 +78,8 @@ module SerialPort
       !open?
     end
 
-    # Opens the device synchronously. Returns `false` if already open.
+    # Opens the device synchronously. Returns `false` if already open,
+    # leaving the current mode unchanged even if *mode* differs.
     def open(mode : Mode = :read_write) : Bool
       SerialPort.validate_flags!(mode, "Invalid port mode")
       return false if open?
