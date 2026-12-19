@@ -23,21 +23,22 @@ module SerialPort
 
     # Reads one byte, raising `TransferTimeoutError` on timeout.
     def read_byte(timeout : Time::Span? = nil) : UInt8
-      byte = 0_u8
-      read_fully(Bytes.new(pointerof(byte), 1), timeout)
-      byte
+      buffer = StaticArray[0_u8]
+      read_fully(buffer.to_slice, timeout)
+      buffer[0]
     end
 
     # Reads one byte immediately, or returns nil when none is available.
     def read_byte_nonblock : UInt8?
-      byte = 0_u8
-      byte if read_nonblock(Bytes.new(pointerof(byte), 1)).positive?
+      buffer = StaticArray[0_u8]
+      buffer[0] if read_nonblock(buffer.to_slice).positive?
     end
 
     # Writes one byte, raising `TransferTimeoutError` on timeout.
     # Use `drain` to wait for transmission.
     def write_byte(byte : UInt8, timeout : Time::Span? = nil) : Nil
-      write_fully(Bytes.new(pointerof(byte), 1), timeout)
+      buffer = StaticArray[byte]
+      write_fully(buffer.to_slice, timeout)
     end
 
     # Reads currently queued input without waiting for more bytes. The queue
