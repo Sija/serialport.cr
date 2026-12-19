@@ -66,7 +66,7 @@ describe SerialPort::Port do
     port = TestPort.new
     port.inspect.should eq("#<TestPort state=Closed>")
     port.open
-    port.inspect.should eq("#<TestPort state=Open>")
+    port.inspect.should eq("#<TestPort state=Open mode=ReadWrite>")
     port.finalize
     port.inspect.should eq("#<TestPort state=Finalized>")
   end

@@ -102,6 +102,19 @@ private class ScopedBreakPort < TestPort
 end
 
 describe SerialPort::Port do
+  it "inspects the local mode and break ownership only while open" do
+    port = ScopedBreakPort.new
+    port.open(:write)
+    port.with_break do
+      port.inspect.should end_with(" state=Open mode=Write break=Scoped>")
+    end
+    port.inspect.should end_with(" state=Open mode=Write>")
+    port.start_break
+    port.inspect.should end_with(" state=Open mode=Write break=Manual>")
+    port.close
+    port.inspect.should end_with(" state=Closed>")
+  end
+
   it "reports the tracked break state only for the current open connection" do
     port = ScopedBreakPort.new
     port.break_active?.should be_false

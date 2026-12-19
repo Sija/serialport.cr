@@ -7,7 +7,10 @@ module SerialPort
 
     # Shows local lifecycle state without querying the device.
     def inspect(io : IO) : Nil
-      io << "#<" << self.class << " state=" << @state << '>'
+      io << "#<" << self.class << " state=" << @state
+      io << " mode=" << @mode if open?
+      io << " break=" << @break_state if break_active?
+      io << '>'
     end
 
     # Returns a borrowed pointer. Keep this port alive and never free the pointer.
