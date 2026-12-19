@@ -1,6 +1,6 @@
 module SerialPort
   class Port
-    private def read_bytes(count : Int32, & : Bytes -> Int32) : Bytes
+    private def perform_read(count : Int32, & : Bytes -> Int32) : Bytes
       raise ::ArgumentError.new("Negative byte count") if count.negative?
       return Bytes.empty if count.zero?
       check_open!
@@ -8,14 +8,14 @@ module SerialPort
       buffer[0, SerialPort.check!(yield buffer)]
     end
 
-    private def read_bytes(buffer : Bytes, & : Bytes -> Int32) : Int32
+    private def perform_read(buffer : Bytes, & : Bytes -> Int32) : Int32
       return 0 if buffer.empty?
       raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
       check_open!
       SerialPort.check!(yield buffer)
     end
 
-    private def write_bytes(data : String | Bytes, & : UInt8*, LibC::SizeT -> Int32) : Int32
+    private def perform_write(data : String | Bytes, & : UInt8*, LibC::SizeT -> Int32) : Int32
       return 0 if data.empty?
       check_open!
       SerialPort.check!(yield data.to_unsafe, LibC::SizeT.new(data.bytesize))
@@ -29,7 +29,7 @@ module SerialPort
       # Returns the bytes read, or their count when given a writable buffer.
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.transfer_ms(timeout)
-        read_bytes({{ arg.id }}) do |dest|
+        perform_read({{ arg.id }}) do |dest|
           LibSerialPort.blocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
       end
@@ -39,7 +39,7 @@ module SerialPort
       # Returns the bytes read, or their count when given a writable buffer.
       def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.readiness_ms(timeout)
-        read_bytes({{ arg.id }}) do |dest|
+        perform_read({{ arg.id }}) do |dest|
           LibSerialPort.blocking_read_next(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
       end
@@ -47,7 +47,7 @@ module SerialPort
       # Reads available bytes immediately, returning an empty slice or zero
       # when nothing is ready. A writable buffer receives the bytes in place.
       def read_nonblock({{ arg.id }} : {{ type }}) : {{ result }}
-        read_bytes({{ arg.id }}) do |dest|
+        perform_read({{ arg.id }}) do |dest|
           LibSerialPort.nonblocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size))
         end
       end
@@ -67,14 +67,14 @@ module SerialPort
     # Blocks until all bytes are accepted or the timeout expires. Returns the accepted count.
     def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
       ms = Timeout.transfer_ms(timeout)
-      write_bytes(data) do |ptr, size|
+      perform_write(data) do |ptr, size|
         LibSerialPort.blocking_write(self, ptr, size, ms)
       end
     end
 
     # Returns the number of bytes accepted without waiting for space.
     def write_nonblock(data : String | Bytes) : Int32
-      write_bytes(data) do |ptr, size|
+      perform_write(data) do |ptr, size|
         LibSerialPort.nonblocking_write(self, ptr, size)
       end
     end
