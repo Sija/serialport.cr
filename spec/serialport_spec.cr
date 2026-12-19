@@ -22,6 +22,18 @@ describe SerialPort do
     error.rc.should eq(rc)
   end
 
+  it "provides exception messages alongside structured error codes" do
+    error = SerialPort::OSError.new("Device disconnected", 5)
+    error.message.should eq("Device disconnected (5)")
+    error.code.should eq(5)
+    error.rc.should eq(LibSerialPort::Return::ERR_FAIL)
+    [-1, -3, -4, -99].each do |code|
+      failure = expect_raises(SerialPort::Error) { SerialPort.check_count!(code) }
+      failure.message.should eq(failure.to_s)
+      failure.message.should_not be_nil
+    end
+  end
+
   it "distinguishes counts from error codes" do
     SerialPort.check_count!(123).should eq(123)
     expect_raises(SerialPort::MemoryAllocationError) { SerialPort.check_count!(-3) }
