@@ -3,7 +3,7 @@ module SerialPort
   alias ReturnCode = LibSerialPort::Return
   # Open modes: `:read`, `:write` or `:read_write`.
   alias Mode = LibSerialPort::Mode
-  # Combine `RxReady`, `TxReady` and `Error` flags with `|`.
+  # Combine `RxReady`, `TxReady` and `Error` with `|` or `Event.flags(RxReady, Error)`.
   alias Event = LibSerialPort::Event
   # Queues to discard: `:input`, `:output` or `:both`.
   alias Buffer = LibSerialPort::Buffer
