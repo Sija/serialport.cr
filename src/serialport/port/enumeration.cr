@@ -4,13 +4,19 @@ module SerialPort
 
     # Yields independent, closed ports. The native list is released on early exit.
     def self.each(& : Port ->) : Nil
-      list = native_list_ports
-      begin
+      with_port_list do |list|
         i = 0
         while port = list[i]
           yield copy_from(port)
           i += 1
         end
+      end
+    end
+
+    private def self.with_port_list(&)
+      list = native_list_ports
+      begin
+        yield list
       ensure
         native_free_port_list(list)
       end

@@ -37,6 +37,11 @@ private class EnumerationPort < TestPort
   end
 end
 
+private def first_enumerated_port : SerialPort::Port
+  EnumerationPort.each { |port| return port }
+  raise "Expected a port"
+end
+
 describe SerialPort::Port do
   it "inspects the port state without consulting a native descriptor" do
     port = TestPort.new
@@ -109,6 +114,14 @@ describe SerialPort::Port do
     EnumerationPort.releases.should eq(releases + 1)
     EnumerationPort.copies.should eq(copies + 1)
     first.should_not(be_nil).name.should eq("port-1")
+  end
+
+  it "releases the native list on nonlocal return from enumeration" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    first_enumerated_port.name.should eq("port-1")
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies + 1)
   end
 
   it "releases the native list even when the enumeration block raises" do
