@@ -121,6 +121,20 @@ describe SerialPort::Port do
     port.timeouts.should eq([1.second])
   end
 
+  it "leaves an indefinite short read in the caller's buffer without retaining a copy" do
+    port = TransferPort.new(2)
+    buffer = Bytes.new(4, 255_u8)
+    error = expect_raises(SerialPort::IncompleteTransferError, "2 of 4 bytes") do
+      port.read_fully(buffer)
+    end
+    error.read?.should be_true
+    error.transferred.should eq(2)
+    error.expected.should eq(4)
+    error.partial.should be_nil
+    buffer.should eq(Bytes[1, 2, 255, 255])
+    port.timeouts.should eq([nil])
+  end
+
   it "reports accepted bytes without retrying a short write" do
     port = TransferPort.new(1)
     error = expect_raises(SerialPort::TransferTimeoutError, "1 of 4 bytes") do
