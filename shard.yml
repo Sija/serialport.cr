@@ -4,6 +4,8 @@ version: 0.1.0
 authors:
   - Sijawusz Pur Rahnama <sija@sija.pl>
 
+crystal: ">= 1.0.0, < 2.0.0"
+
 libraries:
   libserialport: ~> 0.1.1
 
