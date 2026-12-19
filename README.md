@@ -118,9 +118,23 @@ Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 
 ### Configuration
 
-Direct setters such as `port.baud_rate = 9600` take effect immediately.
+| Operation | Snapshot reads | Writes | On scope exit |
+| --- | ---: | --- | --- |
+| `read_config` | 1 | None | — |
+| `port.baud_rate = 9600` | 0 | One immediate setting | — |
+| `apply_config(settings)` | 0 | Specified fields | — |
+| `update_config` | 0 | Specified fields | — |
+| `configure` | 1 | Edited snapshot | — |
+| `with_config` | 1 | Temporary snapshot if overrides were supplied | Restore known settings |
+
+Counts refer to calls made by the wrapper, excluding code in your block.
+The native library may read the device even for a partial write. Each
+nonempty configuration takes one write; restoration is a separate write.
+Empty configurations skip the write. With no non-nil keywords, `configure`
+also skips the read.
+
 Use `configure` to edit a fresh snapshot with keywords or a block. Keywords
-with `nil` values are ignored. If no settings remain, no snapshot is read.
+with `nil` values are ignored.
 Do not combine a `flow_control` preset with `rts`, `cts`, `dtr`, `dsr` or
 `xon_xoff` keywords. Use a block when assignment order matters:
 
@@ -149,8 +163,6 @@ configured independently. Independent partial updates may
 nest, and the last update wins for fields assigned by both updates.
 
 For independent settings, use `update_config` with keywords or a block.
-It skips fetching a snapshot, although the native operation may still read
-the device.
 
 ```crystal
 port.update_config(baud_rate: 115200, data_bits: 8, parity: :none)
@@ -212,8 +224,9 @@ Use individual line setters in a partial update when you know the desired
 state of each line. Read `rts`, `cts`, `dtr`, `dsr` and `xon_xoff` individually
 to inspect the active flow control settings.
 
-Both configuration blocks require an open port and skip applying changes
-if the block raises. Closing or reopening the port during a block raises
+The `configure` and `update_config` blocks require an open port and skip
+applying changes if the block raises. Closing or reopening the port during
+a block raises
 `SerialPort::ClosedError` when the block completes. A native failure can
 leave some settings applied. Read a fresh snapshot before deciding how to
 recover.
