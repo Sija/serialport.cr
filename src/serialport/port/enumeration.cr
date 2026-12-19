@@ -1,11 +1,6 @@
 module SerialPort
   class Port
-    # Enumerates devices synchronously and returns independently owned, closed ports.
-    def self.list : Array(Port)
-      ports = [] of Port
-      each { |port| ports << port }
-      ports
-    end
+    extend Enumerable(Port)
 
     # Yields independent, closed ports. The native list is released on early exit.
     def self.each(& : Port ->) : Nil

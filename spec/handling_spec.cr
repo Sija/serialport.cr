@@ -84,10 +84,20 @@ describe SerialPort::Port do
     EnumerationPort.copies.should eq(copies + 1)
   end
 
+  it "stops copying descriptors as soon as find succeeds" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    match = EnumerationPort.find { |port| port.name == "port-1" }
+    match.should_not(be_nil).closed?.should be_true
+    EnumerationPort.copies.should eq(copies + 1)
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.map(&.name).should eq(["port-1", "port-2"])
+  end
+
   it "collects independent ports in native list order" do
     releases = EnumerationPort.releases
     copies = EnumerationPort.copies
-    ports = EnumerationPort.list
+    ports = EnumerationPort.to_a
     EnumerationPort.releases.should eq(releases + 1)
     EnumerationPort.copies.should eq(copies + 2)
     ports.map(&.name).should eq(["port-1", "port-2"])

@@ -59,7 +59,9 @@ end
 Without a block, it returns an open port that you must close. `Port.new`
 returns a closed port. Use `port.open?` to check its state.
 
-`Port.each` yields independent, closed ports. Use `Port.list` for an array.
+`Port.each` yields independent, closed ports. Use `Port.to_a` for an array,
+`Port.map(&.name)` for names or `Port.find(&.transport.usb?)` to stop at the
+first USB port.
 Missing descriptions, USB metadata and Bluetooth addresses return `nil`.
 Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 `bus` and `address`, and `port.usb_serial_number` for the serial number.

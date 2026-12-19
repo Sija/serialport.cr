@@ -213,7 +213,7 @@ describe SerialPort::Port do
   end
 
   it "can read copied ports after releasing the native list" do
-    SerialPort::Port.list.each do |port|
+    SerialPort::Port.to_a.each do |port|
       port.name.should_not be_empty
       port.description
       if port.transport.usb?
