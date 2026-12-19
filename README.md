@@ -717,9 +717,12 @@ specific flag. A combined mask matches only if all requested flags are
 registered. A closed set reports no registrations.
 `events[port]?` returns the registered mask or `nil`; `events[port]` raises
 `KeyError` if the port is absent. Use `events.fetch(port, :none)` for a
-default mask or `events.fetch(port) { |missing| ... }` to compute a fallback
-only when the port is absent or the set is closed. A stale registration
-raises `SerialPort::ClosedError` instead of using either fallback.
+default mask or `events.fetch(port, nil)` for the same result as `events[port]?`.
+Use `events.fetch(port, fallback: false)` for an arbitrary eager fallback.
+A positional `:none` becomes an event mask; `fallback: :none` stays a symbol.
+Use `events.fetch(port) { |missing| ... }` to compute a fallback only when the
+port is absent or the set is closed. Stale registrations raise
+`SerialPort::ClosedError` instead of using any fallback.
 
 Each registration query, including `size` and `empty?`, checks every registered
 connection (O(n)). Use `each_registration` to visit ports and masks together,

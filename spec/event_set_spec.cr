@@ -97,6 +97,35 @@ describe SerialPort::EventSet do
     registered.close
   end
 
+  it "supports nil and arbitrary eager fallbacks without changing event auto-casting" do
+    registered, missing = TestPort.new, TestPort.new
+    registered.open
+    RegistrationSet.open do |set|
+      set.add(registered, :rx_ready)
+      set.fetch(registered, nil).should eq(SerialPort::Event::RxReady)
+      set.fetch(missing, nil).should be_nil
+      set.fetch(missing, :none).should eq(SerialPort::Event::None)
+      set.fetch(missing, fallback: :none).should eq(:none)
+      set.fetch(registered, fallback: false).should eq(SerialPort::Event::RxReady)
+      set.fetch(missing, fallback: false).should be_false
+      set.close
+      fallback = ["missing"]
+      set.fetch(registered, fallback: fallback).as(Array(String)).should be(fallback)
+    end
+    registered.close
+  end
+
+  it "rejects stale connections before returning an arbitrary fallback" do
+    port = TestPort.new
+    port.open
+    RegistrationSet.open do |set|
+      set.add(port, :rx_ready)
+      port.close
+      expect_raises(SerialPort::ClosedError) { set.fetch(port, fallback: false) }
+      set.closed?.should be_true
+    end
+  end
+
   it "rejects a stale set instead of returning the eager default or a match" do
     [true, false].each do |matching|
       first, stale, missing = TestPort.new, TestPort.new, TestPort.new

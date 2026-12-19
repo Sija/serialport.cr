@@ -106,6 +106,18 @@ module SerialPort
       self[port]? || default
     end
 
+    # Like `[]?`, with an explicit nil default.
+    def fetch(port : Port, default : Nil) : Event?
+      self[port]?
+    end
+
+    # Returns the registered mask or an arbitrary eager fallback. A named
+    # fallback keeps positional event literals such as `:none` auto-cast to `Event`.
+    # Stale registrations still raise `ClosedError`.
+    def fetch(port : Port, *, fallback)
+      self[port]? || fallback
+    end
+
     # Returns the registered event mask, or yields *port* to the fallback block
     # if it is absent or the set is closed. A stale registration raises
     # `ClosedError` without invoking the block.
