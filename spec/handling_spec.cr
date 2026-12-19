@@ -87,6 +87,10 @@ describe SerialPort::Port do
     port.close
     port.readable?.should be_false
     port.writable?.should be_false
+    port.open
+    port.finalize
+    port.readable?.should be_false
+    port.writable?.should be_false
   end
 
   it "inspects the port state without consulting a native descriptor" do
@@ -148,9 +152,11 @@ describe SerialPort::Port do
 
   it "does not report a mode when opening fails" do
     port = FailedOpenPort.new
-    expect_raises(SerialPort::InvalidArgumentError) { port.open(:read) }
+    expect_raises(SerialPort::InvalidArgumentError) { port.open(:read_write) }
     port.mode.should be_nil
     port.closed?.should be_true
+    port.readable?.should be_false
+    port.writable?.should be_false
   end
 
   it "allows a copied port to escape early enumeration" do
@@ -296,6 +302,8 @@ describe SerialPort::Port do
     port.open?.should be_false
     port.retired?.should be_true
     port.mode.should be_nil
+    port.readable?.should be_false
+    port.writable?.should be_false
     port.close.should be_false
     expect_raises(SerialPort::ClosedError) { port.open(:read_write) }
     expect_raises(SerialPort::ClosedError) { port.read_nonblock(1) }

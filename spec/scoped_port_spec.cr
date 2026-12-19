@@ -87,11 +87,12 @@ private class ScopedBreakPort < TestPort
   getter ends = 0
   property? fail_to_end = false
   property? fail_to_start = false
+  property start_result : SerialPort::ReturnCode = :ok
 
   private def native_start_break
     @starts += 1
     raise SerialPort::OSError.new("Unable to start break", 5) if fail_to_start?
-    SerialPort::ReturnCode::Ok
+    start_result
   end
 
   private def native_end_break
@@ -260,6 +261,26 @@ describe SerialPort::Port do
     port.break_active?.should be_false
     port.fail_to_start = false
     port.with_break { nil }
+    port.ends.should eq(1)
+    port.close
+  end
+
+  it "does not acquire manual or scoped break ownership when native assertion returns an error" do
+    port = ScopedBreakPort.new
+    port.open
+    port.start_result = :err_arg
+    expect_raises(SerialPort::InvalidArgumentError) { port.start_break }
+    port.break_active?.should be_false
+    expect_raises(SerialPort::InvalidArgumentError) do
+      port.with_break { fail "Unexpected yield" }
+    end
+    port.break_active?.should be_false
+    port.starts.should eq(2)
+    port.ends.should eq(0)
+    port.start_result = :ok
+    port.with_break { port.break_active?.should be_true }
+    port.break_active?.should be_false
+    port.starts.should eq(3)
     port.ends.should eq(1)
     port.close
   end
