@@ -64,7 +64,7 @@ end
 | Verify requested settings | `Config#matches?` |
 | Read immediately into a buffer or collect queued input | `read_nonblock`, `read_available` |
 | Wait for any input or collect up to a requested size | `read_some`, `read_up_to` |
-| Exchange a single byte | `read_byte`, `read_byte_nonblock`, `write_byte` |
+| Exchange a single byte | `read_byte`, `read_byte?`, `read_byte_nonblock`, `write_byte` |
 | Exchange fixed-width numbers with explicit byte order | `read_bytes`, `write_bytes` |
 | Require an exact transfer | `read_fully`, `write_fully` |
 | Accept a partial write | `write_up_to`, `write_nonblock` |
@@ -331,8 +331,11 @@ while the fiber sleeps.
 
 For one-byte commands, `port.write_byte(0x06_u8, timeout: 1.second)` and
 `port.read_byte(timeout: 1.second)` require an exact transfer. The read
-returns a `UInt8`. `port.read_byte_nonblock` returns `nil` if nothing is
-available; a zero byte is valid data.
+returns a `UInt8`. Use `port.read_byte?(timeout: 1.second)` to get `nil`
+instead of an exception on timeout, or `port.read_byte_nonblock` to get
+`nil` immediately if nothing is available. A zero byte is valid data.
+Without a timeout, `read_byte?` waits indefinitely like `read_byte`.
+Neither method suppresses native errors.
 
 `port.read_available(max: 4096)` takes a snapshot of the input queue size,
 then reads at most that many bytes without waiting, capped at 4096 bytes.
@@ -342,8 +345,16 @@ an empty slice. A zero limit skips I/O; a negative limit is invalid.
 Buffer-oriented reads accept a byte count and return `Bytes`, or fill a
 writable `Bytes` buffer and return the number of bytes read.
 
-With a writable buffer, `read_some`, `read_up_to` and `read_nonblock` also
-accept a block. They return the count and yield only when it is positive.
+Use `port.read_available(buffer)` to cap the queue snapshot at the buffer's
+capacity without allocating a destination. Like `read_some`, `read_up_to`
+and `read_nonblock`, it accepts a block with a writable buffer:
+
+```crystal
+buffer = Bytes.new(4096)
+count = port.read_available(buffer) { |bytes| STDOUT.write(bytes) }
+```
+
+These methods return the count and yield only when it is positive.
 The yielded bytes share the buffer. Use `bytes.dup` to keep them across reads.
 
 For a nonempty request, choose by when the read should finish:
