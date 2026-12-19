@@ -24,6 +24,49 @@ private class TemporaryConfigPort < TestPort
 end
 
 describe SerialPort::Port, "#with_config" do
+  it "overlays a reusable partial config without modifying it" do
+    port = TemporaryConfigPort.new
+    port.open
+    settings = SerialPort::Port::Config.new(baud_rate: 4800)
+    before = settings.to_named_tuple
+    result = port.with_config(settings) do |connection|
+      connection.should be(port)
+      connection.current.matches?(baud_rate: 4800, parity: :odd).should be_true
+      :done
+    end
+    result.should eq(:done)
+    settings.to_named_tuple.should eq(before)
+    port.current.matches?(baud_rate: 9600, parity: :odd).should be_true
+    port.reads.should eq(1)
+    port.writes.should eq(2)
+  end
+
+  it "skips the initial write for an empty config and restores on early exit" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.with_config(SerialPort::Port::Config.new) do |connection|
+      connection.writes.should eq(0)
+      connection.update_config(baud_rate: 4800)
+      break
+    end
+    port.current.baud_rate.should eq(9600)
+    port.writes.should eq(2)
+  end
+
+  it "checks connection state and config lifetime before reading a snapshot" do
+    port = TemporaryConfigPort.new
+    settings = SerialPort::Port::Config.new
+    settings.finalize
+    expect_raises(SerialPort::ClosedError, "Port is closed") { port.with_config(settings) { fail "yielded" } }
+    port.open
+    expect_raises(SerialPort::ClosedError, "Configuration has been finalized") { port.with_config(settings) { fail "yielded" } }
+    port.reads.should eq(0)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.with_config(settings) { fail "yielded" } }
+    end
+    port.reads.should eq(1)
+  end
+
   it "returns the block result and restores nested snapshots in reverse order" do
     port = TemporaryConfigPort.new
     port.open

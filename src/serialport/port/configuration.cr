@@ -78,6 +78,17 @@ module SerialPort
       with_restored_config(generation, original, temporary) { yield self }
     end
 
+    # Temporarily overlays the specified fields of *settings* without changing it.
+    # Returns the block result and restores known settings on the original connection.
+    def with_config(settings : Config, &)
+      check_config_write!
+      empty = settings.empty?
+      generation = open_generation
+      original = read_config
+      temporary = original.merge(settings) unless empty
+      with_restored_config(generation, original, temporary) { yield self }
+    end
+
     private def with_restored_config(generation : UInt64, original : Config, temporary : Config?, &)
       # Applying can fail after modifying the device, so include it in the scope.
       with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do

@@ -229,6 +229,14 @@ reply = port.with_config(baud_rate: 9600, parity: :even) do |connection|
 end
 ```
 
+You can also pass a reusable configuration. Only specified fields override
+the current settings, and the configuration itself stays unchanged:
+
+```crystal
+slow = SerialPort::Port::Config.new(baud_rate: 9600)
+port.with_config(slow) { |connection| connection.write_byte(0x55_u8) }
+```
+
 Each scope reads one snapshot. Nested scopes restore the enclosing settings.
 Without overrides, `with_config` skips the initial write but still reapplies
 a nonempty snapshot once on exit, even if the block made no changes. This
