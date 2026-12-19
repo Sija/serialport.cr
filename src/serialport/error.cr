@@ -15,6 +15,13 @@ module SerialPort
     # caller-provided buffer. An empty slice indicates no bytes were received.
     getter partial : Bytes?
 
+    delegate read?, write?, to: @operation
+
+    # Number of bytes not transferred before the timeout.
+    def remaining : Int32
+      expected - transferred
+    end
+
     def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, @partial : Bytes? = nil)
       super("Timed out during #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
     end

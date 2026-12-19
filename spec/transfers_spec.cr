@@ -57,6 +57,9 @@ describe SerialPort::Port do
     error.operation.read?.should be_true
     error.transferred.should eq(2)
     error.expected.should eq(1024)
+    error.read?.should be_true
+    error.write?.should be_false
+    error.remaining.should eq(1022)
     partial = error.partial.should_not be_nil
     partial.should eq(Bytes[1, 2])
     partial.to_unsafe.should_not eq(port.allocated_buffer.to_unsafe)
@@ -117,6 +120,9 @@ describe SerialPort::Port do
     end
     error.operation.write?.should be_true
     error.transferred.should eq(1)
+    error.write?.should be_true
+    error.read?.should be_false
+    error.remaining.should eq(3)
     error.expected.should eq(4)
     error.partial.should be_nil
     port.timeouts.should eq([100.milliseconds])
