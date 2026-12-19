@@ -98,28 +98,51 @@ end
   # Supply pipe descriptors through libserialport's public event-set layout.
   # Native wait and teardown run unchanged, without requiring modem control.
   private class PipeEventSet < SerialPort::EventSet
-    def initialize(@fd : Int32)
+    def initialize(@fds : Array(Int32))
       super()
+      @ptr.value.handles = LibC.malloc(@fds.size * sizeof(Int32))
+      @ptr.value.masks = LibC.malloc(@fds.size * sizeof(LibSerialPort::Event)).as(LibSerialPort::Event*)
     end
 
     private def native_add(port, events)
-      handles = LibC.malloc(sizeof(Int32)).as(Int32*)
-      masks = LibC.malloc(sizeof(LibSerialPort::Event)).as(LibSerialPort::Event*)
-      handles.value = @fd
-      masks.value = events
-      @ptr.value.handles = handles.as(Void*)
-      @ptr.value.masks = masks
-      @ptr.value.count = 1_u32
+      index = @ptr.value.count
+      @ptr.value.handles.as(Int32*)[index] = @fds[index]
+      @ptr.value.masks[index] = events
+      @ptr.value.count = index + 1_u32
       LibSerialPort::Return::OK
     end
   end
 
   describe SerialPort::EventSet do
+    it "wakes for either of two registered input descriptors" do
+      IO.pipe do |first, first_writer|
+        IO.pipe do |second, second_writer|
+          set = PipeEventSet.new([first.fd, second.fd])
+          begin
+            2.times do
+              port = TestPort.new
+              port.open(:read_write)
+              set.add(port, :rxready)
+            end
+            [{second, second_writer}, {first, first_writer}].each do |reader, writer|
+              writer.write_byte(42_u8)
+              writer.flush
+              Time.measure { set.wait(2.seconds) }.should be < 1.second
+              reader.read_byte.should eq(42_u8)
+            end
+            Time.measure { set.wait(20.milliseconds) }.should be >= 15.milliseconds
+          ensure
+            set.close
+          end
+        end
+      end
+    end
+
     it "waits for timeout and readiness and rejects a reopened port" do
       IO.pipe do |reader, writer|
         port = TestPort.new
         port.open(:read_write)
-        set = PipeEventSet.new(reader.fd)
+        set = PipeEventSet.new([reader.fd])
         begin
           set.add(port, :rxready)
           expect_raises(ArgumentError) { set.add(port, :txready) }
