@@ -35,7 +35,9 @@ module SerialPort
       expected - transferred
     end
 
-    def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, @partial : Bytes? = nil)
+    def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, partial : Bytes? = nil)
+      # A received prefix can alias a much larger or reusable buffer.
+      @partial = partial.try(&.dup)
       super("#{failure_prefix} #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
     end
   end

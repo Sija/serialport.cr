@@ -21,6 +21,13 @@ describe SerialPort::Failure do
 end
 
 describe SerialPort::TransferFailure do
+  it "owns the received prefix even when constructed directly" do
+    buffer = Bytes[1, 2, 3, 4]
+    error = SerialPort::TransferTimeoutError.new(:read, 2, 4, partial: buffer[0, 2])
+    buffer.fill(0_u8)
+    error.partial.should eq(Bytes[1, 2])
+  end
+
   it "exposes exact transfer progress through a shared rescue boundary" do
     operation = SerialPort::TransferTimeoutError::Operation::Read
     error = SerialPort::TransferTimeoutError.new(operation, 1, 4)
