@@ -8,18 +8,21 @@ lib LibSerialPort
     ERR_SUPP = -4
   end
 
+  @[Flags]
   enum Mode
     READ       = 1
     WRITE      = 2
     READ_WRITE = 3
   end
 
+  @[Flags]
   enum Event
     RXREADY = 1
     TXREADY = 2
     ERROR   = 4
   end
 
+  @[Flags]
   enum Buffer
     INPUT  = 1
     OUTPUT = 2
@@ -76,6 +79,7 @@ lib LibSerialPort
     DTRDSR  = 3
   end
 
+  @[Flags]
   enum Signal
     CTS = 1
     DSR = 2
