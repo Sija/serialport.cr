@@ -262,7 +262,34 @@ known settings on exit, even if the initial write partially failed. It cannot
 restore unspecified fields or a connection that was closed or replaced.
 For example, if the original parity was `nil`, temporary `:even` parity can
 remain in effect after the block. A restoration failure propagates after a
-successful operation. If both fail, the original error propagates and the cleanup error is logged.
+successful operation.
+
+### Scoped operations
+
+These methods yield the resource and return the block result. Cleanup runs
+on normal return, early exit or exception, from the innermost scope out.
+
+| Block form | Yields | Cleanup |
+| --- | --- | --- |
+| `Port.open` or `port.open` | Open port | Close the connection opened by the block form |
+| `port.with_config` | Same port | Reapply the original snapshot |
+| `port.with_break` | Same port | Release the break |
+| `EventSet.open` | New event set | Close the set, not its ports |
+
+For example, this releases the break before restoring the baud rate, then
+closes the port:
+
+```crystal
+SerialPort::Port.open("/dev/ttyUSB0") do |port|
+  port.with_config(baud_rate: 9600) do |connection|
+    connection.with_break { sleep 100.milliseconds }
+  end
+end
+```
+
+Port cleanup never acts on a replacement connection. If a port block raises
+and cleanup also fails, the block exception takes precedence and the cleanup
+failure is logged.
 
 ### Transport and signals
 
