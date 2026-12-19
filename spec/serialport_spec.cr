@@ -124,7 +124,7 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { config.matches?(parity: nil) }
   end
 
-  it "validates later expectations without reading after a mismatch" do
+  it "validates all expectations before reading and stops at the first mismatch" do
     config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none, xon_xoff: :disabled)
     reads = [] of Symbol
     config.read_trace = reads
@@ -133,7 +133,7 @@ describe SerialPort::Port::Config do
 
     reads.clear
     expect_raises(ArgumentError, "parity") { config.matches?(baud_rate: 115200, parity: :invalid, xon_xoff: :disabled) }
-    reads.should eq([:baud_rate])
+    reads.should be_empty
 
     reads.clear
     config.matches?(baud_rate: 9600, parity: :even, xon_xoff: :disabled).should be_false

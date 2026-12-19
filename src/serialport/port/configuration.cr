@@ -104,11 +104,7 @@ module SerialPort
       end
 
       # Reject invalid input before a device error can mask it.
-      {% for field in Config::FIELDS.keys %}
-        if value = settings[:{{ field.id }}]
-          Config.validate!(:{{ field.id }}, value)
-        end
-      {% end %}
+      Config.validate_settings!(settings)
       Config.validate!(:flow_control, flow_control) if flow_control
     end
 

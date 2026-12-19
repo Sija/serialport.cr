@@ -53,6 +53,14 @@ module SerialPort
         end
       end
 
+      protected def self.validate_settings!(settings : NamedTuple) : Nil
+        {% for field in FIELDS.keys %}
+          if value = settings[:{{ field.id }}]
+            validate!(:{{ field.id }}, value)
+          end
+        {% end %}
+      end
+
       # Whether all settings are unspecified.
       def empty? : Bool
         {% for field in FIELDS.keys %}
@@ -74,18 +82,16 @@ module SerialPort
       end
 
       # Compares only non-nil expectations without allocating a second config.
-      # Validates every supplied expectation even after a mismatch, but stops
-      # reading native settings once the result is known.
-      def_config_keywords :matches?, Bool do
+      # Validates all expectations before reading any settings.
+      def_config_keywords :matches?, Bool do |settings|
         check_usable!
-        matches = true
+        Config.validate_settings!(settings)
         {% for field in FIELDS.keys %}
           if value = {{ field.id }}
-            Config.validate!(:{{ field.id }}, value)
-            matches &&= self.{{ field.id }} == value
+            return false unless self.{{ field.id }} == value
           end
         {% end %}
-        matches
+        true
       end
 
       # Returns an independent value snapshot, including nil for unspecified fields.
