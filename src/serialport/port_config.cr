@@ -1,25 +1,18 @@
-require "./struct"
-
 module SerialPort
   class PortConfig
-    include SerialPort::Struct(LibSerialPort::PortConfig)
+    @ptr : LibSerialPort::PortConfig*
 
     def initialize
-      new
+      SerialPort.check! LibSerialPort.new_config(out ptr)
+      @ptr = ptr
+    end
+
+    def to_unsafe
+      @ptr
     end
 
     def finalize
-      free
-    end
-
-    private def new
-      SerialPort.check! LibSerialPort.new_config(out ptr)
-      self.ptr = ptr
-    end
-
-    private def free
-      LibSerialPort.free_config(self)
-      self.ptr = nil
+      LibSerialPort.free_config(@ptr)
     end
 
     def baudrate : Int32
