@@ -560,7 +560,10 @@ needs to identify packet boundaries according to the protocol.
 
 Use `SerialPort::Deadline` to share a positive time budget across transfers.
 It measures elapsed time with a monotonic clock. Read `remaining` before
-each operation to get a positive `Time::Span` or raise `IO::TimeoutError`.
+each operation to get a positive `Time::Span` or raise
+`SerialPort::DeadlineExceededError` before starting I/O. Pass a positive
+`max:` to limit an individual operation without extending the shared budget.
+Here the length field has a 100 ms limit within the one-second exchange:
 
 ```crystal
 format = IO::ByteFormat::LittleEndian
@@ -568,18 +571,20 @@ deadline = SerialPort::Deadline.new(1.second)
 
 port.write_byte(0x01_u8, timeout: deadline.remaining)
 port.write_bytes(42_u16, format, timeout: deadline.remaining)
-length = port.read_bytes(UInt16, format, timeout: deadline.remaining)
+length = port.read_bytes(UInt16, format, timeout: deadline.remaining(max: 100.milliseconds))
 raise "Unexpected frame size: #{length}" if length > 4096
 payload = port.read_fully(length, timeout: deadline.remaining)
 ```
 
-Use `expired?` or `remaining?` to inspect the budget. **Do not pass
-`remaining?` as a timeout**: it returns `nil` on expiration, which would
-request an indefinite wait. Each operation still enforces its timeout range.
+`duration` reports the original budget. `elapsed` keeps increasing after
+expiration. Use `expired?` or `remaining?` to inspect the budget.
+**Never pass `remaining?` as a timeout:** it returns `nil` on expiration,
+which requests an indefinite wait.
 
-A deadline is not a hard real-time limit: native timeouts round up to milliseconds and scheduling
-can delay completion. Rescue `IO::TimeoutError` to handle both the explicit
-deadline check and a transfer timeout.
+Each operation still enforces its native timeout range. A deadline is not
+a hard real-time limit: timeouts round up to milliseconds and scheduling
+can delay completion. Rescue `IO::TimeoutError` to handle both deadline
+expiration and transfer timeouts.
 
 ### Waiting for events
 
@@ -675,11 +680,13 @@ read. Copy just the received bytes if you need to keep them independently.
 
 ### Errors
 
-Rescue `SerialPort::Failure` to handle both `SerialPort::Error` and
-`SerialPort::TransferFailure` without catching unrelated I/O or argument errors.
+Rescue `SerialPort::Failure` to handle port errors, short exact transfers
+and expired deadlines without catching unrelated I/O or argument errors.
 
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
   timeout, a read-only destination or an empty event mask.
+- Rescue `SerialPort::DeadlineExceededError` (an `IO::TimeoutError`) when the
+  shared budget expires before the next operation. It carries no transfer progress.
 - Rescue `SerialPort::TransferFailure` for short exact transfers:
   - `SerialPort::TransferTimeoutError` (an `IO::TimeoutError`) for a timeout.
   - `SerialPort::IncompleteTransferError` (an `IO::Error`) for an unexpected
