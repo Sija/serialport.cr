@@ -309,10 +309,11 @@ A short transfer raises without retrying. Rescue `SerialPort::TransferFailure`
 to inspect progress for both timeouts and incomplete indefinite transfers.
 Use `error.read?` or `error.write?` to identify the operation. `transferred`,
 `expected` and `remaining` count bytes, not characters. Received bytes remain in the
-buffer, and writes may have partially succeeded. For allocating reads and `read_bytes`,
-`error.partial` holds just the received bytes, possibly an empty slice.
-For writes, single-byte reads and reads into a caller-provided buffer, it is
-`nil`. Use `error.progress?` to check whether any bytes were transferred.
+buffer, and writes may have partially succeeded. When the port owns the
+destination (`read_fully(count)`, `read_bytes` or `read_byte`), `error.partial`
+contains just the received bytes. It is empty if nothing arrived, including
+on a single-byte timeout. For writes and reads into caller-provided buffers,
+it is `nil`. Use `error.progress?` to check whether any bytes were transferred.
 
 Use a byte slice, not a character index, to identify the unaccepted suffix
 of a timed-out write. A timeout can occur in the middle of a UTF-8 character:
