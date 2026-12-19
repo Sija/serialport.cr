@@ -63,9 +63,9 @@ module SerialPort
 
       {% for field, definition in Config::FIELDS %}
         # Applies this setting immediately to the open port.
-        def {{ field.id }}=({{ field.id }} : {{ definition[0] }}) : Nil
+        def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}) : Nil
           check_config_write!
-          SerialPort.check! LibSerialPort.set_{{ definition[1].id }}(self, {{ field.id }})
+          SerialPort.check! LibSerialPort.set_{{ definition[:native].id }}(self, {{ field.id }})
         end
       {% end %}
 

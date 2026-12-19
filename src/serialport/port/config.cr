@@ -19,15 +19,15 @@ module SerialPort
 
       # :nodoc:
       FIELDS = {
-        baud_rate: {Int32, :baudrate, -1},
-        data_bits: {Int32, :bits, -1},
-        parity:    {Parity, :parity, Parity::Invalid},
-        stop_bits: {Int32, :stopbits, -1},
-        rts:       {RTS, :rts, RTS::Invalid},
-        cts:       {CTS, :cts, CTS::Invalid},
-        dtr:       {DTR, :dtr, DTR::Invalid},
-        dsr:       {DSR, :dsr, DSR::Invalid},
-        xon_xoff:  {XonXoff, :xon_xoff, XonXoff::Invalid},
+        baud_rate: {type: Int32, native: :baudrate, unset: -1},
+        data_bits: {type: Int32, native: :bits, unset: -1},
+        parity:    {type: Parity, native: :parity, unset: Parity::Invalid},
+        stop_bits: {type: Int32, native: :stopbits, unset: -1},
+        rts:       {type: RTS, native: :rts, unset: RTS::Invalid},
+        cts:       {type: CTS, native: :cts, unset: CTS::Invalid},
+        dtr:       {type: DTR, native: :dtr, unset: DTR::Invalid},
+        dsr:       {type: DSR, native: :dsr, unset: DSR::Invalid},
+        xon_xoff:  {type: XonXoff, native: :xon_xoff, unset: XonXoff::Invalid},
       }
 
       # Copies all settings into an independent native allocation.
@@ -59,14 +59,14 @@ module SerialPort
 
       {% for field, definition in FIELDS %}
         # Returns nil when this setting is unspecified.
-        def {{ field.id }} : {{ definition[0] }}?
-          SerialPort.check! LibSerialPort.get_config_{{ definition[1].id }}(self, out value)
-          value unless value == {{ definition[2] }}
+        def {{ field.id }} : {{ definition[:type] }}?
+          SerialPort.check! LibSerialPort.get_config_{{ definition[:native].id }}(self, out value)
+          value unless value == {{ definition[:unset] }}
         end
 
         # Pass nil to leave the setting unchanged when applying this configuration.
-        def {{ field.id }}=({{ field.id }} : {{ definition[0] }}?) : Nil
-          SerialPort.check! LibSerialPort.set_config_{{ definition[1].id }}(self, {{ field.id }} || {{ definition[2] }})
+        def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
+          SerialPort.check! LibSerialPort.set_config_{{ definition[:native].id }}(self, {{ field.id }} || {{ definition[:unset] }})
         end
       {% end %}
 
