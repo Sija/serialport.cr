@@ -28,7 +28,7 @@ module SerialPort
       # the partial result rather than raising like `read_fully`.
       # Returns the bytes read, or their count when given a writable buffer.
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
-        ms = Timeout.milliseconds(timeout)
+        ms = Timeout.transfer_ms(timeout)
         read_bytes({{ arg.id }}) do |dest|
           LibSerialPort.blocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
@@ -38,7 +38,7 @@ module SerialPort
       # for the full request. On timeout returns an empty slice or zero.
       # Returns the bytes read, or their count when given a writable buffer.
       def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
-        ms = Timeout.readiness_timeout_ms(timeout)
+        ms = Timeout.readiness_ms(timeout)
         read_bytes({{ arg.id }}) do |dest|
           LibSerialPort.blocking_read_next(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
@@ -66,7 +66,7 @@ module SerialPort
 
     # Blocks until all bytes are accepted or the timeout expires. Returns the accepted count.
     def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
-      ms = Timeout.milliseconds(timeout)
+      ms = Timeout.transfer_ms(timeout)
       write_bytes(data) do |ptr, size|
         LibSerialPort.blocking_write(self, ptr, size, ms)
       end
@@ -83,7 +83,7 @@ module SerialPort
     # operation afterwards because the native API does not distinguish them.
     def wait(events : Event, timeout : Time::Span? = nil) : Nil
       SerialPort.validate_flags!(events, "Invalid event selection")
-      ms = Timeout.readiness_timeout_ms(timeout)
+      ms = Timeout.readiness_ms(timeout)
       check_open!
       SerialPort.check! LibSerialPort.new_event_set(out set)
       begin

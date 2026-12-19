@@ -1,8 +1,8 @@
 module SerialPort
   # :nodoc:
   module Timeout
-    def self.readiness_timeout_ms(timeout : Time::Span?) : UInt32
-      ms = milliseconds(timeout)
+    def self.readiness_ms(timeout : Time::Span?) : UInt32
+      ms = transfer_ms(timeout)
       {% if flag?(:win32) %}
         # MAXDWORD means INFINITE for event waits and is invalid for
         # the special COMMTIMEOUTS mode used by blocking_read_next.
@@ -11,7 +11,7 @@ module SerialPort
       ms
     end
 
-    def self.milliseconds(timeout : Time::Span?) : UInt32
+    def self.transfer_ms(timeout : Time::Span?) : UInt32
       return 0_u32 unless timeout
       raise ::ArgumentError.new("Zero timeout") if timeout.zero?
       raise ::ArgumentError.new("Negative timeout") if timeout.negative?

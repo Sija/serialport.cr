@@ -14,15 +14,15 @@ describe SerialPort::Timeout do
 
   it "rejects waits that round up to the Windows infinite sentinel" do
     max = UInt32::MAX.milliseconds
-    SerialPort::Timeout.readiness_timeout_ms(nil).should eq(0_u32)
-    SerialPort::Timeout.readiness_timeout_ms(max - 1.millisecond).should eq(UInt32::MAX - 1)
+    SerialPort::Timeout.readiness_ms(nil).should eq(0_u32)
+    SerialPort::Timeout.readiness_ms(max - 1.millisecond).should eq(UInt32::MAX - 1)
     {% if flag?(:win32) %}
-      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_timeout_ms(max - 1.nanosecond) }
-      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_timeout_ms(max) }
+      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_ms(max - 1.nanosecond) }
+      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_ms(max) }
     {% else %}
-      SerialPort::Timeout.readiness_timeout_ms(max).should eq(UInt32::MAX)
+      SerialPort::Timeout.readiness_ms(max).should eq(UInt32::MAX)
     {% end %}
-    SerialPort::Timeout.milliseconds(max).should eq(UInt32::MAX)
+    SerialPort::Timeout.transfer_ms(max).should eq(UInt32::MAX)
   end
 
   it "applies the Windows read-next limit after rounding for both overloads" do
@@ -44,31 +44,31 @@ describe SerialPort::Timeout do
   end
 
   it "reserves nil for infinite waits and rounds fractional milliseconds up" do
-    SerialPort::Timeout.milliseconds(nil).should eq(0_u32)
-    SerialPort::Timeout.milliseconds(1.nanosecond).should eq(1_u32)
-    SerialPort::Timeout.milliseconds(1.second + 1.nanosecond).should eq(1001_u32)
-    SerialPort::Timeout.milliseconds(UInt32::MAX.milliseconds).should eq(UInt32::MAX)
-    expect_raises(ArgumentError) { SerialPort::Timeout.milliseconds(-1.nanosecond) }
-    expect_raises(ArgumentError) { SerialPort::Timeout.milliseconds(UInt32::MAX.milliseconds + 1.nanosecond) }
+    SerialPort::Timeout.transfer_ms(nil).should eq(0_u32)
+    SerialPort::Timeout.transfer_ms(1.nanosecond).should eq(1_u32)
+    SerialPort::Timeout.transfer_ms(1.second + 1.nanosecond).should eq(1001_u32)
+    SerialPort::Timeout.transfer_ms(UInt32::MAX.milliseconds).should eq(UInt32::MAX)
+    expect_raises(ArgumentError) { SerialPort::Timeout.transfer_ms(-1.nanosecond) }
+    expect_raises(ArgumentError) { SerialPort::Timeout.transfer_ms(UInt32::MAX.milliseconds + 1.nanosecond) }
   end
 
   it "rounds exactly at nanosecond boundaries throughout the native range" do
     {1_u32, 999_u32, 1000_u32, 1001_u32, UInt32::MAX - 1, UInt32::MAX}.each do |millis|
       exact = millis.milliseconds
-      SerialPort::Timeout.milliseconds(exact - 1.nanosecond).should eq(millis)
-      SerialPort::Timeout.milliseconds(exact).should eq(millis)
+      SerialPort::Timeout.transfer_ms(exact - 1.nanosecond).should eq(millis)
+      SerialPort::Timeout.transfer_ms(exact).should eq(millis)
       if millis < UInt32::MAX
-        SerialPort::Timeout.milliseconds(exact + 1.nanosecond).should eq(millis + 1)
+        SerialPort::Timeout.transfer_ms(exact + 1.nanosecond).should eq(millis + 1)
       end
     end
   end
 
   it "rejects extreme spans without overflowing native milliseconds" do
     expect_raises(ArgumentError, "Timeout exceeds UInt32 milliseconds") do
-      SerialPort::Timeout.milliseconds(Time::Span::MAX)
+      SerialPort::Timeout.transfer_ms(Time::Span::MAX)
     end
     expect_raises(ArgumentError, "Negative timeout") do
-      SerialPort::Timeout.milliseconds(Time::Span::MIN)
+      SerialPort::Timeout.transfer_ms(Time::Span::MIN)
     end
   end
 end
