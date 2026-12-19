@@ -237,8 +237,9 @@ other changes to that connection.
 Restoration is best effort, not a transaction. The port attempts to reapply
 known settings on exit, even if the initial write partially failed. It cannot
 restore unspecified fields or a connection that was closed or replaced.
-A restoration failure propagates after a successful operation. If both fail,
-the original error propagates and the cleanup error is logged.
+For example, if the original parity was `nil`, temporary `:even` parity can
+remain in effect after the block. A restoration failure propagates after a
+successful operation. If both fail, the original error propagates and the cleanup error is logged.
 
 ### Transport and signals
 

@@ -55,6 +55,16 @@ describe SerialPort::Port, "#with_config" do
     port.current.to_named_tuple.should eq(original)
   end
 
+  it "restores known settings without guessing values the device did not report" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.current.parity = nil
+    port.with_config(baud_rate: 4800, parity: :even) do
+      port.current.matches?(baud_rate: 4800, parity: :even).should be_true
+    end
+    port.current.matches?(baud_rate: 9600, parity: :even).should be_true
+  end
+
   it "preserves changes only for the scope even without initial overrides" do
     port = TemporaryConfigPort.new
     port.open
