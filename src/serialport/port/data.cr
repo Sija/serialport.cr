@@ -103,8 +103,8 @@ module SerialPort
         return Bytes.empty if max.zero?
       end
 
-      count = bytes_available
-      count = Math.min(count, max) if max
+      available = bytes_available
+      count = max ? Math.min(available, max) : available
       return Bytes.empty if count.zero?
       read_nonblock(count)
     end
