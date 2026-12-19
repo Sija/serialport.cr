@@ -53,6 +53,17 @@ module SerialPort
       end
     {% end %}
 
+    {% for method in [:read_up_to, :read_some, :read_nonblock] %}
+      # Reads into *buffer* and yields the received prefix only when nonempty.
+      # The slice aliases the caller's buffer; duplicate it before reusing the
+      # buffer if the received bytes must be retained. Returns the byte count.
+      def {{ method.id }}(buffer : Bytes, {% unless method == :read_nonblock %}timeout : Time::Span? = nil, {% end %}& : Bytes ->) : Int32
+        count = {{ method.id }}(buffer{% unless method == :read_nonblock %}, timeout{% end %})
+        yield buffer[0, count] if count.positive?
+        count
+      end
+    {% end %}
+
     # Blocks until all bytes are accepted or the timeout expires. Returns the accepted count.
     def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
       ms = Timeout.milliseconds(timeout)
