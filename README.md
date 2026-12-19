@@ -271,9 +271,10 @@ inspect the input and output queue sizes.
 For exact transfers, `port.read_fully(16)` returns 16 bytes, while
 `port.read_fully(buffer)` and `port.write_fully(data)` return the full byte
 count on success. Each makes at most one blocking call.
-A short transfer raises `SerialPort::TransferTimeoutError`, a subclass of
-`IO::TimeoutError`, without retrying. Use `error.read?` or `error.write?` to identify
-the operation. `transferred`, `expected` and `remaining` count bytes, not characters. Received bytes remain in the
+A short transfer raises without retrying. Rescue `SerialPort::TransferFailure`
+to inspect progress for both timeouts and incomplete indefinite transfers.
+Use `error.read?` or `error.write?` to identify the operation. `transferred`,
+`expected` and `remaining` count bytes, not characters. Received bytes remain in the
 buffer, and writes may have partially succeeded. For allocating reads,
 `error.partial` holds just the received bytes, possibly an empty slice.
 For writes, single-byte reads and reads into a caller-provided buffer, it is
@@ -394,12 +395,14 @@ read. Copy just the received bytes if you need to keep them independently.
 ### Errors
 
 Rescue `SerialPort::Failure` to handle both `SerialPort::Error` and
-`SerialPort::TransferTimeoutError` without catching unrelated I/O or argument errors.
+`SerialPort::TransferFailure` without catching unrelated I/O or argument errors.
 
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
   timeout, a read-only destination or an empty event mask.
-- Exact transfers raise `SerialPort::TransferTimeoutError` on timeout or `IO::Error` if an
-  indefinite transfer returns an unexpected short count.
+- Rescue `SerialPort::TransferFailure` for short exact transfers:
+  - `SerialPort::TransferTimeoutError` (an `IO::TimeoutError`) for a timeout.
+  - `SerialPort::IncompleteTransferError` (an `IO::Error`) for an unexpected
+    short count without a timeout.
 - Rescue `SerialPort::Error` for port state and native errors, or a specific subclass:
   - `SerialPort::InvalidStateError` for a scoped open on an open port or
     conflicting break operations. Its subclasses include `ClosedError` for

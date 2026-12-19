@@ -79,8 +79,13 @@ describe SerialPort::Port do
 
   it "does not report a timeout for a short indefinite allocating read" do
     port = TransferPort.new(1)
-    error = expect_raises(IO::Error, "1 of 2 bytes") { port.read_fully(2) }
+    error = expect_raises(SerialPort::IncompleteTransferError, "1 of 2 bytes") { port.read_fully(2) }
+    error.should be_a(IO::Error)
     error.should_not be_a(IO::TimeoutError)
+    error.read?.should be_true
+    error.remaining.should eq(1)
+    port.allocated_buffer.fill(0_u8)
+    error.partial.should eq(Bytes[1])
     port.timeouts.should eq([nil])
   end
 
@@ -143,8 +148,13 @@ describe SerialPort::Port do
 
   it "does not report a timeout for an unexpected short indefinite transfer" do
     port = TransferPort.new(1)
-    error = expect_raises(IO::Error, "1 of 2 bytes") { port.write_fully(Bytes[1, 2]) }
+    error = expect_raises(SerialPort::IncompleteTransferError, "1 of 2 bytes") { port.write_fully(Bytes[1, 2]) }
     error.should_not be_a(IO::TimeoutError)
+    error.should be_a(SerialPort::TransferFailure)
+    error.should be_a(SerialPort::Failure)
+    error.write?.should be_true
+    error.transferred.should eq(1)
+    error.partial.should be_nil
     port.timeouts.should eq([nil])
   end
 

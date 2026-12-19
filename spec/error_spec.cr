@@ -1,8 +1,8 @@
 require "./spec_helper"
 
 describe SerialPort::Failure do
-  it "rescues serial errors and exact transfer timeouts without catching unrelated errors" do
-    {SerialPort::ClosedError.new, SerialPort::TransferTimeoutError.new(:read, 0, 4)}.each do |error|
+  it "rescues serial errors and exact transfer failures without catching unrelated errors" do
+    {SerialPort::ClosedError.new, SerialPort::TransferTimeoutError.new(:read, 0, 4), SerialPort::IncompleteTransferError.new(:write, 1, 2)}.each do |error|
       caught = begin
         raise error
       rescue ex : SerialPort::Failure

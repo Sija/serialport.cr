@@ -1,5 +1,5 @@
 module SerialPort
-  # Rescue port errors and exact-transfer timeouts together, without catching
+  # Rescue port errors and exact-transfer failures together, without catching
   # unrelated exceptions. A union alias would widen to their common base.
   module Failure; end
 
@@ -48,6 +48,15 @@ module SerialPort
 
     private def failure_prefix
       "Timed out during"
+    end
+  end
+
+  # An indefinite exact transfer returned fewer bytes than requested.
+  class IncompleteTransferError < IO::Error
+    include TransferFailure
+
+    private def failure_prefix
+      "Incomplete"
     end
   end
 

@@ -55,11 +55,11 @@ module SerialPort
       read_nonblock(count)
     end
 
-    # A short blocking transfer already exhausted the native timeout.
+    # Never retry a short exact transfer; only a finite wait can time out.
     private def check_transfer(operation : TransferFailure::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil) : Int32
       return transferred if transferred == expected
       raise TransferTimeoutError.new(operation, transferred, expected, partial) if timeout
-      raise IO::Error.new("Incomplete #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
+      raise IncompleteTransferError.new(operation, transferred, expected, partial)
     end
   end
 end
