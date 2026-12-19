@@ -124,6 +124,10 @@ Use `settings.to_named_tuple` to compare values or pass them to
 `settings.empty?` is true. Both `apply_config` and `update_config` still
 validate the connection but skip the native write.
 
+To change a copy, use `fast = defaults.with(baud_rate: 115200, parity: nil)`.
+Omitted settings are copied. Here `parity: nil` clears the setting in `fast`
+so applying it will not change the device’s parity.
+
 Use `defaults.merge(overrides)` to build an independent configuration or
 `defaults.merge!(overrides)` to update and return `defaults` in place.
 Only specified settings in `overrides` replace existing values.

@@ -64,6 +64,22 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { config.empty? }
   end
 
+  it "copies omitted settings, clears explicit nils and auto-casts overrides" do
+    original = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    copy = original.with(baud_rate: 115200, parity: nil, xon_xoff: :disabled)
+    copy.baud_rate.should eq(115200)
+    copy.data_bits.should eq(8)
+    copy.parity.should be_nil
+    copy.xon_xoff.should eq(SerialPort::XonXoff::Disabled)
+    copy.data_bits = 7
+    original.data_bits.should eq(8)
+    original.parity.should eq(SerialPort::Parity::Odd)
+    original.with.to_named_tuple.should eq(original.to_named_tuple)
+    expect_raises(ArgumentError) { original.with(parity: :invalid) }
+    original.finalize
+    expect_raises(SerialPort::ClosedError) { original.with(**copy.to_named_tuple) }
+  end
+
   it "merges specified settings without sharing or modifying either input" do
     defaults = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
     overrides = SerialPort::Port::Config.new(baud_rate: 115200, parity: :none, xon_xoff: :disabled)

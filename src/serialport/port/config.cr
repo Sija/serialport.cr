@@ -77,6 +77,23 @@ module SerialPort
         self.class.new(**to_named_tuple)
       end
 
+      {% begin %}
+        # Returns an independent copy. Omitted fields keep their current values;
+        # passing nil explicitly clears a setting in the copy.
+        def with(*,
+          {% for field, definition in FIELDS %}
+            {{ field.id }} : {{ definition[:type] }}? = self.{{ field.id }},
+          {% end %}
+        ) : self
+          check_usable!
+          self.class.new(
+            {% for field in FIELDS.keys %}
+              {{ field.id }}: {{ field.id }},
+            {% end %}
+          )
+        end
+      {% end %}
+
       # Returns an independent copy with specified settings from *other* taking precedence.
       def merge(other : Config) : self
         check_usable!
