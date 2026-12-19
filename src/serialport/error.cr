@@ -1,6 +1,8 @@
 module SerialPort
   class Exception < ::Exception; end
 
+  class ClosedError < Exception; end
+
   class Error < Exception
     getter rc : LibSerialPort::Return
 

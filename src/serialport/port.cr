@@ -5,6 +5,7 @@ module SerialPort
     @ptr : LibSerialPort::Port*
 
     def to_unsafe
+      check_usable!
       @ptr
     end
 
@@ -62,6 +63,7 @@ module SerialPort
     end
 
     def handle
+      check_usable!
       raise ArgumentError.new if closed?
       fd = uninitialized Handle
       SerialPort.check! LibSerialPort.get_port_handle(self, pointerof(fd))

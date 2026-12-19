@@ -2,26 +2,39 @@ require "./spec_helper"
 
 # Simulate a device that disconnects before the block closes its handle.
 private class DisconnectedPort < SerialPort::Port
-  getter? close_attempted = false
+  getter close_attempts = 0
 
   def initialize(name : String)
     @ptr = Pointer(LibSerialPort::Port).null
   end
 
-  def open(mode : LibSerialPort::Mode) : Bool
-    @opened = true
+  private def native_open(mode)
+    LibSerialPort::Return::OK
   end
 
-  def close : Bool
-    @close_attempted = true
+  private def native_close
+    @close_attempts += 1
     raise SerialPort::OSError.new("Disconnected", 5)
-  end
-
-  def finalize
   end
 end
 
 describe SerialPort::Port do
+  it "retires a failed handle without retrying close or permitting stale I/O" do
+    port = DisconnectedPort.new("test")
+    port.open(:read_write)
+    expect_raises(SerialPort::OSError) { port.close }
+    port.opened?.should be_false
+    port.close.should be_false
+    expect_raises(SerialPort::ClosedError) { port.open(:read_write) }
+    expect_raises(SerialPort::ClosedError) { port.nonblocking_read(1) }
+    expect_raises(SerialPort::ClosedError) { port.blocking_write("hello") }
+    expect_raises(SerialPort::ClosedError) { port.to_unsafe }
+    expect_raises(SerialPort::ClosedError) { port.handle }
+    expect_raises(SerialPort::ClosedError) { port.wait(:rxready, 1.millisecond) }
+    port.finalize
+    port.close_attempts.should eq(1)
+  end
+
   it "reports a close failure after a successful operation" do
     expect_raises(SerialPort::OSError, "Disconnected") do
       DisconnectedPort.open("test") { 42 }
@@ -38,7 +51,7 @@ describe SerialPort::Port do
       end
     end
     failure.should be(original)
-    opened.not_nil!.close_attempted?.should be_true
+    opened.not_nil!.close_attempts.should eq(1)
   end
 end
 

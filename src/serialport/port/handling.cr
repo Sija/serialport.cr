@@ -24,12 +24,34 @@ module SerialPort
     end
 
     module Handling
-      getter? opened : Bool = false
+      private enum State
+        Closed
+        Open
+        CloseFailed
+      end
+
+      @state = State::Closed
+
+      def opened? : Bool
+        @state.open?
+      end
+
+      private def check_usable!
+        raise ClosedError.new("Close failed, create a new port") if @state.close_failed?
+      end
+
+      private def native_open(mode)
+        LibSerialPort.open(@ptr, mode)
+      end
+
+      private def native_close
+        LibSerialPort.close(@ptr)
+      end
 
       def finalize
         # Finalizers must not raise. Explicit close reports errors.
-        LibSerialPort.close(@ptr) if opened?
-        LibSerialPort.free_port(@ptr)
+        native_close if opened?
+        LibSerialPort.free_port(@ptr) unless @ptr.null?
       end
 
       def closed?
@@ -41,14 +63,18 @@ module SerialPort
           raise ::ArgumentError.new("Invalid port mode")
         end
         return false if opened?
-        SerialPort.check! LibSerialPort.open(self, mode)
-        @opened = true
+        check_usable!
+        SerialPort.check! native_open(mode)
+        @state = State::Open
+        true
       end
 
       def close : Bool
         return false if closed?
-        SerialPort.check! LibSerialPort.close(self)
-        @opened = false
+        # A failed close may have released the descriptor. Never retry it.
+        @state = State::CloseFailed
+        SerialPort.check! native_close
+        @state = State::Closed
         true
       end
     end
