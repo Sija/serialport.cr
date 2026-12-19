@@ -259,6 +259,10 @@ registrations, not readiness. A closed set reports no registrations.
 `events[port]?` returns the registered mask or `nil`; `events[port]` raises
 `KeyError` if the port is absent.
 
+Each registration query, including `size` and `empty?`, checks every registered
+connection (O(n)). Use `each_registration` to visit all masks in one linear
+traversal instead of looking up each port separately.
+
 With multiple ports, check each one after the wait. Serialize access to
 the set and coordinate with every registered port. Close the set before
 closing any port. A closed or reopened port invalidates the registration

@@ -4,6 +4,10 @@ module SerialPort
   # Registrations retain their ports until the set closes. Closing or reopening
   # a registered port invalidates the set. Serialize access to the set and
   # coordinate port ownership for the duration of a wait.
+  #
+  # Registration queries (`size`, `empty?`, `includes?`, `events_for`, `[]` and
+  # `[]?`) take O(n) time: any stale connection closes the set and raises
+  # `ClosedError`. Prefer `each_registration` to repeated lookups for all ports.
   class EventSet
     private record Registration, port : Port, generation : UInt64, events : Event
 
