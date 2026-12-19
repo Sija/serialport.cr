@@ -1,14 +1,15 @@
-require "./spec_helper"
+require "./config_trace"
 
 private class TemporaryConfigPort < TestPort
   getter current = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
   getter reads = 0
+  getter snapshot_reads = [] of Symbol
   getter writes = 0
   getter failures = {} of Int32 => Exception
 
   def read_config : SerialPort::Port::Config
     @reads += 1
-    current.dup
+    current.dup.tap(&.read_trace=(snapshot_reads))
   end
 
   private def native_apply_config(config : SerialPort::Port::Config)
@@ -24,6 +25,21 @@ private class TemporaryConfigPort < TestPort
 end
 
 describe SerialPort::Port, "#with_config" do
+  it "builds one temporary copy without reading overridden snapshot fields" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.current.data_bits = 8
+    before = SerialPort::Port::Config.allocations
+    port.with_config(baud_rate: 115200, parity: :none, data_bits: nil) do
+      # One original snapshot and one temporary copy.
+      SerialPort::Port::Config.allocations.should eq(before + 2)
+      port.snapshot_reads.should eq([:data_bits, :stop_bits, :rts, :cts, :dtr, :dsr, :xon_xoff])
+      port.current.matches?(baud_rate: 115200, parity: :none, data_bits: 8).should be_true
+    end
+    port.current.matches?(baud_rate: 9600, parity: :odd, data_bits: 8).should be_true
+    port.writes.should eq(2)
+  end
+
   it "applies and restores the same settings through both overloads" do
     port = TemporaryConfigPort.new
     port.open

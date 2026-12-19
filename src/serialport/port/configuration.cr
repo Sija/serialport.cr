@@ -91,7 +91,8 @@ module SerialPort
       generation = open_generation
       original = read_config
       unless Config.empty_update?(settings, flow_control)
-        temporary = original.dup.tap(&.assign_settings(settings, flow_control))
+        temporary = original.merge(**settings)
+        temporary.flow_control = flow_control if flow_control
       end
 
       # Applying can fail after modifying the device, so include it in the scope.
