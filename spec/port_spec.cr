@@ -158,6 +158,7 @@ describe SerialPort::Port::Configuration do
     changes.baudrate.should eq(115200)
     changes.bits.should eq(-1)
     changes.parity.should eq(LibSerialPort::Parity::INVALID)
+    changes.xon_xoff.should eq(LibSerialPort::XonXoff::INVALID)
     expect_raises(Exception, "cancel") do
       recorder.update_config do |config|
         config.bits = 7

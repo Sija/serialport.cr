@@ -44,6 +44,21 @@ describe SerialPort do
 end
 
 describe SerialPort::PortConfig do
+  it "initializes every unset field even across native allocation reuse" do
+    64.times do
+      config = SerialPort::PortConfig.new
+      config.baudrate.should eq(-1)
+      config.bits.should eq(-1)
+      config.stopbits.should eq(-1)
+      {% for field in %w(parity rts cts dtr dsr xon_xoff) %}
+        config.{{field.id}}.value.should eq(-1)
+      {% end %}
+      config.xon_xoff = :inout
+    end
+    GC.collect
+    SerialPort::PortConfig.new.xon_xoff.value.should eq(-1)
+  end
+
   it "duplicates all settings without sharing the allocation" do
     original = SerialPort::PortConfig.new
     original.baudrate = 9600

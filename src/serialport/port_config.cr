@@ -4,6 +4,13 @@ module SerialPort
 
     def initialize
       SerialPort.check! LibSerialPort.new_config(out ptr)
+      # libserialport 0.1.1 leaves this field uninitialized on allocation.
+      begin
+        SerialPort.check! LibSerialPort.set_config_xon_xoff(ptr, LibSerialPort::XonXoff::INVALID)
+      rescue ex
+        LibSerialPort.free_config(ptr)
+        raise ex
+      end
       @ptr = ptr
     end
 

@@ -35,6 +35,7 @@ describe "serial loopback" do
         config.stopbits = 1
         config.flowcontrol = :none
       end
+      port.xon_xoff = :inout
       snapshot = port.config
       port.baudrate = 115200
       snapshot.baudrate.should eq(9600)
@@ -42,6 +43,7 @@ describe "serial loopback" do
       port.update_config { |changes| changes.baudrate = 9600 }
       current = port.config
       current.baudrate.should eq(9600)
+      current.xon_xoff.should eq(LibSerialPort::XonXoff::INOUT)
       current.bits.should eq(snapshot.bits)
       current.parity.should eq(snapshot.parity)
       current.stopbits.should eq(snapshot.stopbits)
