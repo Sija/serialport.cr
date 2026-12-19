@@ -28,6 +28,7 @@ module SerialPort
         Closed
         Open
         CloseFailed
+        Finalized
       end
 
       @state = State::Closed
@@ -40,6 +41,7 @@ module SerialPort
       end
 
       private def check_usable!
+        raise ClosedError.new("Port has been finalized") if @state.finalized?
         raise ClosedError.new("Close failed, create a new port") if @state.close_failed?
       end
 
@@ -51,10 +53,14 @@ module SerialPort
         LibSerialPort.close(@ptr)
       end
 
+      # :nodoc:
       def finalize
-        # Finalizers must not raise. Explicit close reports errors.
-        native_close if opened?
+        return if @state.finalized?
+        was_open = opened?
+        @state = State::Finalized
+        native_close if was_open
         LibSerialPort.free_port(@ptr) unless @ptr.null?
+        @ptr = Pointer(LibSerialPort::Port).null
       end
 
       def closed?

@@ -59,6 +59,14 @@ describe SerialPort::PortConfig do
     SerialPort::PortConfig.new.xon_xoff.value.should eq(-1)
   end
 
+  it "retires a finalized configuration exactly once" do
+    config = SerialPort::PortConfig.new
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.to_unsafe }
+    expect_raises(SerialPort::ClosedError) { config.baudrate }
+    config.finalize
+  end
+
   it "duplicates all settings without sharing the allocation" do
     original = SerialPort::PortConfig.new
     original.baudrate = 9600

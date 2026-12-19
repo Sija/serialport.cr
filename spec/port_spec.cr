@@ -42,6 +42,16 @@ end
   end
 
   describe SerialPort::Port do
+    it "retires a finalized descriptor exactly once" do
+      with_pty do |name|
+        port = SerialPort::Port.new(name)
+        port.finalize
+        expect_raises(SerialPort::ClosedError) { port.to_unsafe }
+        expect_raises(SerialPort::ClosedError) { port.open(:read_write) }
+        port.finalize
+      end
+    end
+
     it "duplicates the port into an independently owned, closed descriptor" do
       with_pty do |name|
         port = SerialPort::Port.new(name)

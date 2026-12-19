@@ -29,11 +29,15 @@ module SerialPort
     end
 
     def to_unsafe
+      raise ClosedError.new("Configuration has been finalized") if @ptr.null?
       @ptr
     end
 
+    # :nodoc:
     def finalize
+      return if @ptr.null?
       LibSerialPort.free_config(@ptr)
+      @ptr = Pointer(LibSerialPort::PortConfig).null
     end
 
     def baudrate : Int32
