@@ -82,6 +82,15 @@ module SerialPort
         raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
       end
       return if flow_control.nil? && settings.values.all?(Nil)
+
+      # Reject invalid input before a device error can mask it.
+      {% for field in Config::FIELDS.keys %}
+        if value = settings[:{{ field.id }}]
+          Config.validate!(:{{ field.id }}, value)
+        end
+      {% end %}
+      Config.validate!(:flow_control, flow_control) if flow_control
+
       edit_snapshot do |snapshot|
         {% for field in Config::FIELDS.keys %}
           if value = settings[:{{ field.id }}]

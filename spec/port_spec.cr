@@ -272,6 +272,22 @@ private class ConfigurationRecorder < TestPort
 end
 
 describe SerialPort::Port, "configuration" do
+  it "rejects invalid snapshot keywords before reading, after checking port state" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.configure(baud_rate: -1) }
+    port.open
+    expect_raises(ArgumentError, "baud_rate") { port.configure(baud_rate: -1) }
+    expect_raises(ArgumentError, "parity") { port.configure(baud_rate: 9600, parity: :invalid) }
+    expect_raises(ArgumentError, "xon_xoff") { port.configure(xon_xoff: SerialPort::XonXoff.new(99)) }
+    expect_raises(ArgumentError, "flow_control") { port.configure(flow_control: SerialPort::FlowControl.new(99)) }
+    port.reads.should eq(0)
+    port.applied.should be_nil
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.configure(baud_rate: -1) }
+    end
+    port.reads.should eq(1)
+  end
+
   it "applies keyword settings and a flow-control preset to one snapshot" do
     port = ConfigurationRecorder.new
     expect_raises(SerialPort::ClosedError) { port.configure(baud_rate: 9600) }
