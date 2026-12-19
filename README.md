@@ -80,9 +80,19 @@ Use `Port.each_name`, `Port.names`, `Port.size` or `Port.empty?` without copying
 native port descriptors. Each call obtains a fresh list. If you need both
 names and a count, use `names = SerialPort::Port.names` and `names.size`.
 
-`Port.each` yields independent, closed ports. Use `Port.to_a` for an array or
-`Port.find(&.transport.usb?)` to stop at the first USB port. Open a discovered
-port for the duration of a block:
+Devices can appear or disappear between calls. Use `SerialPort::Port.first?`
+to select a port in one enumeration rather than checking `empty?` and then
+calling `first`. For several queries, keep one snapshot:
+
+```crystal
+ports = SerialPort::Port.to_a
+puts ports.size
+ports.each { |device| puts device.name }
+```
+
+`Port.each` yields independent, closed descriptors. A snapshot does not keep
+a device connected, so opening it can still fail. To stop at the first USB
+port and open it for the duration of a block:
 
 ```crystal
 if device = SerialPort::Port.find(&.transport.usb?)
