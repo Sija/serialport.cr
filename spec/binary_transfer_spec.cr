@@ -2,6 +2,7 @@ require "./spec_helper"
 
 private class BinaryPort < TestPort
   getter timeouts = [] of Time::Span?
+  getter read_requests = [] of Tuple(Int32, Time::Span?)
   property input = Bytes.empty
   getter output = Bytes.empty
   property limit : Int32?
@@ -15,6 +16,7 @@ private class BinaryPort < TestPort
 
   def read_up_to(buffer : Bytes, timeout : Time::Span? = nil) : Int32
     timeouts << timeout
+    read_requests << {buffer.size, timeout}
     if error = read_error
       raise error
     end
@@ -109,6 +111,41 @@ describe SerialPort::Port, "#read_bytes" do
 end
 
 describe SerialPort::Port, "#read_bytes?" do
+  it "issues the same single read for either API at every supported width" do
+    format = IO::ByteFormat::BigEndian
+    timeout = 100.milliseconds
+
+    {% for type in SerialPort::Port::BINARY_TYPES %}
+      exact, optional = BinaryPort.new, BinaryPort.new
+      width = sizeof({{ type }})
+      exact.input = optional.input = Bytes.new(width)
+
+      exact_value = exact.read_bytes({{ type }}, format, timeout)
+      optional_value = optional.read_bytes?({{ type }}, format, timeout).should_not be_nil
+      wire_bits(exact_value).should eq(wire_bits(optional_value))
+
+      exact.input = optional.input = Bytes.empty
+      error = expect_raises(SerialPort::TransferTimeoutError) do
+        exact.read_bytes({{ type }}, format, timeout)
+      end
+      error.read?.should be_true
+      error.transferred.should eq(0)
+      error.expected.should eq(width)
+      error.partial.should_not(be_nil).should be_empty
+      optional.read_bytes?({{ type }}, format, timeout).should be_nil
+
+      expect_raises(SerialPort::IncompleteTransferError) do
+        exact.read_bytes({{ type }}, format)
+      end.partial.should_not(be_nil).should be_empty
+      expect_raises(SerialPort::IncompleteTransferError) do
+        optional.read_bytes?({{ type }}, format)
+      end.partial.should_not(be_nil).should be_empty
+
+      exact.read_requests.should eq([{width, timeout}, {width, timeout}, {width, nil}])
+      optional.read_requests.should eq(exact.read_requests)
+    {% end %}
+  end
+
   it "returns nil only when a finite timeout receives no bytes" do
     port = BinaryPort.new
     format = IO::ByteFormat::BigEndian
@@ -151,14 +188,17 @@ describe SerialPort::Port, "#read_bytes?" do
     port.timeouts.should eq([nil, nil])
   end
 
-  it "propagates native failures without retrying" do
+  it "propagates native failures without retrying in either read API" do
     port = BinaryPort.new
     error = SerialPort::OSError.new("Disconnected", 5)
     port.read_error = error
     expect_raises(SerialPort::OSError) do
       port.read_bytes?(UInt16, IO::ByteFormat::BigEndian, timeout: 1.second)
     end.should be(error)
-    port.timeouts.should eq([1.second])
+    expect_raises(SerialPort::OSError) do
+      port.read_bytes(UInt16, IO::ByteFormat::BigEndian, timeout: 1.second)
+    end.should be(error)
+    port.read_requests.should eq([{2, 1.second}, {2, 1.second}])
   end
 
   it "validates the timeout and port state" do
