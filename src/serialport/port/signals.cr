@@ -28,7 +28,7 @@ module SerialPort
       @break_generation = nil
     end
 
-    # Asserts a break for the duration of the block and returns its result.
+    # Asserts a break, yields this port and returns the block's result.
     # Releases only the original connection's break, even if the block raises.
     def with_break(&)
       check_open!
@@ -43,7 +43,7 @@ module SerialPort
         end_break if same_connection?(generation)
         nil
       end
-      with_cleanup("end break on", nil, cleanup) { yield }
+      with_cleanup("end break on", nil, cleanup) { yield self }
     end
 
     # Asserts a break for a positive duration, then releases it.

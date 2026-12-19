@@ -105,7 +105,10 @@ describe SerialPort::Port do
   it "releases the break when a scoped block completes or exits early" do
     port = ScopedBreakPort.new
     port.open
-    port.with_break { 42 }.should eq(42)
+    port.with_break do |connection|
+      connection.should be(port)
+      42
+    end.should eq(42)
     result = port.with_break { break "done" }
     result.should eq("done")
     port.starts.should eq(2)
