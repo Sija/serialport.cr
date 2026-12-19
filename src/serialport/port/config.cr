@@ -43,13 +43,11 @@ module SerialPort
         end
       {% end %}
 
-      # :nodoc:
-      def self.validate!(field : Symbol, value : Int32) : Nil
+      protected def self.validate!(field : Symbol, value : Int32) : Nil
         raise ::ArgumentError.new("Negative #{field}: #{value}") if value.negative?
       end
 
-      # :nodoc:
-      def self.validate!(field : Symbol, value : Enum) : Nil
+      protected def self.validate!(field : Symbol, value : Enum) : Nil
         if value.value.negative? || !value.class.valid?(value)
           raise ::ArgumentError.new("Invalid #{field}: #{value}")
         end

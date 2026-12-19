@@ -10,8 +10,7 @@ module SerialPort
     String.new LibSerialPort.get_package_version_string
   end
 
-  # :nodoc:
-  def self.validate_flags!(flags : T, message : String) : Nil forall T
+  protected def self.validate_flags!(flags : T, message : String) : Nil forall T
     raise ::ArgumentError.new(message) if flags.none? || !T.valid?(flags)
   end
 
