@@ -1,6 +1,22 @@
 module SerialPort
   class Error < ::Exception; end
 
+  # An exact transfer timed out. Counts are in bytes, including for strings.
+  class TransferTimeoutError < IO::TimeoutError
+    enum Operation
+      Read
+      Write
+    end
+
+    getter operation : Operation
+    getter transferred : Int32
+    getter expected : Int32
+
+    def initialize(@operation : Operation, @transferred : Int32, @expected : Int32)
+      super("Timed out during #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
+    end
+  end
+
   class ClosedError < Error; end
 
   class ConfigurationConflictError < Error; end

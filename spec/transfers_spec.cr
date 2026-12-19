@@ -70,17 +70,24 @@ describe SerialPort::Port do
   it "reports how much was read on timeout" do
     port = TransferPort.new([2, 0])
     buffer = Bytes.new(4)
-    expect_raises(IO::TimeoutError, "2 of 4 bytes") do
+    error = expect_raises(SerialPort::TransferTimeoutError, "2 of 4 bytes") do
       port.read_fully(buffer, 1.second)
     end
+    error.should be_a(IO::TimeoutError)
+    error.operation.read?.should be_true
+    error.transferred.should eq(2)
+    error.expected.should eq(4)
     buffer[0, 2].should eq(port.received[0, 2])
   end
 
   it "does not retry after the timeout budget expires" do
     port = TransferPort.new([1], 120.milliseconds)
-    expect_raises(IO::TimeoutError, "1 of 4 bytes") do
+    error = expect_raises(SerialPort::TransferTimeoutError, "1 of 4 bytes") do
       port.write_fully(Bytes[1, 2, 3, 4], 100.milliseconds)
     end
+    error.operation.write?.should be_true
+    error.transferred.should eq(1)
+    error.expected.should eq(4)
     port.timeouts.size.should eq(1)
     port.written.should eq([1_u8])
   end
