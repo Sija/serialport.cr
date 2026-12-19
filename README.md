@@ -87,7 +87,9 @@ nest, and the last update wins for fields assigned by both updates.
 Use `port.update_config { |changes| changes.baud_rate = 115200 }` for independent
 settings. This skips fetching a separate snapshot. The native operation may still
 read the device. Unassigned fields return `nil`. Set a field to `nil` to
-leave it unchanged.
+leave it unchanged. Both configuration and direct setters reject negative
+values, undefined enum members and explicit `Invalid` sentinels. Device-specific
+constraints are checked when the settings are applied.
 
 For a flow-control preset, use `port.flow_control = :none` or
 `port.configure { |config| config.flow_control = :none }`. Switching away

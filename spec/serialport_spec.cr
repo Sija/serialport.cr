@@ -69,6 +69,39 @@ describe SerialPort::Port::Config do
     SerialPort::Port::Config.new.xon_xoff.should be_nil
   end
 
+  it "rejects negative values and native sentinels before modifying any setting" do
+    config = SerialPort::Port::Config.new
+    port = TestPort.new
+    port.open
+    {% for field, definition in SerialPort::Port::Config::FIELDS %}
+      {% if definition[:type].id == "Int32" %}
+        invalid_values = {-1, -2}
+      {% else %}
+        invalid_values = {SerialPort::{{ definition[:type] }}::Invalid, SerialPort::{{ definition[:type] }}.new(99)}
+      {% end %}
+      invalid_values.each do |invalid|
+        expect_raises(ArgumentError, {{ field.stringify }}) { config.{{ field.id }} = invalid }
+        expect_raises(ArgumentError, {{ field.stringify }}) { port.{{ field.id }} = invalid }
+      end
+      config.{{ field.id }}.should be_nil
+    {% end %}
+    config.baud_rate = 1234567
+    config.baud_rate.should eq(1234567)
+    port.close
+  end
+
+  it "rejects an undefined flow-control preset before touching the port or config" do
+    config = SerialPort::Port::Config.new
+    config.flow_control = :rts_cts
+    port = TestPort.new
+    port.open
+    preset = SerialPort::FlowControl.new(99)
+    expect_raises(ArgumentError, "flow_control") { config.flow_control = preset }
+    expect_raises(ArgumentError, "flow_control") { port.flow_control = preset }
+    config.rts.should eq(SerialPort::RTS::FlowControl)
+    port.close
+  end
+
   it "clears every explicitly set field with nil and preserves unset fields on copy" do
     config = SerialPort::Port::Config.new
     config.baud_rate = 9600

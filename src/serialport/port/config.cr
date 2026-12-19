@@ -30,6 +30,18 @@ module SerialPort
         xon_xoff:  {type: XonXoff, native: :xon_xoff, unset: XonXoff::Invalid},
       }
 
+      # :nodoc:
+      def self.validate!(field : Symbol, value : Int32) : Nil
+        raise ::ArgumentError.new("Negative #{field}: #{value}") if value.negative?
+      end
+
+      # :nodoc:
+      def self.validate!(field : Symbol, value : Enum) : Nil
+        if value.value.negative? || !value.class.valid?(value)
+          raise ::ArgumentError.new("Invalid #{field}: #{value}")
+        end
+      end
+
       # Copies all settings into an independent native allocation.
       def dup : self
         self.class.new.tap do |copy|
@@ -66,6 +78,7 @@ module SerialPort
 
         # Pass nil to leave the setting unchanged when applying this configuration.
         def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
+          Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
           SerialPort.check! LibSerialPort.set_config_{{ definition[:native].id }}(self, {{ field.id }} || {{ definition[:unset] }})
         end
       {% end %}
@@ -73,6 +86,7 @@ module SerialPort
       # Apply a preset using this configuration's current line settings.
       # Start with a port snapshot to disable a previous hardware handshake.
       def flow_control=(flow_control : FlowControl) : Nil
+        Config.validate!(:flow_control, flow_control)
         SerialPort.check! LibSerialPort.set_config_flowcontrol(self, flow_control)
       end
     end
