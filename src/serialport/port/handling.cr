@@ -12,9 +12,9 @@ module SerialPort
       ensure
         begin
           port.close
-        rescue close_error
-          raise close_error unless failed
-          log_close_failure(name, close_error)
+        rescue error
+          raise error unless failed
+          log_close_failure(name, error)
         end
       end
     end
