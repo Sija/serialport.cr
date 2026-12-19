@@ -147,11 +147,11 @@ module SerialPort
         snapshot_settings
       end
 
-      private def snapshot_settings(only : NamedTuple? = nil)
+      private def snapshot_settings(*, specified_by : NamedTuple? = nil)
         {% begin %}
           {
             {% for field in FIELDS.keys %}
-              {{ field.id }}: (self.{{ field.id }} if only.nil? || only[:{{ field.id }}]),
+              {{ field.id }}: (self.{{ field.id }} if specified_by.nil? || specified_by[:{{ field.id }}]),
             {% end %}
           }
         {% end %}
@@ -259,7 +259,7 @@ module SerialPort
         check_usable!
         incoming = other.to_named_tuple
         return self if Config.empty_update?(incoming)
-        current = same?(other) ? incoming : snapshot_settings(only: incoming)
+        current = same?(other) ? incoming : snapshot_settings(specified_by: incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
         {% for field in FIELDS.keys %}
           self.{{ field.id }} = resolved[:{{ field.id }}] if incoming[:{{ field.id }}]
