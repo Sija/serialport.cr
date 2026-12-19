@@ -155,6 +155,24 @@ describe SerialPort::EventSet do
     end
   end
 
+  it "validates the requested mask and every registration even on missing-port queries" do
+    first, stale, missing = TestPort.new, TestPort.new, TestPort.new
+    first.open
+    stale.open
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready).add(stale, :tx_ready)
+      set.includes?(missing, :rx_ready).should be_false
+      stale.close
+      expect_raises(ArgumentError) { set.includes?(missing, :none) }
+      set.closed?.should be_false
+      expect_raises(SerialPort::ClosedError) { set.includes?(missing, :rx_ready) }
+      set.closed?.should be_true
+      set.includes?(missing, :rx_ready).should be_false
+      expect_raises(ArgumentError) { set.includes?(missing, :none) }
+    end
+    first.close
+  end
+
   it "invalidates stale registrations even when an earlier match exists" do
     {% for method in %w[size empty? includes? events_for []? []] %}
       first, second = TestPort.new, TestPort.new
