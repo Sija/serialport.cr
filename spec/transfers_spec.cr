@@ -56,6 +56,7 @@ describe SerialPort::Port do
     end
     error.operation.read?.should be_true
     error.transferred.should eq(2)
+    error.progress?.should be_true
     error.expected.should eq(1024)
     error.read?.should be_true
     error.write?.should be_false
@@ -71,6 +72,7 @@ describe SerialPort::Port do
     error = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully(4, 1.second) }
     error.partial.should_not(be_nil).should be_empty
     error.transferred.should eq(0)
+    error.progress?.should be_false
     error.expected.should eq(4)
     port.timeouts.should eq([1.second])
   end
@@ -107,6 +109,7 @@ describe SerialPort::Port do
     error.should be_a(IO::TimeoutError)
     error.operation.read?.should be_true
     error.transferred.should eq(2)
+    error.progress?.should be_true
     error.expected.should eq(4)
     error.partial.should be_nil
     buffer.should eq(Bytes[1, 2, 255, 255])
@@ -120,6 +123,7 @@ describe SerialPort::Port do
     end
     error.operation.write?.should be_true
     error.transferred.should eq(1)
+    error.progress?.should be_true
     error.write?.should be_true
     error.read?.should be_false
     error.remaining.should eq(3)
@@ -133,6 +137,7 @@ describe SerialPort::Port do
     port = TransferPort.new(0)
     error = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully(Bytes.new(2), 1.second) }
     error.transferred.should eq(0)
+    error.progress?.should be_false
     error.expected.should eq(2)
   end
 

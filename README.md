@@ -194,6 +194,7 @@ the operation. `transferred`, `expected` and `remaining` count bytes, not charac
 buffer, and writes may have partially succeeded. For allocating reads,
 `error.partial` holds just the received bytes, possibly an empty slice.
 For writes and reads into a caller-provided buffer, it is `nil`.
+Use `error.progress?` to check whether any bytes were transferred in either direction.
 
 Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`discard` drops queued data.** Explicitly select

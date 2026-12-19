@@ -25,6 +25,11 @@ module SerialPort
 
     delegate read?, write?, to: @operation
 
+    # Whether any bytes were transferred, even when no partial slice is available.
+    def progress? : Bool
+      transferred.positive?
+    end
+
     # Number of bytes not transferred before the timeout.
     def remaining : Int32
       expected - transferred
