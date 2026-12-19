@@ -68,6 +68,17 @@ module SerialPort
     # Without overrides, skips the initial write but still restores on exit.
     def_config_keywords :with_config, flow_control: true, scoped: true do |settings|
       validate_snapshot_update!(settings, flow_control)
+      with_config_snapshot(settings, flow_control) { yield self }
+    end
+
+    # Temporarily overlays the specified fields of *settings* without changing it.
+    # Returns the block result and restores known settings on the original connection.
+    def with_config(settings : Config, &)
+      check_config_write!
+      with_config_snapshot(settings.to_named_tuple, nil) { yield self }
+    end
+
+    private def with_config_snapshot(settings : NamedTuple, flow_control : FlowControl?, &)
       generation = open_generation
       original = read_config
       unless flow_control.nil? && settings.values.all?(Nil)
@@ -75,21 +86,6 @@ module SerialPort
         assign_settings(temporary, settings, flow_control)
       end
 
-      with_restored_config(generation, original, temporary) { yield self }
-    end
-
-    # Temporarily overlays the specified fields of *settings* without changing it.
-    # Returns the block result and restores known settings on the original connection.
-    def with_config(settings : Config, &)
-      check_config_write!
-      empty = settings.empty?
-      generation = open_generation
-      original = read_config
-      temporary = original.merge(settings) unless empty
-      with_restored_config(generation, original, temporary) { yield self }
-    end
-
-    private def with_restored_config(generation : UInt64, original : Config, temporary : Config?, &)
       # Applying can fail after modifying the device, so include it in the scope.
       with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
         apply_edited_config(temporary, generation) if temporary
