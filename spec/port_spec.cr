@@ -84,6 +84,8 @@ end
       with_pty do |name|
         port = SerialPort::Port.new(name)
         port.usb_serial.should be_nil
+        port.usb_vid_pid.should be_nil
+        port.usb_bus_address.should be_nil
         port.usb_product.should be_nil
         port.usb_manufacturer.should be_nil
         port.bluetooth_address.should be_nil
@@ -128,6 +130,13 @@ end
 {% end %}
 
 describe SerialPort::Port do
+  it "rejects USB metadata access on a finalized port" do
+    port = TestPort.new
+    port.finalize
+    expect_raises(SerialPort::ClosedError) { port.usb_vid_pid }
+    expect_raises(SerialPort::ClosedError) { port.usb_bus_address }
+  end
+
   it "rejects empty and unknown flags" do
     port = TestPort.new
     expect_raises(ArgumentError) { port.open(:none) }
@@ -181,7 +190,10 @@ describe SerialPort::Port do
     SerialPort::Port.list.each do |port|
       port.name.should_not be_empty
       port.description
-      port.transport
+      unless port.transport.usb?
+        port.usb_vid_pid.should be_nil
+        port.usb_bus_address.should be_nil
+      end
     end
   end
 end

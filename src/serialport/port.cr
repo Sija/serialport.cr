@@ -36,13 +36,19 @@ module SerialPort
       LibSerialPort.get_port_transport(self)
     end
 
-    def usb_bus_address
-      SerialPort.check! LibSerialPort.get_port_usb_bus_address(self, out usb_bus, out usb_address)
+    def usb_bus_address : Tuple(Int32, Int32)?
+      return nil unless transport.usb?
+      rc = LibSerialPort.get_port_usb_bus_address(self, out usb_bus, out usb_address)
+      return nil if rc.err_supp?
+      SerialPort.check! rc
       {usb_bus, usb_address}
     end
 
-    def usb_vid_pid
-      SerialPort.check! LibSerialPort.get_port_usb_vid_pid(self, out usb_vid, out usb_pid)
+    def usb_vid_pid : Tuple(Int32, Int32)?
+      return nil unless transport.usb?
+      rc = LibSerialPort.get_port_usb_vid_pid(self, out usb_vid, out usb_pid)
+      return nil if rc.err_supp?
+      SerialPort.check! rc
       {usb_vid, usb_pid}
     end
 

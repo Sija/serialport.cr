@@ -192,7 +192,9 @@ read. Copy just the received bytes if you need to keep them independently.
   `port.configure { |config| config.baudrate = rate }`. Each `port.config`
   returns a new snapshot. To apply one explicitly, pass it to
   `port.save(snapshot)`. Saving an older snapshot can overwrite newer settings.
-- Missing descriptions, USB strings and Bluetooth addresses return `nil`.
+- Missing descriptions, USB metadata and Bluetooth addresses return `nil`.
+  On non-USB ports, `usb_vid_pid` and `usb_bus_address` now return `nil`
+  instead of raising `SerialPort::ArgumentError`.
 - Set flow control with `flowcontrol=`. Read `rts`, `cts`, `dtr`, `dsr` and
   `xon_xoff` individually because custom combinations have no single preset.
 - Native port and configuration structs are opaque. Use the public accessors
