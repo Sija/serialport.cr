@@ -31,7 +31,7 @@ module SerialPort
 
     def baudrate : Int32
       SerialPort.check! LibSerialPort.get_config_baudrate(self, out baudrate)
-      baudrate.to_i
+      baudrate
     end
 
     def baudrate=(baudrate : Int32) : Void
@@ -49,7 +49,7 @@ module SerialPort
 
     def bits : Int32
       SerialPort.check! LibSerialPort.get_config_bits(self, out bits)
-      bits.to_i
+      bits
     end
 
     def bits=(bits : Int32) : Void
@@ -58,7 +58,7 @@ module SerialPort
 
     def stopbits : Int32
       SerialPort.check! LibSerialPort.get_config_stopbits(self, out stopbits)
-      stopbits.to_i
+      stopbits
     end
 
     def stopbits=(stopbits : Int32) : Void
