@@ -591,9 +591,20 @@ payload = port.read_fully(length, timeout: deadline.remaining)
 ```
 
 `duration` reports the original budget. `elapsed` keeps increasing after
-expiration. Use `expired?` or `remaining?` to inspect the budget.
-**Never pass `remaining?` as a timeout:** it returns `nil` on expiration,
-which requests an indefinite wait.
+expiration. Inspecting a deadline shows the budget and either the remaining
+time or `expired=true`.
+
+To skip an operation when the budget has run out, check the result of
+`remaining?` first. Like `remaining`, it accepts a positive `max:` limit:
+
+```crystal
+if timeout = deadline.remaining?(max: 100.milliseconds)
+  port.read_byte?(timeout: timeout)
+end
+```
+
+**Never pass `remaining?` directly as a timeout:** it returns `nil` on
+expiration, which requests an indefinite wait.
 
 Each operation still enforces its native timeout range. A deadline is not
 a hard real-time limit: timeouts round up to milliseconds and scheduling
@@ -700,7 +711,8 @@ and expired deadlines without catching unrelated I/O or argument errors.
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
   timeout, a read-only destination or an empty event mask.
 - Rescue `SerialPort::DeadlineExceededError` (an `IO::TimeoutError`) when the
-  shared budget expires before the next operation. It carries no transfer progress.
+  shared budget expires before the next operation. Its `duration` and `elapsed`
+  are fixed at the time expiration was detected. It carries no transfer progress.
 - Rescue `SerialPort::TransferFailure` for short exact transfers:
   - `SerialPort::TransferTimeoutError` (an `IO::TimeoutError`) for a timeout.
   - `SerialPort::IncompleteTransferError` (an `IO::Error`) for an unexpected
