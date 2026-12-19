@@ -296,7 +296,7 @@ describe SerialPort::Port::Configuration do
     end
     applied = port.applied.should_not be_nil
     applied.data_bits.should eq(8)
-    applied.baud_rate.should eq(-1)
+    applied.baud_rate.should be_nil
   end
 
   it "releases the snapshot guard after a failed save" do
@@ -315,9 +315,9 @@ describe SerialPort::Port::Configuration do
     recorder.update_config(&.baud_rate=(115200))
     changes = recorder.applied.should_not be_nil
     changes.baud_rate.should eq(115200)
-    changes.data_bits.should eq(-1)
-    changes.parity.should eq(SerialPort::Parity::Invalid)
-    changes.xon_xoff.should eq(SerialPort::XonXoff::Invalid)
+    changes.data_bits.should be_nil
+    changes.parity.should be_nil
+    changes.xon_xoff.should be_nil
     expect_raises(Exception, "cancel") do
       recorder.update_config do |config|
         config.data_bits = 7

@@ -17,15 +17,15 @@ module SerialPort
 
       # :nodoc:
       FIELDS = {
-        baud_rate: {Int32, :baudrate},
-        data_bits: {Int32, :bits},
-        parity:    {Parity, :parity},
-        stop_bits: {Int32, :stopbits},
-        rts:       {RTS, :rts},
-        cts:       {CTS, :cts},
-        dtr:       {DTR, :dtr},
-        dsr:       {DSR, :dsr},
-        xon_xoff:  {XonXoff, :xon_xoff},
+        baud_rate: {Int32, :baudrate, -1},
+        data_bits: {Int32, :bits, -1},
+        parity:    {Parity, :parity, Parity::Invalid},
+        stop_bits: {Int32, :stopbits, -1},
+        rts:       {RTS, :rts, RTS::Invalid},
+        cts:       {CTS, :cts, CTS::Invalid},
+        dtr:       {DTR, :dtr, DTR::Invalid},
+        dsr:       {DSR, :dsr, DSR::Invalid},
+        xon_xoff:  {XonXoff, :xon_xoff, XonXoff::Invalid},
       }
 
       def dup : self
@@ -49,13 +49,15 @@ module SerialPort
       end
 
       {% for field, definition in FIELDS %}
-        def {{ field.id }} : {{ definition[0] }}
+        # Returns nil when this setting is unspecified.
+        def {{ field.id }} : {{ definition[0] }}?
           SerialPort.check! LibSerialPort.get_config_{{ definition[1].id }}(self, out value)
-          value
+          value unless value == {{ definition[2] }}
         end
 
-        def {{ field.id }}=({{ field.id }} : {{ definition[0] }}) : Nil
-          SerialPort.check! LibSerialPort.set_config_{{ definition[1].id }}(self, {{ field.id }})
+        # Pass nil to leave the setting unchanged when applying this configuration.
+        def {{ field.id }}=({{ field.id }} : {{ definition[0] }}?) : Nil
+          SerialPort.check! LibSerialPort.set_config_{{ definition[1].id }}(self, {{ field.id }} || {{ definition[2] }})
         end
       {% end %}
 

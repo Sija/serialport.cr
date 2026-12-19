@@ -47,16 +47,43 @@ describe SerialPort::Port::Config do
   it "initializes every unset field even across native allocation reuse" do
     64.times do
       config = SerialPort::Port::Config.new
-      config.baud_rate.should eq(-1)
-      config.data_bits.should eq(-1)
-      config.stop_bits.should eq(-1)
-      {% for field in %w[parity rts cts dtr dsr xon_xoff] %}
-        config.{{ field.id }}.value.should eq(-1)
+      {% for field in %w[baud_rate data_bits stop_bits parity rts cts dtr dsr xon_xoff] %}
+        config.{{ field.id }}.should be_nil
       {% end %}
       config.xon_xoff = :in_out
     end
     GC.collect
-    SerialPort::Port::Config.new.xon_xoff.value.should eq(-1)
+    SerialPort::Port::Config.new.xon_xoff.should be_nil
+  end
+
+  it "clears every explicitly set field with nil and preserves unset fields on copy" do
+    config = SerialPort::Port::Config.new
+    config.baud_rate = 9600
+    config.data_bits = 8
+    config.stop_bits = 1
+    config.parity = :even
+    config.rts = :on
+    config.cts = :ignore
+    config.dtr = :on
+    config.dsr = :ignore
+    config.xon_xoff = :in_out
+    {% for field in %w[baud_rate data_bits stop_bits parity rts cts dtr dsr xon_xoff] %}
+      config.{{ field.id }}.should_not be_nil
+      config.{{ field.id }} = nil
+      config.{{ field.id }}.should be_nil
+    {% end %}
+    copy = config.dup
+    {% for field in %w[baud_rate data_bits stop_bits parity rts cts dtr dsr xon_xoff] %}
+      copy.{{ field.id }}.should be_nil
+    {% end %}
+    {% for field, definition in SerialPort::Port::Config::FIELDS %}
+      SerialPort.check! LibSerialPort.get_config_{{ definition[1].id }}(config, out native_{{ field.id }})
+      {% if definition[0].id == "Int32" %}
+        native_{{ field.id }}.should eq(-1)
+      {% else %}
+        native_{{ field.id }}.value.should eq(-1)
+      {% end %}
+    {% end %}
   end
 
   it "retires a finalized configuration exactly once" do
@@ -84,7 +111,7 @@ describe SerialPort::Port::Config do
     {% end %}
     copy.baud_rate = 115200
     original.baud_rate.should eq(9600)
-    SerialPort::Port::Config.new.dup.baud_rate.should eq(-1)
+    SerialPort::Port::Config.new.dup.baud_rate.should be_nil
   end
 
   it "disables existing hardware flow control when the snapshot has the line state" do
@@ -101,8 +128,8 @@ describe SerialPort::Port::Config do
 
     partial = SerialPort::Port::Config.new
     partial.flow_control = :none
-    partial.rts.should eq(SerialPort::RTS::Invalid)
-    partial.dtr.should eq(SerialPort::DTR::Invalid)
+    partial.rts.should be_nil
+    partial.dtr.should be_nil
   end
 
   it "round trips settings and accepts symbol literals and enums" do

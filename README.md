@@ -80,8 +80,7 @@ nest, and the last save wins for fields assigned by both updates.
 
 Use `port.update_config { |changes| changes.baud_rate = 115200 }` for independent
 settings. This skips fetching a separate snapshot. The native save may still
-read the device. Unassigned fields contain ignore values such as `-1` for
-baud rate.
+read the device. Unassigned fields return `nil`. Set a field to `nil` to leave it unchanged.
 
 For a flow-control preset, use `port.flow_control = :none` or
 `port.configure { |config| config.flow_control = :none }`. Switching away
