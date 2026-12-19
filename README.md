@@ -388,6 +388,28 @@ Each transfer has its own one-second timeout, not a shared deadline for
 the exchange. A short typed read raises before decoding. Its `partial`
 contains the bytes received in wire order, not a decoded number.
 
+#### Structured packets
+
+Use `IO::Memory` to encode several fields before sending them. This gives
+the entire packet one write timeout and one byte count on failure. In this
+example the reply is a fixed six-byte record: a 16-bit ID and a 32-bit float.
+
+```crystal
+format = IO::ByteFormat::LittleEndian
+packet = IO::Memory.new
+packet.write_byte(0x02_u8)
+packet.write_bytes(42_u16, format)
+packet.write_bytes(1.25_f32, format)
+port.write_fully(packet.to_slice, timeout: 1.second)
+
+response = IO::Memory.new(port.read_fully(6, timeout: 1.second))
+id = response.read_bytes(UInt16, format)
+value = response.read_bytes(Float32, format)
+```
+
+A single write does not guarantee atomic delivery. The receiver still
+needs to identify packet boundaries according to the protocol.
+
 ### Waiting for events
 
 Use `port.wait(:rx_ready, timeout: 1.second)` before `port.read_nonblock(buffer)`
