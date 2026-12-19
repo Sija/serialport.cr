@@ -153,7 +153,7 @@ module SerialPort
 
       # Copies all settings into an independent native allocation.
       def dup : self
-        self.with
+        self.class.new(**to_named_tuple)
       end
 
       # Returns an independent copy. Omitted fields keep their current values;
