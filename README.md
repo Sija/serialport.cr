@@ -11,7 +11,7 @@ Crystal bindings for [libserialport](http://sigrok.org/wiki/Libserialport): cros
 
 To install the latest libserialport, you can use `homebrew` or `apt-get`, depending on the platform:
 
-#### Mac OS X
+#### macOS
 
 ```
 $ brew install libserialport
@@ -55,11 +55,21 @@ SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
 end
 ```
 
-The block closes the port even if an exception escapes. Direct setters such as
-`port.baudrate = 9600` take effect immediately. Use `configure` for several
-changes. It reads a fresh snapshot and applies it once if the block completes
-normally. Reuse a single snapshot when inspecting several settings to avoid
-repeated device reads.
+The block closes the port even if an exception escapes. When listing ports,
+missing descriptions, USB metadata and Bluetooth addresses return `nil`.
+
+### Configuration
+
+Direct setters such as `port.baudrate = 9600` take effect immediately.
+Use `configure` for several changes. It reads a fresh snapshot and applies it
+once if the block completes normally.
+
+Each `port.config` call reads a fresh snapshot. Reuse it to inspect several
+settings. Calling `port.save(snapshot)` applies the whole snapshot and can
+overwrite changes made since it was read.
+
+Crystal auto-casts symbol literals such as `config.parity = :even`. For a
+runtime symbol, use `config.parity = LibSerialPort::Parity.parse(value.to_s)`.
 
 Inside `configure`, edit the yielded snapshot. Direct port setters, `save`,
 and nested `configure` or `update_config` calls on that port raise
@@ -78,13 +88,16 @@ For a flow-control preset, use `port.flowcontrol = :none` or
 from hardware handshaking depends on the existing RTS and DTR settings.
 A partial update with `flowcontrol = :none` can leave those lines unchanged.
 Use individual line setters in a partial update when you know the desired
-state of each line.
+state of each line. Read `rts`, `cts`, `dtr`, `dsr` and `xon_xoff` individually
+to inspect the active flow control settings.
 
 Both configuration blocks require an open port and skip the save if the
 block raises. If the port closes or reopens during a block, the attempted
 save raises `SerialPort::ClosedError` before applying any changes to the new
 connection. A native save failure can leave some settings applied. Read a
 fresh snapshot before deciding how to recover.
+
+### Reading and writing
 
 Read methods accept a byte count and return `Bytes`, or accept a writable
 `Bytes` buffer and return the number of bytes filled. Writes return the number
@@ -140,10 +153,10 @@ closes the set. Sets cannot be duplicated.
 
 Each port owns its native descriptor. `port.dup` creates an independent closed
 port for the same device. `config.dup` copies all settings. Keep the owner
-alive while using a borrowed pointer or handle. Close ports explicitly or
-use block-scoped `Port.open`. If both the operation and cleanup fail, the
-operation exception propagates and the library attempts to log the close
-failure. A failed close retires that port permanently because the OS may
+alive while using a borrowed pointer from `to_unsafe` or a native handle.
+Close ports explicitly or use block-scoped `Port.open`. If the operation and
+cleanup both fail, the library propagates the operation exception and tries
+to log the close failure. A failed close retires that port permanently because the OS may
 already have released its handle. `closed?` includes both reusable closed
 ports and retired ports. When `retired?` is true, construct a fresh port
 to reconnect.
@@ -181,29 +194,10 @@ read. Copy just the received bytes if you need to keep them independently.
   inside `configure`. `SerialPort::Exception` covers configuration conflicts,
   closed resources and native errors.
 
-## Migration
-
-- Replace integer timeouts such as `timeout_ms: 500` with `timeout: 500.milliseconds`.
-- Pass enum values or symbol literals such as `port.open(:read_write)`,
-  `port.flush(:both)` and `config.parity = :even`. Crystal auto-casts literals.
-  For a runtime `Symbol`, convert it explicitly with the corresponding enum,
-  for example `config.parity = LibSerialPort::Parity.parse(value.to_s)`.
-- Replace `port.config.baudrate = rate` followed by `port.save` with
-  `port.configure { |config| config.baudrate = rate }`. Each `port.config`
-  returns a new snapshot. To apply one explicitly, pass it to
-  `port.save(snapshot)`. Saving an older snapshot can overwrite newer settings.
-- Missing descriptions, USB metadata and Bluetooth addresses return `nil`.
-  On non-USB ports, `usb_vid_pid` and `usb_bus_address` now return `nil`
-  instead of raising `SerialPort::ArgumentError`.
-- Set flow control with `flowcontrol=`. Read `rts`, `cts`, `dtr`, `dsr` and
-  `xon_xoff` individually because custom combinations have no single preset.
-- Native port and configuration structs are opaque. Use the public accessors
-  instead of `wrapped` or `ptr`. For FFI, `to_unsafe` returns a borrowed pointer.
-- For native tracing set `LIBSERIALPORT_DEBUG=1`. Crystal's `serialport` log
-  source reports cleanup failures while another exception is in flight.
-  The old `DEBUG=1` switch has been removed.
-
 ## Development
+
+Set `LIBSERIALPORT_DEBUG=1` for native tracing. The `serialport` log source
+reports cleanup failures while another exception is in flight.
 
 Run `crystal spec` with Crystal 1.19.0 and the latest supported 1.x version.
 The loopback tests require a dedicated serial port with
