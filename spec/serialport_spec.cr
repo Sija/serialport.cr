@@ -80,6 +80,25 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { original.with(**copy.to_named_tuple) }
   end
 
+  it "matches only settings specified by the expected configuration" do
+    actual = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none, xon_xoff: :disabled)
+    expected = SerialPort::Port::Config.new(parity: :none)
+    actual.matches?(expected).should be_true
+    expected.matches?(actual).should be_false
+    actual.matches?(expected.with(parity: :odd)).should be_false
+    actual.matches?(expected.with(xon_xoff: :in_out)).should be_false
+    actual.matches?(actual).should be_true
+    actual.matches?(SerialPort::Port::Config.new).should be_true
+  end
+
+  it "rejects finalized configurations on either side of a match" do
+    empty = SerialPort::Port::Config.new
+    retired = empty.dup
+    retired.finalize
+    expect_raises(SerialPort::ClosedError) { retired.matches?(empty) }
+    expect_raises(SerialPort::ClosedError) { empty.matches?(retired) }
+  end
+
   it "merges specified settings without sharing or modifying either input" do
     defaults = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
     overrides = SerialPort::Port::Config.new(baud_rate: 115200, parity: :none, xon_xoff: :disabled)

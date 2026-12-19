@@ -124,6 +124,10 @@ settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :even)
 port.apply_config(settings)
 ```
 
+To verify only the requested settings, use `port.read_config.matches?(settings)`.
+Unspecified fields in `settings` are ignored, but an unspecified value in the
+device snapshot does not match a requested value.
+
 Use `settings.to_named_tuple` to compare values or pass them to
 `port.update_config(**values)`. When all settings are unspecified,
 `settings.empty?` is true. Both `apply_config` and `update_config` still

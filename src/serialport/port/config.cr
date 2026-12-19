@@ -61,6 +61,18 @@ module SerialPort
         true
       end
 
+      # Whether every setting specified in *expected* equals this configuration's
+      # corresponding value. An empty expectation matches any usable configuration.
+      def matches?(expected : Config) : Bool
+        check_usable!
+        {% for field in FIELDS.keys %}
+          if value = expected.{{ field.id }}
+            return false unless self.{{ field.id }} == value
+          end
+        {% end %}
+        true
+      end
+
       # Returns an independent value snapshot, including nil for unspecified fields.
       def to_named_tuple
         {% begin %}
