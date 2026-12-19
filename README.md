@@ -352,7 +352,17 @@ other fibers need to run on that thread.
 `read_bytes` and `write_bytes` transfer one fixed-width number exactly. Both
 require an explicit `IO::ByteFormat`. Supported types are signed and unsigned
 8-, 16-, 32-, 64- and 128-bit integers, plus `Float32` and `Float64`.
-Use a typed literal when writing so its width matches the protocol.
+The type of the value determines the number of bytes written. Unsuffixed
+`1` is an `Int32` and `1.0` is a `Float64`. Match the suffix to the protocol:
+
+```crystal
+format = IO::ByteFormat::BigEndian
+port.write_bytes(1, format)       # 4 bytes
+port.write_bytes(1_u8, format)    # 1 byte
+port.write_bytes(1_u16, format)   # 2 bytes
+port.write_bytes(1.0, format)     # 8 bytes
+port.write_bytes(1.0_f32, format) # 4 bytes
+```
 
 For example, suppose a device accepts a one-byte command followed by a
 little-endian 16-bit record ID. Its reply starts with a little-endian 16-bit
