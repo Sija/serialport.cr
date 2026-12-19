@@ -65,6 +65,14 @@ describe SerialPort::Port, "#with_config" do
     port.current.matches?(baud_rate: 9600, parity: :even).should be_true
   end
 
+  it "reapplies a nonempty snapshot even when the block makes no changes" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.with_config { port.writes.should eq(0) }
+    port.reads.should eq(1)
+    port.writes.should eq(1)
+  end
+
   it "preserves changes only for the scope even without initial overrides" do
     port = TemporaryConfigPort.new
     port.open

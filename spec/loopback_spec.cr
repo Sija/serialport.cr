@@ -75,6 +75,11 @@ describe "serial loopback" do
         config.stop_bits = 1
         config.flow_control = :none
       end
+      port.with_config do |connection|
+        connection.baud_rate = 115200
+        connection.read_config.baud_rate.should eq(115200)
+      end
+      port.read_config.baud_rate.should eq(9600)
       port.xon_xoff = :in_out
       snapshot = port.read_config
       port.baud_rate = 115200

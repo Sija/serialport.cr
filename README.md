@@ -230,9 +230,11 @@ end
 ```
 
 Each scope reads one snapshot. Nested scopes restore the enclosing settings.
-Without keywords, `with_config` temporarily scopes changes made inside the
-block. Serialize access throughout the scope: restoration can overwrite
-other changes to that connection.
+Without overrides, `with_config` skips the initial write but still reapplies
+a nonempty snapshot once on exit, even if the block made no changes. This
+also restores changes made by direct setters such as `port.baud_rate = 9600`.
+Serialize access throughout the scope: restoration can overwrite other
+changes to that connection.
 
 Restoration is best effort, not a transaction. The port attempts to reapply
 known settings on exit, even if the initial write partially failed. It cannot

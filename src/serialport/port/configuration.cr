@@ -65,7 +65,7 @@ module SerialPort
     # Temporarily applies settings, yields this port and returns the block result.
     # Restores known settings on the original connection only, even after errors.
     # If the device reports nil for a setting, a change to it can persist.
-    # Without overrides, only changes made inside the block are temporary.
+    # Without overrides, skips the initial write but still restores on exit.
     def_config_keywords :with_config, flow_control: true, scoped: true do |settings|
       validate_snapshot_update!(settings, flow_control)
       generation = open_generation
