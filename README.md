@@ -38,7 +38,7 @@ dependencies:
 ```crystal
 require "serialport"
 
-SerialPort::Port.names.each { |name| puts name }
+SerialPort::Port.each_name { |name| puts name }
 
 SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
   port.configure(baud_rate: 115200, data_bits: 8, parity: :none,
@@ -51,12 +51,32 @@ SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
 end
 ```
 
+### Choosing an operation
+
+| Intent | API |
+| --- | --- |
+| Iterate names or get an array | `Port.each_name`, `Port.names` |
+| Discover ports with metadata | `Port.each`, `Port.find` |
+| Open for the duration of a block | `Port.open { ... }` |
+| Read or edit a snapshot | `read_config`, `configure` |
+| Apply independent changes or reusable settings | `update_config`, `apply_config` |
+| Verify requested settings | `Config#matches?` |
+| Read immediately into a buffer or collect queued input | `read_nonblock`, `read_available` |
+| Wait for any input or collect up to a requested size | `read_some`, `read_up_to` |
+| Exchange a single byte | `read_byte`, `read_byte_nonblock`, `write_byte` |
+| Require an exact transfer | `read_fully`, `write_fully` |
+| Accept a partial write | `write_up_to`, `write_nonblock` |
+| Wait for transmission or discard queued bytes | `drain`, `discard` |
+| Wait on one port or several | `Port#wait`, `EventSet` |
+
+### Opening and discovering ports
+
 `Port.open` closes the port when the block exits, even on an exception.
 Without a block, it returns an open port that you must close. `Port.new`
 returns a closed port. Use `port.open?` to check its state. `port.mode` reports
 the current access mode, not readiness, and is `nil` when closed.
 
-Use `Port.names`, `Port.size` or `Port.empty?` to discover devices without copying
+Use `Port.each_name`, `Port.names`, `Port.size` or `Port.empty?` without copying
 native port descriptors. Each call obtains a fresh list. If you need both
 names and a count, use `names = SerialPort::Port.names` and `names.size`.
 
@@ -217,8 +237,18 @@ while the fiber sleeps.
 
 ### Reading and writing
 
-Reads accept a byte count and return `Bytes`, or fill a writable `Bytes`
-buffer and return the number of bytes read.
+For one-byte commands, `port.write_byte(0x06_u8, timeout: 1.second)` and
+`port.read_byte(timeout: 1.second)` require an exact transfer. The read
+returns a `UInt8`. `port.read_byte_nonblock` returns `nil` if nothing is
+available; a zero byte is valid data.
+
+`port.read_available(max: 4096)` takes a snapshot of the input queue size,
+then reads at most that many bytes without waiting, capped at 4096 bytes.
+Omit `max` to use the full queue size. The result can be shorter, including
+an empty slice. A zero limit skips I/O; a negative limit is invalid.
+
+Buffer-oriented reads accept a byte count and return `Bytes`, or fill a
+writable `Bytes` buffer and return the number of bytes read.
 
 With a writable buffer, `read_some`, `read_up_to` and `read_nonblock` also
 accept a block. They return the count and yield only when it is positive.
