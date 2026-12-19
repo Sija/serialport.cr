@@ -48,12 +48,14 @@ module SerialPort
 
     {% begin %}
       # Applies only the specified settings without reading a snapshot.
+      # An empty or all-nil update checks the port but performs no native write.
       def update_config(*,
         {% for field, definition in Config::FIELDS %}
           {{ field.id }} : {{ definition[:type] }}? = nil,
         {% end %}
       ) : Nil
         check_config_write!
+        return unless {{ Config::FIELDS.keys.map(&.id).join(" || ").id }}
         apply_config(Config.new(
           {% for field in Config::FIELDS.keys %}
             {{ field.id }}: {{ field.id }},

@@ -254,6 +254,19 @@ private class ConfigurationRecorder < TestPort
 end
 
 describe SerialPort::Port, "configuration" do
+  it "validates empty keyword updates without applying a configuration" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.update_config }
+    port.open
+    port.update_config
+    port.update_config(parity: nil, baud_rate: nil)
+    port.applied.should be_nil
+    port.reads.should eq(0)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(parity: nil) }
+    end
+  end
+
   it "applies keyword settings without reading a snapshot" do
     port = ConfigurationRecorder.new
     expect_raises(SerialPort::ClosedError) { port.update_config(baud_rate: 9600) }
