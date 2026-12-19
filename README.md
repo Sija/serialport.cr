@@ -204,10 +204,14 @@ SerialPort::EventSet.open do |events|
 end
 ```
 
+Chain registrations with `events.add(sensor, :rx_ready).add(controller, :rx_ready)`.
+Use `size`, `empty?`, `includes?(port)` and `events_for(port)` to inspect
+registrations, not readiness. A closed set reports no registrations.
+
 With multiple ports, check each one after the wait. Serialize access to
 the set and coordinate with every registered port. Close the set before
 closing any port. A closed or reopened port invalidates the registration
-even if the OS reuses its handle. The next add or wait closes the stale set
+even if the OS reuses its handle. The next query, add or wait closes the stale set
 and raises `SerialPort::ClosedError`. A native registration failure also
 closes the set. Sets cannot be duplicated.
 

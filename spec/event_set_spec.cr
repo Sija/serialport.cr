@@ -7,6 +7,66 @@ private class RegistrationSet < SerialPort::EventSet
 end
 
 describe SerialPort::EventSet do
+  it "exposes registered ports and event masks and supports chained additions" do
+    first, second, missing = TestPort.new, TestPort.new, TestPort.new
+    first.open
+    second.open
+    mask = SerialPort::Event::RxReady | SerialPort::Event::Error
+    RegistrationSet.open do |set|
+      set.empty?.should be_true
+      set.size.should eq(0)
+      set.includes?(first).should be_false
+      set.events_for(first).should be_nil
+
+      set.add(first, mask).add(second, :tx_ready).should be(set)
+      set.size.should eq(2)
+      set.empty?.should be_false
+      set.includes?(first).should be_true
+      set.includes?(second).should be_true
+      set.includes?(missing).should be_false
+      set.events_for(first).should eq(mask)
+      set.events_for(second).should eq(SerialPort::Event::TxReady)
+      set.events_for(missing).should be_nil
+
+      expect_raises(ArgumentError) { set.add(first, :tx_ready) }
+      set.events_for(first).should eq(mask)
+      set.size.should eq(2)
+
+      set.close
+      set.size.should eq(0)
+      set.empty?.should be_true
+      set.includes?(first).should be_false
+      set.events_for(first).should be_nil
+    end
+    first.close
+    second.close
+  end
+
+  it "invalidates stale registrations even when an earlier match exists" do
+    {% for method in %w[size empty? includes? events_for] %}
+      first, second = TestPort.new, TestPort.new
+      first.open
+      second.open
+      RegistrationSet.open do |set|
+        set.add(first, :rx_ready)
+        set.add(second, :tx_ready)
+        second.close
+        second.open
+        expect_raises(SerialPort::ClosedError) do
+          {% if %w[includes? events_for].includes?(method) %}
+            set.{{ method.id }}(first)
+          {% else %}
+            set.{{ method.id }}
+          {% end %}
+        end
+        set.closed?.should be_true
+        set.empty?.should be_true
+      end
+      first.close
+      second.close
+    {% end %}
+  end
+
   it "inspects registration count and closed state without accessing ports" do
     port = TestPort.new
     port.open(:read_write)
@@ -107,6 +167,9 @@ describe SerialPort::EventSet do
     # The native library rejects a null port even though the test double is open.
     expect_raises(SerialPort::InvalidArgumentError) { set.add(port, :rx_ready) }
     set.closed?.should be_true
+    set.empty?.should be_true
+    set.includes?(port).should be_false
+    set.events_for(port).should be_nil
     set.close
   end
 end

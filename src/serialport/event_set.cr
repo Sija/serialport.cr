@@ -5,7 +5,7 @@ module SerialPort
   # a registered port invalidates the set. Serialize access to the set and
   # coordinate port ownership for the duration of a wait.
   class EventSet
-    private record Registration, port : Port, generation : UInt64
+    private record Registration, port : Port, generation : UInt64, events : Event
 
     @ptr : LibSerialPort::EventSet*
     @registrations = [] of Registration
@@ -37,6 +37,33 @@ module SerialPort
       @ptr.null?
     end
 
+    # Number of registered ports. A closed set is empty. A stale registration
+    # closes the entire set and raises `ClosedError`.
+    def size : Int32
+      return 0 if closed?
+      validate_registrations!
+      @registrations.size
+    end
+
+    # Whether there are no registered ports. Closed sets are empty.
+    def empty? : Bool
+      size.zero?
+    end
+
+    # Whether this exact port object is registered. A stale registration
+    # anywhere in the set closes the set and raises `ClosedError`.
+    def includes?(port : Port) : Bool
+      !events_for(port).nil?
+    end
+
+    # The registered event mask for this exact port object, or `nil` if it is
+    # absent or the set is closed. A stale registration closes the entire set
+    # and raises `ClosedError`.
+    def events_for(port : Port) : Event?
+      return if closed?
+      validate_registrations!(port).try(&.events)
+    end
+
     # Releases the registrations and their port references without closing ports.
     # Closing an already closed set has no effect.
     def close : Nil
@@ -58,12 +85,15 @@ module SerialPort
 
     # Registers an open port for one or more events. Combine flags in one
     # registration per port. A native registration failure closes the set.
-    def add(port : Port, events : Event) : Nil
-      validate_registrations!(port)
+    # Returns this set for chaining.
+    def add(port : Port, events : Event) : self
+      if validate_registrations!(port)
+        raise ::ArgumentError.new("Combine event flags for the same port")
+      end
       SerialPort.validate_flags!(events, "Invalid event selection")
       port.check_open!
 
-      @registrations << Registration.new(port, port.open_generation)
+      @registrations << Registration.new(port, port.open_generation, events)
       begin
         SerialPort.check! native_add(port, events)
       rescue ex
@@ -71,6 +101,7 @@ module SerialPort
         close
         raise ex
       end
+      self
     end
 
     # Blocks the calling thread until readiness or timeout (`nil` is indefinite).
@@ -86,17 +117,17 @@ module SerialPort
       LibSerialPort.add_port_events(@ptr, port, events)
     end
 
-    private def validate_registrations!(candidate : Port? = nil) : Nil
+    private def validate_registrations!(candidate : Port? = nil) : Registration?
       raise ClosedError.new("Event set is closed") if closed?
-      duplicate = false
+      match = nil
       @registrations.each do |registration|
         unless registration.port.same_connection?(registration.generation)
           close
           raise ClosedError.new("A registered port was closed")
         end
-        duplicate ||= registration.port.same?(candidate) if candidate
+        match = registration if candidate && registration.port.same?(candidate)
       end
-      raise ::ArgumentError.new("Combine event flags for the same port") if duplicate
+      match
     end
   end
 end
