@@ -1,5 +1,15 @@
 require "./support/config_trace"
 
+private alias ResolverInput = Int32 | SerialPort::Parity | SerialPort::RTS | SerialPort::CTS | SerialPort::DTR | SerialPort::DSR | SerialPort::XonXoff
+
+private def exit_during_merge(settings : SerialPort::Port::Config)
+  settings.merge!(baud_rate: 4800, parity: :even) do |field, _, incoming|
+    return :cancelled if field == :parity
+    incoming
+  end
+  :completed
+end
+
 VERSION_PATTERN = /^\d+(\.\d+){2,3}(-\w+)?$/
 
 describe SerialPort do
@@ -280,6 +290,38 @@ describe SerialPort::Port::Config do
     config.finalize
     expect_raises(SerialPort::ClosedError) { config.merge(**all_fields) }
     expect_raises(SerialPort::ClosedError) { config.merge! }
+  end
+
+  it "accepts a reusable typed resolver with native and keyword overrides" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even)
+    resolver = ->(field : Symbol, left : ResolverInput, right : ResolverInput) { field == :baud_rate ? left : right }
+
+    copy = config.merge(overrides, &resolver)
+    copy.matches?(baud_rate: 9600, parity: :even).should be_true
+    config.merge!(baud_rate: 4800, parity: :even, &resolver).same_settings?(copy).should be_true
+  end
+
+  it "uses next as the result for just one conflict" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    config.merge!(baud_rate: 4800, parity: :even) do |field, _, incoming|
+      next if field == :baud_rate
+      incoming
+    end
+    config.baud_rate.should be_nil
+    config.parity.should eq(SerialPort::Parity::Even)
+  end
+
+  it "returns the break value or exits the caller without committing earlier resolutions" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    config.write_trace = writes = [] of Symbol
+    result = config.merge!(baud_rate: 4800, parity: :even) do |field, _, incoming|
+      break :cancelled if field == :parity
+      incoming
+    end
+    result.should eq(:cancelled)
+    exit_during_merge(config).should eq(:cancelled)
+    writes.should be_empty
   end
 
   it "resolves keyword conflicts from a stable snapshot into one independent copy" do

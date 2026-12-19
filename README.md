@@ -280,6 +280,11 @@ the inputs before calling the block. `merge!` waits until every conflict is
 resolved and validated before writing any fields. It cannot undo changes
 the block makes directly.
 
+In an inline resolver, `next value` resolves just the current field. A bare
+`next` returns `nil`, clearing that field. Use `break :cancelled` to stop the
+merge and return `:cancelled`, or `return` to exit the enclosing method.
+Like raising an exception, both exits stop `merge!` before it writes anything.
+
 For example, keep the current baud rate but prefer the incoming value for
 other overlapping fields:
 
