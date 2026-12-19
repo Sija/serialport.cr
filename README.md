@@ -246,6 +246,20 @@ variant = defaults.with(baud_rate: 115200) do |settings|
 end
 ```
 
+A typed proc can reuse the same edits on a copy, a device snapshot, or a
+partial update. Choose one operation depending on what should change:
+
+```crystal
+configure_lines = ->(settings : SerialPort::Port::Config) do
+  settings.parity = :even
+  settings.stop_bits = 1
+end
+
+variant = defaults.with(baud_rate: 115200, &configure_lines)
+port.configure(baud_rate: 115200, &configure_lines)
+port.update_config(&configure_lines)
+```
+
 Use `defaults.merge(overrides)` to build an independent configuration or
 `defaults.merge!(overrides)` to update and return `defaults` in place.
 Both methods also accept typed keywords directly, without allocating an
