@@ -4,7 +4,7 @@ module SerialPort
   class Port
     @ptr : LibSerialPort::Port*
 
-    def to_unsafe
+    def to_unsafe : LibSerialPort::Port*
       check_usable!
       @ptr
     end
@@ -20,7 +20,7 @@ module SerialPort
     include Signals
     include Data
 
-    def name
+    def name : String
       String.new LibSerialPort.get_port_name(self)
     end
 
@@ -28,47 +28,47 @@ module SerialPort
       String.new(ptr) unless ptr.null?
     end
 
-    def description
+    def description : String?
       optional_string(LibSerialPort.get_port_description(self))
     end
 
-    def transport
+    def transport : Transport
       LibSerialPort.get_port_transport(self)
     end
 
-    def usb_bus_address : Tuple(Int32, Int32)?
+    def usb_location : NamedTuple(bus: Int32, address: Int32)?
       return unless transport.usb?
       rc = LibSerialPort.get_port_usb_bus_address(self, out usb_bus, out usb_address)
       return if rc.err_supp?
       SerialPort.check! rc
-      {usb_bus, usb_address}
+      {bus: usb_bus, address: usb_address}
     end
 
-    def usb_vid_pid : Tuple(Int32, Int32)?
+    def usb_ids : NamedTuple(vendor_id: Int32, product_id: Int32)?
       return unless transport.usb?
       rc = LibSerialPort.get_port_usb_vid_pid(self, out usb_vid, out usb_pid)
       return if rc.err_supp?
       SerialPort.check! rc
-      {usb_vid, usb_pid}
+      {vendor_id: usb_vid, product_id: usb_pid}
     end
 
-    def usb_manufacturer
+    def usb_manufacturer : String?
       optional_string(LibSerialPort.get_port_usb_manufacturer(self))
     end
 
-    def usb_product
+    def usb_product : String?
       optional_string(LibSerialPort.get_port_usb_product(self))
     end
 
-    def usb_serial
+    def usb_serial_number : String?
       optional_string(LibSerialPort.get_port_usb_serial(self))
     end
 
-    def bluetooth_address
+    def bluetooth_address : String?
       optional_string(LibSerialPort.get_port_bluetooth_address(self))
     end
 
-    def handle
+    def handle : Handle
       check_open!
       fd = uninitialized Handle
       SerialPort.check! LibSerialPort.get_port_handle(self, pointerof(fd))

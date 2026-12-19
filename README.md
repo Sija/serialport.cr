@@ -57,6 +57,8 @@ end
 
 The block closes the port even if an exception escapes. When listing ports,
 missing descriptions, USB metadata and Bluetooth addresses return `nil`.
+Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
+`bus` and `address`, and `port.usb_serial_number` for the serial number.
 
 ### Configuration
 
