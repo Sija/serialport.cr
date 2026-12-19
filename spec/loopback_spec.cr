@@ -52,7 +52,7 @@ describe "serial loopback" do
 
   it "waits for input and handles partial and binary transfers" do
     SerialPort::Port.open(loopback_name) do |port|
-      port.update_config do |config|
+      port.configure do |config|
         config.baudrate = 115200
         config.bits = 8
         config.parity = :none

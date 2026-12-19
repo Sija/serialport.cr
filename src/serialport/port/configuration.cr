@@ -19,7 +19,8 @@ module SerialPort
       end
 
       # Only explicitly assigned fields are applied. Unset fields have
-      # libserialport's sentinel values, not the current port settings.
+      # libserialport's ignore values. Use `configure` for flow-control presets
+      # because switching modes depends on the existing RTS and DTR settings.
       def update_config(& : PortConfig ->) : Void
         edit_config(snapshot: false) { |changes| yield changes }
       end

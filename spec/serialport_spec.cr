@@ -87,6 +87,24 @@ describe SerialPort::PortConfig do
     SerialPort::PortConfig.new.dup.baudrate.should eq(-1)
   end
 
+  it "disables existing hardware flow control when the snapshot has the line state" do
+    config = SerialPort::PortConfig.new
+    config.flowcontrol = :rtscts
+    config.flowcontrol = :none
+    config.rts.should eq(LibSerialPort::RTS::ON)
+    config.cts.should eq(LibSerialPort::CTS::IGNORE)
+
+    config.flowcontrol = :dtrdsr
+    config.flowcontrol = :none
+    config.dtr.should eq(LibSerialPort::DTR::ON)
+    config.dsr.should eq(LibSerialPort::DSR::IGNORE)
+
+    partial = SerialPort::PortConfig.new
+    partial.flowcontrol = :none
+    partial.rts.should eq(LibSerialPort::RTS::INVALID)
+    partial.dtr.should eq(LibSerialPort::DTR::INVALID)
+  end
+
   it "round trips settings and accepts symbol literals and enums" do
     config = SerialPort::PortConfig.new
     [9600, 115200, 230400].each do |rate|

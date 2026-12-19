@@ -58,6 +58,8 @@ module SerialPort
       end
     {% end %}
 
+    # Apply a preset using this configuration's current line settings.
+    # Start with a port snapshot to disable a previous hardware handshake.
     def flowcontrol=(flowcontrol : LibSerialPort::FlowControl) : Void
       SerialPort.check! LibSerialPort.set_config_flowcontrol(self, flowcontrol)
     end

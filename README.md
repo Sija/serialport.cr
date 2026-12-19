@@ -61,10 +61,17 @@ changes. It reads a fresh snapshot and applies it once if the block completes
 normally. Edit only the snapshot inside the block. Reuse a single snapshot
 when inspecting several settings to avoid repeated device reads.
 
-Use `port.update_config { |changes| changes.baudrate = 115200 }` to apply
-only the settings you assign, without reading the device first. Unassigned
-fields in the block contain libserialport’s ignore values, such as `-1` for
-baud rate. Both block APIs skip the save if the block raises.
+Use `port.update_config { |changes| changes.baudrate = 115200 }` for independent
+settings. This skips fetching a separate snapshot. The native save may still
+read the device. Unassigned fields contain ignore values such as `-1` for
+baud rate.
+
+For a flow-control preset, use `port.flowcontrol = :none` or
+`port.configure { |config| config.flowcontrol = :none }`. Switching away
+from hardware handshaking depends on the existing RTS and DTR settings.
+A partial update with `flowcontrol = :none` can leave those lines unchanged.
+Use individual line setters in a partial update when you know the desired
+state of each line.
 
 Read methods accept a byte count and return `Bytes`, or accept a writable
 `Bytes` buffer and return the number of bytes filled. Writes return the number
