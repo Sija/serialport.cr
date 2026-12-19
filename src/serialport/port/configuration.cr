@@ -59,7 +59,7 @@ module SerialPort
     def_config_keywords :configure, Nil, flow_control: true do |settings|
       check_config_write!
       Config.validate_update!(settings, flow_control)
-      return if empty_update?(settings, flow_control)
+      return if Config.empty_update?(settings, flow_control)
       edit_snapshot { |snapshot| snapshot.assign_settings(settings, flow_control) }
     end
 
@@ -83,7 +83,7 @@ module SerialPort
     private def with_config_snapshot(settings : NamedTuple, flow_control : FlowControl?, &)
       generation = open_generation
       original = read_config
-      unless empty_update?(settings, flow_control)
+      unless Config.empty_update?(settings, flow_control)
         temporary = original.with(&.assign_settings(settings, flow_control))
       end
 
@@ -94,15 +94,11 @@ module SerialPort
       end
     end
 
-    private def empty_update?(settings : NamedTuple, flow_control : FlowControl? = nil) : Bool
-      flow_control.nil? && settings.values.all?(Nil)
-    end
-
     # Applies only the specified settings without reading a snapshot.
     # An empty or all-nil update checks the port but performs no native write.
     def_config_keywords :update_config, Nil do |settings|
       check_config_write!
-      return if empty_update?(settings)
+      return if Config.empty_update?(settings)
       write_config(Config.new(**settings))
     end
 

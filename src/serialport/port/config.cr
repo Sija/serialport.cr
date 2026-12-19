@@ -61,6 +61,10 @@ module SerialPort
         {% end %}
       end
 
+      protected def self.empty_update?(settings : NamedTuple, flow_control : FlowControl? = nil) : Bool
+        flow_control.nil? && settings.values.all?(Nil)
+      end
+
       # Reject invalid input before a device error can mask it.
       protected def self.validate_update!(settings : NamedTuple, flow_control : FlowControl?) : Nil
         if flow_control && handshake_settings?(settings)
