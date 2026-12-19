@@ -410,6 +410,32 @@ value = response.read_bytes(Float32, format)
 A single write does not guarantee atomic delivery. The receiver still
 needs to identify packet boundaries according to the protocol.
 
+#### Sharing a deadline
+
+To give the record-ID exchange a single time budget, calculate the remaining
+duration from a monotonic deadline before each transfer:
+
+```crystal
+format = IO::ByteFormat::LittleEndian
+deadline = Time.instant + 1.second
+time_left = -> do
+  duration = deadline - Time.instant
+  raise IO::TimeoutError.new("Exchange deadline exceeded") unless duration.positive?
+  duration
+end
+
+port.write_byte(0x01_u8, timeout: time_left.call)
+port.write_bytes(42_u16, format, timeout: time_left.call)
+length = port.read_bytes(UInt16, format, timeout: time_left.call)
+raise "Unexpected frame size: #{length}" if length > 4096
+payload = port.read_fully(length.to_i, timeout: time_left.call)
+```
+
+This avoids starting another transfer after the budget expires. It is not a
+hard real-time limit: native timeouts round up to milliseconds and scheduling
+can delay completion. Rescue `IO::TimeoutError` to handle both the explicit
+deadline check and a transfer timeout.
+
 ### Waiting for events
 
 Use `port.wait(:rx_ready, timeout: 1.second)` before `port.read_nonblock(buffer)`
