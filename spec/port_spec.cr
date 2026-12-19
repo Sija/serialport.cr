@@ -1,15 +1,19 @@
 require "./spec_helper"
 
 describe SerialPort::Timeout do
-  it "rejects explicit zero even when there is nothing to transfer" do
+  it "validates timeouts before skipping empty transfers on a closed port" do
     port = TestPort.new
-    zero = Time::Span::ZERO
-    expect_raises(ArgumentError) { port.wait(:rx_ready, zero) }
-    expect_raises(ArgumentError) { port.write_up_to("", zero) }
-    {% for method in %w[read_up_to read_some] %}
-      expect_raises(ArgumentError) { port.{{ method.id }}(0, zero) }
-      expect_raises(ArgumentError) { port.{{ method.id }}(Bytes.empty, zero) }
-    {% end %}
+    expect_raises(ArgumentError) { port.wait(:rx_ready, Time::Span::ZERO) }
+    {Time::Span::ZERO, -1.nanosecond, UInt32::MAX.milliseconds + 1.nanosecond}.each do |timeout|
+      {% for method in %w[read_up_to read_some read_fully] %}
+        expect_raises(ArgumentError) { port.{{ method.id }}(0, timeout) }
+        expect_raises(ArgumentError) { port.{{ method.id }}(Bytes.empty, timeout) }
+      {% end %}
+      {% for method in %w[write_up_to write_fully] %}
+        expect_raises(ArgumentError) { port.{{ method.id }}("", timeout) }
+        expect_raises(ArgumentError) { port.{{ method.id }}(Bytes.empty, timeout) }
+      {% end %}
+    end
   end
 
   it "rejects waits that round up to the Windows infinite sentinel" do
@@ -208,6 +212,18 @@ describe SerialPort::Port do
     expect_raises(ArgumentError) { port.wait(SerialPort::Event.new(8)) }
     expect_raises(ArgumentError) { port.wait(:rx_ready, -1.second) }
     expect_raises(SerialPort::ClosedError) { port.wait(:rx_ready, 1.millisecond) }
+  end
+
+  it "skips empty transfers but still checks configuration access on a closed port" do
+    port = TestPort.new
+    {% for method in %w[read_fully read_nonblock read_available] %}
+      port.{{ method.id }}(0).should be_empty
+      port.{{ method.id }}(Bytes.empty).should eq(0)
+    {% end %}
+    port.write_fully("").should eq(0)
+    expect_raises(SerialPort::ClosedError) { port.apply_config(SerialPort::Port::Config.new) }
+    expect_raises(SerialPort::ClosedError) { port.update_config }
+    expect_raises(SerialPort::ClosedError) { port.configure }
   end
 
   it "accepts empty buffers and rejects read-only destinations for every read" do

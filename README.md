@@ -406,8 +406,20 @@ Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`discard` drops queued data.** Explicitly select
 `port.discard(:input)`, `port.discard(:output)` or `port.discard(:both)`.
 
-Zero-length operations return immediately. Blocking reads and writes take
-a `Time::Span?` timeout. Omitting it or passing `nil` waits indefinitely.
+Zero-length transfers have no data to move, so they skip I/O and do not
+require an open port. Explicit timeouts are still validated first.
+Configuration changes always check that the connection is open and permits
+configuration, even when there is nothing to write.
+
+| Request on a closed port | Result |
+| --- | --- |
+| `read_fully(0)`, `read_available(max: 0)` | Empty slice |
+| `read_nonblock(Bytes.empty)`, `write_fully("")` | `0` |
+| `read_fully(0, Time::Span::ZERO)` | `ArgumentError` |
+| `apply_config(empty_config)`, `update_config`, `configure` | `SerialPort::ClosedError` |
+
+Blocking reads and writes take a `Time::Span?` timeout. Omitting it or
+passing `nil` waits indefinitely.
 Positive durations round up to whole milliseconds. Nonpositive durations and
 values above `UInt32::MAX.milliseconds` raise `ArgumentError`. On Windows,
 `read_some` and event waits accept at most
