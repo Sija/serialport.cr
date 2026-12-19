@@ -14,13 +14,13 @@ describe SerialPort::Timeout do
 
   it "rejects waits that round up to the Windows infinite sentinel" do
     max = UInt32::MAX.milliseconds
-    SerialPort::Timeout.readiness_milliseconds(nil).should eq(0_u32)
-    SerialPort::Timeout.readiness_milliseconds(max - 1.millisecond).should eq(UInt32::MAX - 1)
+    SerialPort::Timeout.readiness_timeout_ms(nil).should eq(0_u32)
+    SerialPort::Timeout.readiness_timeout_ms(max - 1.millisecond).should eq(UInt32::MAX - 1)
     {% if flag?(:win32) %}
-      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_milliseconds(max - 1.nanosecond) }
-      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_milliseconds(max) }
+      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_timeout_ms(max - 1.nanosecond) }
+      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_timeout_ms(max) }
     {% else %}
-      SerialPort::Timeout.readiness_milliseconds(max).should eq(UInt32::MAX)
+      SerialPort::Timeout.readiness_timeout_ms(max).should eq(UInt32::MAX)
     {% end %}
     SerialPort::Timeout.milliseconds(max).should eq(UInt32::MAX)
   end

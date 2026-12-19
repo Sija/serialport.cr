@@ -31,7 +31,7 @@ module SerialPort
         # Blocks only until at least one byte is available or the timeout expires.
         # Returns the bytes read, or their count when given a writable buffer.
         def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
-          ms = Timeout.readiness_milliseconds(timeout)
+          ms = Timeout.readiness_timeout_ms(timeout)
           read_bytes({{ arg.id }}) do |dest|
             LibSerialPort.blocking_read_next(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
           end
@@ -65,7 +65,7 @@ module SerialPort
       # operation afterwards because the native API does not distinguish them.
       def wait(events : Event, timeout : Time::Span? = nil) : Nil
         EventSet.validate_events!(events)
-        ms = Timeout.readiness_milliseconds(timeout)
+        ms = Timeout.readiness_timeout_ms(timeout)
         check_open!
         SerialPort.check! LibSerialPort.new_event_set(out set)
         begin

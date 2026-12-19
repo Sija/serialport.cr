@@ -86,7 +86,7 @@ module SerialPort
     def wait(timeout : Time::Span? = nil) : Nil
       validate_registrations!
       raise ::ArgumentError.new("Empty event set") if @registrations.empty?
-      SerialPort.check! LibSerialPort.wait(@ptr, Timeout.readiness_milliseconds(timeout))
+      SerialPort.check! LibSerialPort.wait(@ptr, Timeout.readiness_timeout_ms(timeout))
     end
 
     private def native_add(port, events)

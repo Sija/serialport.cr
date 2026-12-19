@@ -1,7 +1,7 @@
 module SerialPort
   # :nodoc:
   module Timeout
-    def self.readiness_milliseconds(timeout : Time::Span?) : UInt32
+    def self.readiness_timeout_ms(timeout : Time::Span?) : UInt32
       ms = milliseconds(timeout)
       {% if flag?(:win32) %}
         # MAXDWORD means INFINITE for event waits and is invalid for
