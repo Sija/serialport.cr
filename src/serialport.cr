@@ -11,12 +11,12 @@ module SerialPort
 
   # :nodoc:
   def self.check_count!(count : Int32) : Int32
-    check!(LibSerialPort::Return.new(count)) if count < 0
+    check!(ReturnCode.new(count)) if count < 0
     count
   end
 
   # :nodoc:
-  def self.check!(rc : LibSerialPort::Return) : Nil
+  def self.check!(rc : ReturnCode) : Nil
     return if rc.ok?
     if rc.err_fail?
       code = LibSerialPort.last_error_code
@@ -31,13 +31,13 @@ module SerialPort
 
     case rc
     when .err_arg?
-      raise ArgumentError.new
+      raise InvalidArgumentError.new
     when .err_supp?
       raise NotSupportedError.new
     when .err_mem?
       raise MemoryAllocationError.new
     else
-      raise Error.new(rc)
+      raise NativeError.new(rc)
     end
   end
 end

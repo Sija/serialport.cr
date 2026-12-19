@@ -8,11 +8,11 @@ class TestPort < SerialPort::Port
   end
 
   private def native_open(mode)
-    LibSerialPort::Return::OK
+    SerialPort::ReturnCode::Ok
   end
 
   private def native_close
-    LibSerialPort::Return::OK
+    SerialPort::ReturnCode::Ok
   end
 end
 

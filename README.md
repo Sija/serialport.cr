@@ -183,15 +183,14 @@ read. Copy just the received bytes if you need to keep them independently.
 
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a negative
   timeout, a read-only destination or an empty event mask.
-- Rescue `SerialPort::ArgumentError` for native argument errors and
-  operations that require an open device. It inherits from `SerialPort::Error`,
-  which exposes the native return code through `rc`. OS failures additionally
-  expose `SerialPort::OSError#code`.
-- Rescue `SerialPort::ClosedError` for retired handles and closed or stale
-  event sets.
-- Rescue `SerialPort::ConfigurationConflictError` for conflicting writes
-  inside `configure`. `SerialPort::Exception` covers configuration conflicts,
-  closed resources and native errors.
+- Rescue `SerialPort::Error` for all serial port errors, or a specific subclass:
+  - `SerialPort::ClosedError` for operations requiring an open device or a
+    usable event set.
+  - `SerialPort::ConfigurationConflictError` for conflicting writes inside
+    `configure`.
+  - `SerialPort::NativeError` for libserialport failures, including
+    `SerialPort::InvalidArgumentError`. Inspect `return_code` for the native
+    result and `os_error_code` on `SerialPort::OSError` for the OS error.
 
 ## Development
 

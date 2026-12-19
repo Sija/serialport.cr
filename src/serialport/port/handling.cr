@@ -55,7 +55,7 @@ module SerialPort
       # :nodoc:
       def check_open! : Nil
         check_usable!
-        raise ArgumentError.new if closed?
+        raise ClosedError.new("Port is closed") if closed?
       end
 
       # :nodoc:

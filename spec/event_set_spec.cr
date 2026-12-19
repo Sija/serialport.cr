@@ -2,7 +2,7 @@ require "./spec_helper"
 
 private class RegistrationSet < SerialPort::EventSet
   private def native_add(port, events)
-    LibSerialPort::Return::OK
+    SerialPort::ReturnCode::Ok
   end
 end
 
@@ -76,7 +76,7 @@ describe SerialPort::EventSet do
     begin
       expect_raises(ArgumentError) { set.wait(1.millisecond) }
       expect_raises(ArgumentError) { set.add(port, :none) }
-      expect_raises(SerialPort::ArgumentError) { set.add(port, :rx_ready) }
+      expect_raises(SerialPort::ClosedError) { set.add(port, :rx_ready) }
       expect_raises(SerialPort::Error) { set.dup }
     ensure
       set.close
@@ -102,7 +102,7 @@ describe SerialPort::EventSet do
     port.open(:read_write)
     set = SerialPort::EventSet.new
     # The native library rejects a null port even though the test double is open.
-    expect_raises(SerialPort::ArgumentError) { set.add(port, :rx_ready) }
+    expect_raises(SerialPort::InvalidArgumentError) { set.add(port, :rx_ready) }
     set.closed?.should be_true
     set.close
   end
@@ -123,7 +123,7 @@ end
       @ptr.value.handles.as(Int32*)[index] = @fds[index]
       @ptr.value.masks[index] = events
       @ptr.value.count = index + 1_u32
-      LibSerialPort::Return::OK
+      SerialPort::ReturnCode::Ok
     end
   end
 

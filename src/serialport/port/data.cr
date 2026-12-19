@@ -12,6 +12,7 @@ module SerialPort
       private def read_bytes(buffer : Bytes, & : Bytes -> Int32) : Int32
         return 0 if buffer.empty?
         raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
+        check_open!
         SerialPort.check_count!(yield buffer)
       end
 
@@ -35,11 +36,13 @@ module SerialPort
       def blocking_write(data : String | Bytes, timeout : Time::Span = Time::Span::ZERO) : Int32
         ms = Timeout.milliseconds(timeout)
         return 0 if data.empty?
+        check_open!
         SerialPort.check_count! LibSerialPort.blocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize), ms)
       end
 
       def nonblocking_write(data : String | Bytes) : Int32
         return 0 if data.empty?
+        check_open!
         SerialPort.check_count! LibSerialPort.nonblocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize))
       end
 
@@ -59,10 +62,12 @@ module SerialPort
       end
 
       def input_waiting : Int32
+        check_open!
         SerialPort.check_count! LibSerialPort.input_waiting(self)
       end
 
       def output_waiting : Int32
+        check_open!
         SerialPort.check_count! LibSerialPort.output_waiting(self)
       end
 
@@ -70,10 +75,12 @@ module SerialPort
         if buffers.none? || !Buffer::All.includes?(buffers)
           raise ::ArgumentError.new("Invalid buffer selection")
         end
+        check_open!
         SerialPort.check! LibSerialPort.flush(self, buffers)
       end
 
       def drain : Nil
+        check_open!
         SerialPort.check! LibSerialPort.drain(self)
       end
     end

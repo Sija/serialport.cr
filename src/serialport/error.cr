@@ -1,41 +1,41 @@
 module SerialPort
-  class Exception < ::Exception; end
+  class Error < ::Exception; end
 
-  class ClosedError < Exception; end
+  class ClosedError < Error; end
 
-  class ConfigurationConflictError < Exception; end
+  class ConfigurationConflictError < Error; end
 
-  class Error < Exception
-    getter rc : LibSerialPort::Return
+  class NativeError < Error
+    getter return_code : ReturnCode
 
-    def initialize(@rc : LibSerialPort::Return, message : String = "libserialport error #{rc.value}")
+    def initialize(@return_code : ReturnCode, message : String = "libserialport error #{return_code.value}")
       super(message)
     end
   end
 
-  class ArgumentError < Error
+  class InvalidArgumentError < NativeError
     def initialize
-      super(LibSerialPort::Return::ERR_ARG, "Invalid argument to libserialport")
+      super(ReturnCode::ErrArg, "Invalid argument to libserialport")
     end
   end
 
-  class NotSupportedError < Error
+  class NotSupportedError < NativeError
     def initialize
-      super(LibSerialPort::Return::ERR_SUPP, "Serial port operation is unsupported")
+      super(ReturnCode::ErrSupp, "Serial port operation is unsupported")
     end
   end
 
-  class MemoryAllocationError < Error
+  class MemoryAllocationError < NativeError
     def initialize
-      super(LibSerialPort::Return::ERR_MEM, "libserialport memory allocation failed")
+      super(ReturnCode::ErrMem, "libserialport memory allocation failed")
     end
   end
 
-  class OSError < Error
-    getter code : Int32
+  class OSError < NativeError
+    getter os_error_code : Int32
 
-    def initialize(message : String, @code : Int32)
-      super(LibSerialPort::Return::ERR_FAIL, "#{message} (#{code})")
+    def initialize(message : String, @os_error_code : Int32)
+      super(ReturnCode::ErrFail, "#{message} (#{os_error_code})")
     end
   end
 end

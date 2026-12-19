@@ -93,27 +93,6 @@ end
       end
     end
 
-    it "reports native argument errors for operations on a closed port" do
-      with_pty do |name|
-        port = SerialPort::Port.new(name)
-        {% for method in %w[config handle signals start_break end_break drain input_waiting output_waiting] %}
-          expect_raises(SerialPort::ArgumentError) { port.{{ method.id }} }
-        {% end %}
-        expect_raises(SerialPort::ArgumentError) { port.nonblocking_write("hello") }
-        expect_raises(SerialPort::ArgumentError) { port.blocking_read_next(1, timeout: 2.minutes) }
-        expect_raises(SerialPort::ArgumentError) { port.baud_rate = 115200 }
-        expect_raises(SerialPort::ArgumentError) { port.data_bits = 8 }
-        expect_raises(SerialPort::ArgumentError) { port.stop_bits = 1 }
-        expect_raises(SerialPort::ArgumentError) { port.parity = :even }
-        expect_raises(SerialPort::ArgumentError) { port.rts = :on }
-        expect_raises(SerialPort::ArgumentError) { port.cts = :ignore }
-        expect_raises(SerialPort::ArgumentError) { port.dtr = :on }
-        expect_raises(SerialPort::ArgumentError) { port.dsr = :ignore }
-        expect_raises(SerialPort::ArgumentError) { port.xon_xoff = :in_out }
-        expect_raises(SerialPort::ArgumentError) { port.flow_control = :none }
-      end
-    end
-
     it "keeps the port closed when the PTY lacks modem control" do
       with_pty do |name|
         port = SerialPort::Port.new(name)
@@ -121,7 +100,7 @@ end
           port.open(:read_write)
           port.close.should be_true
         rescue ex : SerialPort::OSError
-          ex.code.should eq(Errno::ENOTTY.value)
+          ex.os_error_code.should eq(Errno::ENOTTY.value)
         end
         port.closed?.should be_true
       end
@@ -130,6 +109,30 @@ end
 {% end %}
 
 describe SerialPort::Port do
+  it "rejects operations requiring an open port before native calls" do
+    port = TestPort.new
+    expect_raises(SerialPort::ClosedError) { port.flush }
+    expect_raises(SerialPort::ClosedError) { port.blocking_write("hello") }
+    {% for method in %w[blocking_read blocking_read_next nonblocking_read] %}
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(Bytes.new(1)) }
+    {% end %}
+    {% for method in %w[config handle signals start_break end_break drain input_waiting output_waiting] %}
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }} }
+    {% end %}
+    expect_raises(SerialPort::ClosedError) { port.nonblocking_write("hello") }
+    expect_raises(SerialPort::ClosedError) { port.blocking_read_next(1, timeout: 2.minutes) }
+    expect_raises(SerialPort::ClosedError) { port.baud_rate = 115200 }
+    expect_raises(SerialPort::ClosedError) { port.data_bits = 8 }
+    expect_raises(SerialPort::ClosedError) { port.stop_bits = 1 }
+    expect_raises(SerialPort::ClosedError) { port.parity = :even }
+    expect_raises(SerialPort::ClosedError) { port.rts = :on }
+    expect_raises(SerialPort::ClosedError) { port.cts = :ignore }
+    expect_raises(SerialPort::ClosedError) { port.dtr = :on }
+    expect_raises(SerialPort::ClosedError) { port.dsr = :ignore }
+    expect_raises(SerialPort::ClosedError) { port.xon_xoff = :in_out }
+    expect_raises(SerialPort::ClosedError) { port.flow_control = :none }
+  end
+
   it "rejects USB metadata access on a finalized port" do
     port = TestPort.new
     port.finalize
@@ -150,7 +153,7 @@ describe SerialPort::Port do
     expect_raises(ArgumentError) { port.wait(:none) }
     expect_raises(ArgumentError) { port.wait(SerialPort::Event.new(8)) }
     expect_raises(ArgumentError) { port.wait(:rx_ready, -1.second) }
-    expect_raises(SerialPort::ArgumentError) { port.wait(:rx_ready, 1.millisecond) }
+    expect_raises(SerialPort::ClosedError) { port.wait(:rx_ready, 1.millisecond) }
   end
 
   it "accepts empty buffers and rejects read-only destinations for every read" do
@@ -176,7 +179,7 @@ describe SerialPort::Port do
 
   it "rejects snapshot reads on closed and retired ports" do
     port = TestPort.new
-    expect_raises(SerialPort::ArgumentError) { port.config }
+    expect_raises(SerialPort::ClosedError) { port.config }
     port.finalize
     expect_raises(SerialPort::ClosedError) { port.config }
   end
@@ -214,7 +217,7 @@ private class ConfigurationRecorder < TestPort
   private def native_apply_config(config : SerialPort::Port::Config)
     raise SerialPort::OSError.new("save failed", 5) if fail_apply?
     @applied = config
-    LibSerialPort::Return::OK
+    SerialPort::ReturnCode::Ok
   end
 end
 
@@ -223,7 +226,7 @@ describe SerialPort::Port::Configuration do
     it "rejects closed and retired ports before yielding to {{ method.id }}" do
       port = ConfigurationRecorder.new
       yielded = false
-      expect_raises(SerialPort::ArgumentError) { port.{{ method.id }} { yielded = true } }
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }} { yielded = true } }
       port.finalize
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }} { yielded = true } }
       yielded.should be_false

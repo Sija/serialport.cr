@@ -65,7 +65,7 @@ describe SerialPort::Port do
   it "rejects allocating reads on closed and retired ports before allocation" do
     port = TestPort.new
     {% for method in %w[blocking_read blocking_read_next nonblocking_read] %}
-      expect_raises(SerialPort::ArgumentError) { port.{{ method.id }}(1) }
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(1) }
     {% end %}
     port.finalize
     {% for method in %w[blocking_read blocking_read_next nonblocking_read] %}
@@ -129,8 +129,8 @@ describe SerialPort do
     begin
       log.backend = BrokenBackend.new
       log.level = :debug
-      SerialPort.check!(LibSerialPort::Return::OK)
-      expect_raises(SerialPort::ArgumentError) { SerialPort.check_count!(-1) }
+      SerialPort.check!(SerialPort::ReturnCode::Ok)
+      expect_raises(SerialPort::InvalidArgumentError) { SerialPort.check_count!(-1) }
       original = Exception.new("read failed")
       failure = expect_raises(Exception) do
         DisconnectedPort.open("test") { raise original }

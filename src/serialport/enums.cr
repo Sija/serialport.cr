@@ -1,4 +1,5 @@
 module SerialPort
+  alias ReturnCode = LibSerialPort::Return
   alias Mode = LibSerialPort::Mode
   alias Event = LibSerialPort::Event
   alias Buffer = LibSerialPort::Buffer

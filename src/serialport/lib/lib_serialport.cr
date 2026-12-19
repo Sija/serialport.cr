@@ -1,11 +1,11 @@
 @[Link("serialport", pkg_config: "libserialport")]
 lib LibSerialPort
   enum Return
-    OK       =  0
-    ERR_ARG  = -1
-    ERR_FAIL = -2
-    ERR_MEM  = -3
-    ERR_SUPP = -4
+    Ok      =  0
+    ErrArg  = -1
+    ErrFail = -2
+    ErrMem  = -3
+    ErrSupp = -4
   end
 
   @[Flags]
