@@ -23,6 +23,13 @@ module SerialPort
       remaining? || raise DeadlineExceededError.new("Deadline exceeded")
     end
 
+    # Returns the lesser of the remaining budget and a positive per-operation
+    # limit. Like `remaining`, raises `DeadlineExceededError` on expiration.
+    def remaining(max : Time::Span) : Time::Span
+      raise ::ArgumentError.new("Deadline limit must be positive") unless max.positive?
+      Math.min(remaining, max)
+    end
+
     # Returns the time left, or nil on expiration.
     # For inspection only: use `remaining` when passing a timeout to a serial
     # operation, since a nil timeout means waiting indefinitely.

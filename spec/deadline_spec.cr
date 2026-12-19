@@ -37,6 +37,28 @@ describe SerialPort::Deadline do
     second.should be <= before.elapsed
   end
 
+  it "limits each remaining timeout without extending the original budget" do
+    deadline = SerialPort::Deadline.new(1.hour)
+    deadline.remaining(max: 100.milliseconds).should eq(100.milliseconds)
+    deadline.remaining(max: 1.nanosecond).should eq(1.nanosecond)
+
+    before = deadline.remaining
+    capped = deadline.remaining(max: 2.hours)
+    after = deadline.remaining
+    capped.should be <= before
+    capped.should be >= after
+    deadline.duration.should eq(1.hour)
+  end
+
+  it "rejects a nonpositive limit" do
+    deadline = SerialPort::Deadline.new(1.hour)
+    {Time::Span::ZERO, -1.nanosecond, Time::Span::MIN}.each do |max|
+      expect_raises(ArgumentError, "Deadline limit must be positive") do
+        deadline.remaining(max: max)
+      end
+    end
+  end
+
   it "supports the largest positive span without overflowing an absolute timestamp" do
     duration = Time::Span::MAX
     before = Time.instant
@@ -69,6 +91,10 @@ describe SerialPort::Deadline do
       ex
     end
     caught.should be_a(SerialPort::DeadlineExceededError)
+    expect_raises(SerialPort::DeadlineExceededError) { deadline.remaining(max: 1.second) }
+    expect_raises(ArgumentError, "Deadline limit must be positive") do
+      deadline.remaining(max: Time::Span::ZERO)
+    end
     expect_raises(IO::TimeoutError) do
       TestPort.new.read_fully(0, timeout: deadline.remaining)
     end
