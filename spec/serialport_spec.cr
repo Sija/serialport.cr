@@ -9,9 +9,9 @@ describe SerialPort do
     end
   end
 
-  describe ".package_version" do
+  describe ".lib_version" do
     it "should have proper format" do
-      SerialPort.package_version.should match VERSION_PATTERN
+      SerialPort.lib_version.should match VERSION_PATTERN
     end
   end
 
