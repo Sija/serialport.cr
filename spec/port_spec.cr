@@ -49,6 +49,16 @@ end
       end
     end
 
+    it "validates events and timeout before waiting on a closed port" do
+      with_pty do |name|
+        port = SerialPort::Port.new(name)
+        expect_raises(ArgumentError) { port.wait(:none) }
+        expect_raises(ArgumentError) { port.wait(LibSerialPort::Event.new(8)) }
+        expect_raises(ArgumentError) { port.wait(:rxready, -1.second) }
+        expect_raises(SerialPort::ArgumentError) { port.wait(:rxready, 1.millisecond) }
+      end
+    end
+
     it "handles missing metadata and validates buffers before native calls" do
       with_pty do |name|
         port = SerialPort::Port.new(name)

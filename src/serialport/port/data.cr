@@ -49,6 +49,23 @@ module SerialPort
         SerialPort.check_count! LibSerialPort.nonblocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize))
       end
 
+      # Blocks until an event or timeout. Check readiness with a nonblocking
+      # operation afterwards because the native API does not distinguish them.
+      def wait(events : LibSerialPort::Event, timeout : Time::Span = Time::Span::ZERO) : Void
+        if events.none? || !LibSerialPort::Event::All.includes?(events)
+          raise ::ArgumentError.new("Invalid event selection")
+        end
+        ms = Timeout.milliseconds(timeout)
+        raise ArgumentError.new if closed?
+        SerialPort.check! LibSerialPort.new_event_set(out set)
+        begin
+          SerialPort.check! LibSerialPort.add_port_events(set, self, events)
+          SerialPort.check! LibSerialPort.wait(set, ms)
+        ensure
+          LibSerialPort.free_event_set(set)
+        end
+      end
+
       def input_waiting : Int32
         SerialPort.check_count! LibSerialPort.input_waiting(self)
       end

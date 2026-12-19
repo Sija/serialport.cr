@@ -76,6 +76,15 @@ values above `UInt32::MAX.milliseconds` raise `ArgumentError`.
 Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.
 
+### Waiting for events
+
+Use `port.wait(:rxready, timeout: 1.second)` before `port.nonblocking_read(buffer)`
+to avoid repeatedly polling an idle port. You can also wait for `:txready` or
+combine flags such as `LibSerialPort::Event::RXREADY | LibSerialPort::Event::ERROR`.
+The native wait blocks the calling thread and returns on either an event or
+a timeout. Always check the subsequent operation’s result. A zero timeout
+waits indefinitely.
+
 ## Migration
 
 - Replace integer timeouts such as `timeout_ms: 500` with `timeout: 500.milliseconds`.
