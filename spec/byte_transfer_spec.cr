@@ -58,7 +58,7 @@ describe SerialPort::Port, "single-byte transfers" do
     error.read?.should be_true
     error.transferred.should eq(0)
     error.expected.should eq(1)
-    error.partial.should be_nil
+    error.partial.should_not(be_nil).should be_empty
     port.read_timeouts.should eq([1.second])
   end
 
@@ -103,7 +103,9 @@ describe SerialPort::Port, "single-byte transfers" do
 
   it "does not report a timeout for incomplete indefinite transfers" do
     port = ByteTransferPort.new
-    expect_raises(IO::Error, "0 of 1 bytes") { port.read_byte }.should_not be_a(IO::TimeoutError)
+    error = expect_raises(SerialPort::IncompleteTransferError, "0 of 1 bytes") { port.read_byte }
+    error.should_not be_a(IO::TimeoutError)
+    error.partial.should_not(be_nil).should be_empty
     port.accepts_write = false
     expect_raises(IO::Error, "0 of 1 bytes") { port.write_byte(1_u8) }.should_not be_a(IO::TimeoutError)
   end

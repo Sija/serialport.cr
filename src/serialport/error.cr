@@ -19,9 +19,9 @@ module SerialPort
     getter operation : Operation
     getter transferred : Int32
     getter expected : Int32
-    # Owned prefix in wire order for `Port#read_bytes` and allocating
-    # `Port#read_fully` calls. An empty slice means no bytes arrived.
-    # Nil for writes, single-byte reads and reads into caller-provided buffers.
+    # Owned prefix in wire order for reads that own their destination.
+    # An empty slice means no bytes arrived.
+    # Nil for writes and reads into caller-provided buffers.
     getter partial : Bytes?
 
     delegate read?, write?, to: @operation

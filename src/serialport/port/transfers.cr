@@ -44,7 +44,8 @@ module SerialPort
     # Reads one byte, raising `TransferTimeoutError` on timeout.
     def read_byte(timeout : Time::Span? = nil) : UInt8
       buffer = StaticArray[0_u8]
-      read_fully(buffer.to_slice, timeout)
+      count = read_up_to(buffer.to_slice, timeout)
+      check_transfer(:read, count, 1, timeout, buffer.to_slice[0, count])
       buffer[0]
     end
 
