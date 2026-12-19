@@ -15,6 +15,36 @@ private def prepare_transfer(port : SerialPort::Port)
   port.flush
 end
 
+# On Windows, an error can wake an RX wait before any bytes arrive.
+private def wait_for_input(timeout : Time::Span = 1.second, & : Time::Span -> Bool)
+  deadline = Time.instant + timeout
+  loop do
+    remaining = deadline - Time.instant
+    raise IO::TimeoutError.new("Timed out waiting for loopback input") unless remaining.positive?
+    return if yield remaining
+  end
+end
+
+describe "loopback input deadline" do
+  it "retries an early wakeup with only the remaining time" do
+    waits = [] of Time::Span
+    wait_for_input do |remaining|
+      waits << remaining
+      sleep 1.millisecond if waits.size == 1
+      waits.size == 2
+    end
+    waits.size.should eq(2)
+    waits.last.should be < waits.first
+    waits.last.should be > Time::Span::ZERO
+  end
+
+  it "never passes an expired timeout to a native wait" do
+    expect_raises(IO::TimeoutError) do
+      wait_for_input(Time::Span::ZERO) { fail "Unexpected wait" }
+    end
+  end
+end
+
 describe "serial loopback" do
   it "closes after exceptions and can reopen the same port" do
     name = loopback_name
@@ -69,8 +99,10 @@ describe "serial loopback" do
         events.add(port, :rxready)
         Bytes[0x00, 0x55, 0xff].each do |byte|
           port.blocking_write(Bytes[byte], 1.second).should eq(1)
-          events.wait(1.second)
-          port.nonblocking_read(buffer).should eq(1)
+          wait_for_input do |remaining|
+            events.wait(remaining)
+            port.nonblocking_read(buffer) == 1
+          end
           buffer[0].should eq(byte)
         end
       end
@@ -82,8 +114,10 @@ describe "serial loopback" do
     SerialPort::Port.open(loopback_name) do |port|
       prepare_transfer(port)
       port.blocking_write(Bytes[1, 0, 2], 1.second).should eq(3)
-      port.wait(:rxready, 1.second)
-      port.input_waiting.should be > 0
+      wait_for_input do |remaining|
+        port.wait(:rxready, remaining)
+        port.input_waiting > 0
+      end
       buffer = Bytes.new(8)
       port.blocking_read(buffer, 250.milliseconds).should eq(3)
       buffer[0, 3].should eq(Bytes[1, 0, 2])
