@@ -15,6 +15,7 @@ end
 private class EnumerationPort < TestPort
   class_getter releases = 0
   class_getter copies = 0
+  class_getter name_reads = 0
   getter name : String
 
   def initialize(port : LibSerialPort::Port*)
@@ -46,6 +47,7 @@ private class EnumerationPort < TestPort
   end
 
   private def self.native_port_name(port : LibSerialPort::Port*) : UInt8*
+    @@name_reads += 1
     port.as(UInt8*)
   end
 end
@@ -59,6 +61,11 @@ end
 private def first_enumerated_port : SerialPort::Port
   EnumerationPort.each { |port| return port }
   raise "Expected a port"
+end
+
+private def first_enumerated_name : String
+  EnumerationPort.each_name { |name| return name }
+  raise "Expected a name"
 end
 
 describe SerialPort::Port do
@@ -190,6 +197,58 @@ describe SerialPort::Port do
     EnumerationPort.releases.should eq(releases + 1)
     EnumerationPort.copies.should eq(copies)
     names.should eq(["port-1", "port-2"])
+  end
+
+  it "yields owned names without copying port descriptors" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    names = [] of String
+    EnumerationPort.each_name do |name|
+      EnumerationPort.releases.should eq(releases)
+      names << name
+    end
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies)
+    names.should eq(["port-1", "port-2"])
+  end
+
+  it "stops reading names and releases the list on an early break" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    reads = EnumerationPort.name_reads
+    name = EnumerationPort.each_name { |value| break value }
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies)
+    EnumerationPort.name_reads.should eq(reads + 1)
+    name.should eq("port-1")
+  end
+
+  it "releases the native list on nonlocal return from name enumeration" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    reads = EnumerationPort.name_reads
+    first_enumerated_name.should eq("port-1")
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies)
+    EnumerationPort.name_reads.should eq(reads + 1)
+  end
+
+  it "releases the native list when the name enumeration block raises" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    original = Exception.new("stop enumeration")
+    failure = expect_raises(Exception) do
+      EnumerationPort.each_name { raise original }
+    end
+    failure.should be(original)
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies)
+  end
+
+  it "yields no names for an empty list" do
+    releases = EmptyEnumerationPort.releases
+    EmptyEnumerationPort.each_name { fail "Unexpected yield" }
+    EmptyEnumerationPort.releases.should eq(releases + 1)
   end
 
   it "returns no names for an empty list" do

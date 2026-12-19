@@ -19,11 +19,17 @@ module SerialPort
       with_port_list(&.[0].null?)
     end
 
+    # Yields available device names in native list order without copying
+    # descriptors. The strings remain valid after the native list is freed.
+    def self.each_name(& : String ->) : Nil
+      each_native_port { |port| yield String.new(native_port_name(port)) }
+    end
+
     # Returns available device names in native list order, without copying
     # their descriptors. The names remain valid after the native list is freed.
     def self.names : Array(String)
       names = [] of String
-      each_native_port { |port| names << String.new(native_port_name(port)) }
+      each_name { |name| names << name }
       names
     end
 
