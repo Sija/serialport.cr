@@ -1,0 +1,110 @@
+require "./spec_helper"
+
+private class ByteTransferPort < TestPort
+  property received : UInt8? = nil
+  property? accepts_write = true
+  getter read_timeouts = [] of Time::Span?
+  getter write_timeouts = [] of Time::Span?
+  getter written = [] of UInt8
+  getter nonblocking_reads = 0
+
+  def initialize
+    super
+    open
+  end
+
+  def read_up_to(buffer : Bytes, timeout : Time::Span? = nil) : Int32
+    read_timeouts << timeout
+    read_one(buffer)
+  end
+
+  def read_nonblock(buffer : Bytes) : Int32
+    @nonblocking_reads += 1
+    read_one(buffer)
+  end
+
+  def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
+    write_timeouts << timeout
+    data.bytesize.should eq(1)
+    return 0 unless accepts_write?
+    written << data.to_slice[0]
+    1
+  end
+
+  private def read_one(buffer : Bytes) : Int32
+    buffer.size.should eq(1)
+    if byte = received
+      buffer[0] = byte
+      1
+    else
+      0
+    end
+  end
+end
+
+describe SerialPort::Port, "single-byte transfers" do
+  it "reads one raw byte with the requested timeout" do
+    port = ByteTransferPort.new
+    port.received = 0_u8
+    port.read_byte(timeout: 100.milliseconds).should eq(0_u8)
+    port.received = 255_u8
+    port.read_byte.should eq(255_u8)
+    port.read_timeouts.should eq([100.milliseconds, nil])
+  end
+
+  it "raises on exact byte read timeout without retrying" do
+    port = ByteTransferPort.new
+    error = expect_raises(SerialPort::TransferTimeoutError) { port.read_byte(1.second) }
+    error.read?.should be_true
+    error.transferred.should eq(0)
+    error.expected.should eq(1)
+    error.partial.should be_nil
+    port.read_timeouts.should eq([1.second])
+  end
+
+  it "returns nil only when no byte is immediately available" do
+    port = ByteTransferPort.new
+    port.read_byte_nonblock.should be_nil
+    port.received = 0_u8
+    port.read_byte_nonblock.should eq(0_u8)
+    port.received = 255_u8
+    port.read_byte_nonblock.should eq(255_u8)
+    port.nonblocking_reads.should eq(3)
+    port.read_timeouts.should be_empty
+  end
+
+  it "writes exactly one raw byte and returns nil" do
+    port = ByteTransferPort.new
+    port.write_byte(0_u8, timeout: 1.second).should be_nil
+    port.write_byte(255_u8).should be_nil
+    port.written.should eq([0_u8, 255_u8])
+    port.write_timeouts.should eq([1.second, nil])
+  end
+
+  it "raises on exact byte write timeout without retrying" do
+    port = ByteTransferPort.new
+    port.accepts_write = false
+    error = expect_raises(SerialPort::TransferTimeoutError) { port.write_byte(1_u8, 1.second) }
+    error.write?.should be_true
+    error.transferred.should eq(0)
+    error.expected.should eq(1)
+    port.write_timeouts.should eq([1.second])
+    port.written.should be_empty
+  end
+
+  it "preserves timeout validation and requires an open connection" do
+    port = TestPort.new
+    expect_raises(ArgumentError, "Zero timeout") { port.read_byte(Time::Span::ZERO) }
+    expect_raises(ArgumentError, "Negative timeout") { port.write_byte(1_u8, -1.millisecond) }
+    expect_raises(SerialPort::ClosedError) { port.read_byte }
+    expect_raises(SerialPort::ClosedError) { port.read_byte_nonblock }
+    expect_raises(SerialPort::ClosedError) { port.write_byte(1_u8) }
+  end
+
+  it "does not report a timeout for incomplete indefinite transfers" do
+    port = ByteTransferPort.new
+    expect_raises(IO::Error, "0 of 1 bytes") { port.read_byte }.should_not be_a(IO::TimeoutError)
+    port.accepts_write = false
+    expect_raises(IO::Error, "0 of 1 bytes") { port.write_byte(1_u8) }.should_not be_a(IO::TimeoutError)
+  end
+end

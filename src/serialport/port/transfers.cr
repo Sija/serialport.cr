@@ -21,6 +21,25 @@ module SerialPort
       check_transfer(:write, write_up_to(data, timeout), data.bytesize, timeout)
     end
 
+    # Reads one byte, raising `TransferTimeoutError` on timeout.
+    def read_byte(timeout : Time::Span? = nil) : UInt8
+      byte = 0_u8
+      read_fully(Bytes.new(pointerof(byte), 1), timeout)
+      byte
+    end
+
+    # Reads one byte immediately, or returns nil when none is available.
+    def read_byte_nonblock : UInt8?
+      byte = 0_u8
+      byte if read_nonblock(Bytes.new(pointerof(byte), 1)).positive?
+    end
+
+    # Writes one byte, raising `TransferTimeoutError` on timeout.
+    # Use `drain` to wait for transmission.
+    def write_byte(byte : UInt8, timeout : Time::Span? = nil) : Nil
+      write_fully(Bytes.new(pointerof(byte), 1), timeout)
+    end
+
     # A short blocking transfer already exhausted the native timeout.
     private def check_transfer(operation : TransferTimeoutError::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil) : Int32
       return transferred if transferred == expected
