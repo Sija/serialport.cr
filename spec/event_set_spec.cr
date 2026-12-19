@@ -67,6 +67,116 @@ describe SerialPort::EventSet do
     {% end %}
   end
 
+  it "iterates registrations in insertion order, not readiness results" do
+    first, second = TestPort.new, TestPort.new
+    first.open
+    second.open
+    mask = SerialPort::Event::RxReady | SerialPort::Event::Error
+    RegistrationSet.open do |set|
+      visited = [] of {SerialPort::Port, SerialPort::Event}
+      set.each_registration { |port, events| visited << {port, events} }
+      visited.should be_empty
+
+      set.add(first, mask).add(second, :tx_ready)
+      set.each_registration { |port, events| visited << {port, events} }
+      visited.should eq([{first, mask}, {second, SerialPort::Event::TxReady}])
+
+      set.close
+      visited.clear
+      set.each_registration { |port, events| visited << {port, events} }
+      visited.should be_empty
+    end
+    first.close
+    second.close
+  end
+
+  it "checks all registrations before yielding any port" do
+    first, second = TestPort.new, TestPort.new
+    first.open
+    second.open
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready).add(second, :rx_ready)
+      second.close
+      second.open
+      visited = 0
+      expect_raises(SerialPort::ClosedError) do
+        set.each_registration { visited += 1 }
+      end
+      visited.should eq(0)
+      set.closed?.should be_true
+    end
+    first.close
+    second.close
+  end
+
+  it "does not visit registrations added during iteration and stops on close" do
+    first, second = TestPort.new, TestPort.new
+    first.open
+    second.open
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready)
+      visited = [] of SerialPort::Port
+      set.each_registration do |port, _|
+        visited << port
+        set.add(second, :tx_ready)
+      end
+      visited.should eq([first])
+
+      visited.clear
+      set.each_registration do |port, _|
+        visited << port
+        set.close
+      end
+      visited.should eq([first])
+    end
+    first.close
+    second.close
+  end
+
+  it "does not yield a connection invalidated during iteration" do
+    first, second = TestPort.new, TestPort.new
+    first.open
+    second.open
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready).add(second, :rx_ready)
+      visited = [] of SerialPort::Port
+      expect_raises(SerialPort::ClosedError) do
+        set.each_registration do |port, _|
+          visited << port
+          second.close
+        end
+      end
+      visited.should eq([first])
+      set.closed?.should be_true
+    end
+    first.close
+  end
+
+  it "checks registrations again after the last callback returns" do
+    port = TestPort.new
+    port.open
+    RegistrationSet.open do |set|
+      set.add(port, :rx_ready)
+      expect_raises(SerialPort::ClosedError) { set.each_registration { port.close } }
+      set.closed?.should be_true
+    end
+  end
+
+  it "retains registrations after an early exit or block error" do
+    port = TestPort.new
+    port.open
+    RegistrationSet.open do |set|
+      set.add(port, :rx_ready)
+      set.each_registration { break }
+      set.includes?(port).should be_true
+      expect_raises(Exception, "cancel") do
+        set.each_registration { raise "cancel" }
+      end
+      set.includes?(port).should be_true
+    end
+    port.close
+  end
+
   it "inspects registration count and closed state without accessing ports" do
     port = TestPort.new
     port.open(:read_write)

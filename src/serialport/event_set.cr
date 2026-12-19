@@ -64,6 +64,22 @@ module SerialPort
       validate_registrations!(port).try(&.events)
     end
 
+    # Yields registered ports and their masks in insertion order, not
+    # readiness results. Closed sets yield nothing. New registrations added
+    # by the block are not visited; closing the set stops iteration.
+    # Do not close or reopen registered ports while iterating.
+    def each_registration(& : Port, Event ->) : Nil
+      return if closed?
+      validate_registrations!
+      @registrations.size.times do |index|
+        break if closed?
+        registration = @registrations[index]
+        validate_registration!(registration)
+        yield registration.port, registration.events
+      end
+      validate_registrations! unless closed?
+    end
+
     # Releases the registrations and their port references without closing ports.
     # Closing an already closed set has no effect.
     def close : Nil
@@ -121,13 +137,17 @@ module SerialPort
       raise ClosedError.new("Event set is closed") if closed?
       match = nil
       @registrations.each do |registration|
-        unless registration.port.same_connection?(registration.generation)
-          close
-          raise ClosedError.new("A registered port was closed")
-        end
+        validate_registration!(registration)
         match = registration if candidate && registration.port.same?(candidate)
       end
       match
+    end
+
+    private def validate_registration!(registration : Registration) : Nil
+      unless registration.port.same_connection?(registration.generation)
+        close
+        raise ClosedError.new("A registered port was closed")
+      end
     end
   end
 end
