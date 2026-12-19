@@ -46,7 +46,7 @@ module SerialPort
     end
 
     def bluetooth_address
-      String.new LibSerialPort.sp_get_port_bluetooth_address(self)
+      String.new LibSerialPort.get_port_bluetooth_address(self)
     end
 
     def handle
