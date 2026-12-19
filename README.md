@@ -538,7 +538,9 @@ registrations, not readiness. Use `events.includes?(port, :rx_ready)` to check a
 specific flag. A combined mask matches only if all requested flags are
 registered. A closed set reports no registrations.
 `events[port]?` returns the registered mask or `nil`; `events[port]` raises
-`KeyError` if the port is absent.
+`KeyError` if the port is absent. Use `events.fetch(port) { SerialPort::Event::None }`
+for a fallback when the port is absent or the set is closed. A stale
+registration raises `SerialPort::ClosedError` without running the block.
 
 Each registration query, including `size` and `empty?`, checks every registered
 connection (O(n)). Use `each_registration` to visit all masks in one linear
