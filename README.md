@@ -45,8 +45,9 @@ SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
     stop_bits: 1, flow_control: :none)
 
   buffer = Bytes.new(1024)
-  count = port.read_some(buffer, timeout: 500.milliseconds)
-  STDOUT.write(buffer[0, count])
+  port.read_some(buffer, timeout: 500.milliseconds) do |bytes|
+    STDOUT.write(bytes)
+  end
 end
 ```
 
@@ -177,6 +178,9 @@ must be positive. To control the interval yourself, use
 and returns its result to the caller. Both forms release the break on
 exceptions without touching a replacement connection.
 
+`port.break_active?` reports whether this wrapper has asserted a break on
+the current connection. It does not query the hardware.
+
 Do not nest scoped breaks or manually start or end one inside a scoped
 break. Serialize access to the port while the scope is active, including
 while the fiber sleeps.
@@ -185,6 +189,10 @@ while the fiber sleeps.
 
 Reads accept a byte count and return `Bytes`, or fill a writable `Bytes`
 buffer and return the number of bytes read.
+
+With a writable buffer, `read_some`, `read_up_to` and `read_nonblock` also
+accept a block. They return the count and yield only when it is positive.
+The yielded bytes share the buffer. Use `bytes.dup` to keep them across reads.
 
 For a nonempty request, choose by when the read should finish:
 
@@ -246,8 +254,7 @@ SerialPort::EventSet.open do |events|
     events.wait(100.milliseconds)
     events.each_registration do |device, mask|
       next unless mask.rx_ready?
-      count = device.read_nonblock(buffer)
-      STDOUT.write(buffer[0, count]) if count > 0
+      device.read_nonblock(buffer) { |bytes| STDOUT.write(bytes) }
     end
   end
 end
