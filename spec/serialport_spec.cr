@@ -484,6 +484,17 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { retired.merge!(settings) { fail "yielded" } }
   end
 
+  it "validates the whole incoming configuration before overwriting any fields" do
+    current = SerialPort::Port::Config.new(baud_rate: 9600)
+    current.write_trace = writes = [] of Symbol
+    incoming = SerialPort::Port::Config.new(baud_rate: 4800)
+    incoming.parity_override = SerialPort::Parity.new(99)
+
+    expect_raises(ArgumentError, "Invalid parity") { current.merge!(incoming) }
+    writes.should be_empty
+    current.baud_rate.should eq(9600)
+  end
+
   it "merges in place and preserves settings omitted by the other config" do
     config = SerialPort::Port::Config.new(baud_rate: 9600)
     overrides = SerialPort::Port::Config.new(data_bits: 8)

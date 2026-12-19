@@ -241,12 +241,7 @@ module SerialPort
       def merge!(other : Config) : self
         check_usable!
         return self if same?(other)
-        {% for field in FIELDS.keys %}
-          if value = other.{{ field.id }}
-            self.{{ field.id }} = value
-          end
-        {% end %}
-        self
+        merge!(**other.to_named_tuple)
       end
 
       # Validates all keywords, then overwrites only non-nil settings in place.
