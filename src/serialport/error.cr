@@ -40,9 +40,12 @@ module SerialPort
     end
   end
 
-  class ClosedError < Error; end
+  # An operation incompatible with the current port, configuration or event set state.
+  class InvalidStateError < Error; end
 
-  class ConfigurationConflictError < Error; end
+  class ClosedError < InvalidStateError; end
+
+  class ConfigurationConflictError < InvalidStateError; end
 
   # The wrapper cannot perform this operation. No native call was made.
   class UnsupportedOperationError < Error; end

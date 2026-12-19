@@ -34,7 +34,7 @@ describe SerialPort::Port do
   it "rejects a scoped open on an already-open port before yielding" do
     port = ScopedTestPort.new
     port.open
-    expect_raises(SerialPort::Error) { port.open { fail "Unexpected yield" } }
+    expect_raises(SerialPort::InvalidStateError, "Port is already open") { port.open { fail "Unexpected yield" } }
     port.open?.should be_true
     port.opens.should eq(1)
     port.closes.should eq(0)
@@ -142,7 +142,7 @@ describe SerialPort::Port do
     port = ScopedBreakPort.new
     port.open
     port.start_break
-    expect_raises(SerialPort::UnsupportedOperationError) { port.with_break { fail "Unexpected yield" } }
+    expect_raises(SerialPort::InvalidStateError) { port.with_break { fail "Unexpected yield" } }
     port.starts.should eq(1)
     port.ends.should eq(0)
     port.end_break
@@ -153,9 +153,9 @@ describe SerialPort::Port do
     port = ScopedBreakPort.new
     port.open
     port.with_break do
-      expect_raises(SerialPort::UnsupportedOperationError) { port.with_break { fail "Unexpected yield" } }
-      expect_raises(SerialPort::UnsupportedOperationError) { port.start_break }
-      expect_raises(SerialPort::UnsupportedOperationError) { port.end_break }
+      expect_raises(SerialPort::InvalidStateError) { port.with_break { fail "Unexpected yield" } }
+      expect_raises(SerialPort::InvalidStateError) { port.start_break }
+      expect_raises(SerialPort::InvalidStateError) { port.end_break }
     end
     port.starts.should eq(1)
     port.ends.should eq(1)
@@ -225,7 +225,7 @@ describe SerialPort::Port do
     port.fail_to_end = true
     expect_raises(SerialPort::OSError, "Unable to end break") { port.with_break { 42 } }
     port.ends.should eq(1)
-    expect_raises(SerialPort::UnsupportedOperationError) { port.with_break { fail "Unexpected yield" } }
+    expect_raises(SerialPort::InvalidStateError) { port.with_break { fail "Unexpected yield" } }
     port.break_active?.should be_true
     port.fail_to_end = false
     port.end_break

@@ -44,7 +44,7 @@ module SerialPort
     def with_break(&)
       check_open!
       unless @break_state.inactive?
-        raise UnsupportedOperationError.new("A break is already active")
+        raise InvalidStateError.new("A break is already active")
       end
       start_break
       generation = open_generation
@@ -69,7 +69,7 @@ module SerialPort
 
     private def check_break_scope! : Nil
       if @break_state.scoped?
-        raise UnsupportedOperationError.new("A scoped break is active")
+        raise InvalidStateError.new("A scoped break is active")
       end
     end
 

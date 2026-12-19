@@ -20,6 +20,17 @@ describe SerialPort::Failure do
   end
 end
 
+describe SerialPort::InvalidStateError do
+  it "groups state-specific failures without including unsupported or native errors" do
+    SerialPort::ClosedError.new.should be_a(SerialPort::InvalidStateError)
+    SerialPort::ConfigurationConflictError.new.should be_a(SerialPort::InvalidStateError)
+    SerialPort::InvalidStateError.new.should be_a(SerialPort::Error)
+    SerialPort::InvalidStateError.new.should be_a(SerialPort::Failure)
+    SerialPort::UnsupportedOperationError.new.should_not be_a(SerialPort::InvalidStateError)
+    SerialPort::NotSupportedError.new.should_not be_a(SerialPort::InvalidStateError)
+  end
+end
+
 describe SerialPort::NativeError do
   it "preserves the concrete exception type, return code and message" do
     {

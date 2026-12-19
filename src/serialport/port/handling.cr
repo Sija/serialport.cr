@@ -98,7 +98,7 @@ module SerialPort
     end
 
     protected def with_open(mode : Mode, label : String?, &)
-      raise UnsupportedOperationError.new("Port is already open") unless open(mode)
+      raise InvalidStateError.new("Port is already open") unless open(mode)
       generation = open_generation
       cleanup = -> { close if same_connection?(generation); nil }
       with_cleanup("close", label, cleanup) { yield self }
