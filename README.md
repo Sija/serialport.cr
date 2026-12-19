@@ -61,7 +61,20 @@ returns a closed port. Use `port.open?` to check its state.
 
 `Port.each` yields independent, closed ports. Use `Port.to_a` for an array,
 `Port.map(&.name)` for names or `Port.find(&.transport.usb?)` to stop at the
-first USB port.
+first USB port. Open a discovered port for the duration of a block:
+
+```crystal
+if device = SerialPort::Port.find(&.transport.usb?)
+  device.open do |port|
+    puts port.read_config.baud_rate
+  end
+end
+```
+
+A scoped open rejects an already-open port and closes only the connection
+it opened. If you close and reopen the device inside the block, you own the
+replacement connection.
+
 Missing descriptions, USB metadata and Bluetooth addresses return `nil`.
 Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 `bus` and `address`, and `port.usb_serial_number` for the serial number.

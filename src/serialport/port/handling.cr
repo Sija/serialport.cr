@@ -7,27 +7,7 @@ module SerialPort
 
     # Returns the block result and closes the port even if the block raises.
     def self.open(name : String, mode : Mode = :read_write, &)
-      port = open(name, mode)
-      failed = false
-      begin
-        yield port
-      rescue ex
-        failed = true
-        raise ex
-      ensure
-        begin
-          port.close
-        rescue error
-          raise error unless failed
-          log_close_failure(name, error)
-        end
-      end
-    end
-
-    private def self.log_close_failure(name : String, error : ::Exception) : Nil
-      Log.warn(exception: error) { "Failed to close #{name} while handling another error" }
-    rescue
-      # Preserve the operation's exception even if the logging backend fails.
+      new(name).with_open(mode, name) { |port| yield port }
     end
 
     module Handling
@@ -101,6 +81,39 @@ module SerialPort
         @state = State::Open
         @open_generation &+= 1
         true
+      end
+
+      # Opens a new connection for the block, returning the block result.
+      # An already-open port is rejected. Cleanup only closes this connection.
+      def open(mode : Mode = :read_write, &)
+        with_open(mode, nil) { |port| yield port }
+      end
+
+      protected def with_open(mode : Mode, label : String?, &)
+        raise UnsupportedOperationError.new("Port is already open") unless open(mode)
+        generation = open_generation
+        failed = false
+        begin
+          yield self
+        rescue ex
+          failed = true
+          raise ex
+        ensure
+          if same_connection?(generation)
+            begin
+              close
+            rescue error
+              raise error unless failed
+              log_close_failure(label, error)
+            end
+          end
+        end
+      end
+
+      private def log_close_failure(label : String?, error : ::Exception) : Nil
+        Log.warn(exception: error) { "Failed to close #{label || inspect} while handling another error" }
+      rescue
+        # Preserve the operation's exception even if the logging backend fails.
       end
 
       # Closes the connection synchronously. Returns `false` if already closed.
