@@ -15,9 +15,11 @@ module SerialPort
       return 0_u32 unless timeout
       raise ::ArgumentError.new("Zero timeout") if timeout.zero?
       raise ::ArgumentError.new("Negative timeout") if timeout.negative?
+      # Check the span before multiplying seconds to avoid overflowing Int64.
+      raise ::ArgumentError.new("Timeout exceeds UInt32 milliseconds") if timeout > UInt32::MAX.milliseconds
+
       # Native zero waits indefinitely, so round fractional milliseconds up.
-      ms = timeout.total_milliseconds.ceil
-      raise ::ArgumentError.new("Timeout exceeds UInt32 milliseconds") if ms > UInt32::MAX
+      ms = timeout.to_i * 1000 + (timeout.nanoseconds + 999_999) // 1_000_000
       ms.to_u32
     end
   end

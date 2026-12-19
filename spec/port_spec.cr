@@ -51,6 +51,26 @@ describe SerialPort::Timeout do
     expect_raises(ArgumentError) { SerialPort::Timeout.milliseconds(-1.nanosecond) }
     expect_raises(ArgumentError) { SerialPort::Timeout.milliseconds(UInt32::MAX.milliseconds + 1.nanosecond) }
   end
+
+  it "rounds exactly at nanosecond boundaries throughout the native range" do
+    {1_u32, 999_u32, 1000_u32, 1001_u32, UInt32::MAX - 1, UInt32::MAX}.each do |millis|
+      exact = millis.milliseconds
+      SerialPort::Timeout.milliseconds(exact - 1.nanosecond).should eq(millis)
+      SerialPort::Timeout.milliseconds(exact).should eq(millis)
+      if millis < UInt32::MAX
+        SerialPort::Timeout.milliseconds(exact + 1.nanosecond).should eq(millis + 1)
+      end
+    end
+  end
+
+  it "rejects extreme spans without overflowing native milliseconds" do
+    expect_raises(ArgumentError, "Timeout exceeds UInt32 milliseconds") do
+      SerialPort::Timeout.milliseconds(Time::Span::MAX)
+    end
+    expect_raises(ArgumentError, "Negative timeout") do
+      SerialPort::Timeout.milliseconds(Time::Span::MIN)
+    end
+  end
 end
 
 {% if flag?(:darwin) %}
