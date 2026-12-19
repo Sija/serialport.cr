@@ -5,6 +5,12 @@ module SerialPort
   class Port
     include SerialPort::Struct(LibSerialPort::Port)
 
+    {% if flag?(:win32) %}
+      alias Handle = Void*
+    {% else %}
+      alias Handle = LibC::Int
+    {% end %}
+
     include Enumeration
     include Handling
     include Configuration
@@ -54,7 +60,8 @@ module SerialPort
     end
 
     def handle
-      fd = uninitialized LibC::Int
+      raise ArgumentError.new if closed?
+      fd = uninitialized Handle
       SerialPort.check! LibSerialPort.get_port_handle(self, pointerof(fd))
       fd
     end
