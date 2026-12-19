@@ -55,6 +55,12 @@ end
 # are compiled into the same spec binary.
 class SerialPort::Port::Config
   property read_trace : Array(Symbol)?
+  class_getter allocations = 0
+
+  def_config_keywords :initialize, Nil do |settings|
+    previous_def(**settings)
+    @@allocations += 1
+  end
 
   def baud_rate : Int32?
     @read_trace.try(&.<<(:baud_rate))
@@ -108,6 +114,7 @@ describe SerialPort::Port::Config do
     reads = [] of Symbol
     original.read_trace = reads
     edited = nil
+    before = SerialPort::Port::Config.allocations
     variant = original.with(baud_rate: 115200, parity: nil, rts: :off) do |copy|
       edited = copy
       copy.matches?(baud_rate: 115200, data_bits: 8, rts: :off).should be_true
@@ -115,6 +122,7 @@ describe SerialPort::Port::Config do
       copy.baud_rate = 4800
     end
     reads.should eq([:xon_xoff])
+    SerialPort::Port::Config.allocations.should eq(before + 1)
     variant.should be(edited)
     variant.to_unsafe.should_not eq(original.to_unsafe)
     variant.baud_rate.should eq(4800)
