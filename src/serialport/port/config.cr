@@ -143,10 +143,14 @@ module SerialPort
 
       # Returns an independent value snapshot, including nil for unspecified fields.
       def to_named_tuple
+        snapshot_settings
+      end
+
+      private def snapshot_settings(only : NamedTuple? = nil)
         {% begin %}
           {
             {% for field in FIELDS.keys %}
-              {{ field.id }}: {{ field.id }},
+              {{ field.id }}: (self.{{ field.id }} if only.nil? || only[:{{ field.id }}]),
             {% end %}
           }
         {% end %}
@@ -184,14 +188,14 @@ module SerialPort
       # Yields the field name and both values when both inputs specify a field.
       # Return a value of that field's type or nil to clear it in the new copy.
       def merge(other : Config, &) : self
-        resolved = resolve_settings(other.to_named_tuple) { |field, left, right| yield field, left, right }
+        incoming = other.to_named_tuple
+        current = same?(other) ? incoming : to_named_tuple
+        resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
         self.class.new(**resolved)
       end
 
-      # Snapshot both inputs before invoking user code. Validate each result
-      # immediately, but do not write any settings until all conflicts resolve.
-      private def resolve_settings(incoming : NamedTuple, &)
-        current = to_named_tuple
+      # Resolve from stable inputs and validate each result before any writes.
+      private def resolve_settings(current : NamedTuple, incoming : NamedTuple, &)
         {% begin %}
           {
             {% for field in FIELDS.keys %}
@@ -234,8 +238,10 @@ module SerialPort
       # this configuration. Returning nil clears the corresponding field.
       # No fields are written by this method if the resolver fails.
       def merge!(other : Config, &) : self
+        check_usable!
         incoming = other.to_named_tuple
-        resolved = resolve_settings(incoming) { |field, left, right| yield field, left, right }
+        current = same?(other) ? incoming : snapshot_settings(only: incoming)
+        resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
         {% for field in FIELDS.keys %}
           self.{{ field.id }} = resolved[:{{ field.id }}] if incoming[:{{ field.id }}]
         {% end %}

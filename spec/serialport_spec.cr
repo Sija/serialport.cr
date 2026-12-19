@@ -344,6 +344,31 @@ describe SerialPort::Port::Config do
     full.merge(full).to_named_tuple.should eq(full.to_named_tuple)
   end
 
+  it "snapshots only incoming fields on the receiver before in-place resolution" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even)
+    reads = [] of Symbol
+    settings.read_trace = reads
+    settings.merge!(overrides) do |field, left, right|
+      reads.should eq([:baud_rate, :parity])
+      if field == :baud_rate
+        settings.parity = :mark
+        overrides.clear
+      end
+      field == :parity ? left : right
+    end
+    reads.should eq([:baud_rate, :parity])
+    settings.matches?(baud_rate: 4800, parity: :odd, data_bits: 8).should be_true
+  end
+
+  it "reuses a single snapshot when resolving a self-merge" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600)
+    reads = [] of Symbol
+    settings.read_trace = reads
+    settings.merge!(settings) { |_, _, right| right }
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+  end
+
   it "resolves conflicts in place, including explicit clears and self-merges" do
     settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
     overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even, stop_bits: 2)
