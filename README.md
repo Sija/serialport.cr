@@ -73,6 +73,12 @@ A partial update with `flowcontrol = :none` can leave those lines unchanged.
 Use individual line setters in a partial update when you know the desired
 state of each line.
 
+Both configuration blocks require an open port and skip the save if the
+block raises. If the port closes or reopens during a block, the attempted
+save raises `SerialPort::ClosedError` before applying any changes to the new
+connection. A native save failure can leave some settings applied. Read a
+fresh snapshot before deciding how to recover.
+
 Read methods accept a byte count and return `Bytes`, or accept a writable
 `Bytes` buffer and return the number of bytes filled. Writes return the number
 of bytes sent. Check for partial transfers. Zero-length operations return
@@ -90,7 +96,8 @@ to avoid repeatedly polling an idle port. You can also wait for `:txready` or
 combine flags such as `LibSerialPort::Event::RXREADY | LibSerialPort::Event::ERROR`.
 The native wait blocks the calling thread and returns on either an event or
 a timeout. Always check the subsequent operation’s result. A zero timeout
-waits indefinitely. Windows reserves the largest unsigned millisecond value
+waits indefinitely. On Windows, receive and error events share a handle,
+so either event can wake a receive wait. Windows reserves the largest unsigned millisecond value
 for an infinite wait, so finite event waits there are limited to
 `(UInt32::MAX - 1).milliseconds` after rounding.
 
@@ -124,14 +131,20 @@ alive while using a borrowed pointer or handle. Close ports explicitly or
 use block-scoped `Port.open`. If both the operation and cleanup fail, the
 operation exception propagates and the library attempts to log the close
 failure. A failed close retires that port permanently because the OS may
-already have released its handle. Construct a fresh port to reconnect.
+already have released its handle. `closed?` includes both reusable closed
+ports and retired ports. When `retired?` is true, construct a fresh port
+to reconnect.
 
 Separate ports may be used concurrently. A shared port permits one reader
 and one writer at the same time. The wrapper does no locking. Coordinate
 access across threads and fibers, including across yields in a block.
 
-- Reads include input queue checks, input-only flushes and RX-only waits.
-- Writes include output queue checks, output-only flushes, drain and TX-only waits.
+- Reads include input queue checks and input-only flushes. Writes include
+  output queue checks, drain and output-only flushes.
+- Register events with exclusive access. Only a pre-registered
+  `EventSet#wait` using RX-only or TX-only events qualifies as a read or
+  write respectively. Serialize `Port#wait` with other operations because
+  it registers events on every call.
 - Serialize all other operations with respect to both sides, including open,
   close, configuration, signals, combined waits and flushing both buffers.
   Wait for active I/O to finish before closing. Use finite timeouts if a
@@ -145,8 +158,8 @@ read. Copy just the received bytes if you need to keep them independently.
 
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a negative
   timeout, a read-only destination or an empty event mask.
-- Rescue `SerialPort::ArgumentError` for native argument errors, including
-  operations requiring an open device. It inherits from `SerialPort::Error`,
+- Rescue `SerialPort::ArgumentError` for native argument errors and
+  operations that require an open device. It inherits from `SerialPort::Error`,
   which exposes the native return code through `rc`. OS failures additionally
   expose `SerialPort::OSError#code`.
 - Rescue `SerialPort::ClosedError` for retired handles and closed or stale
@@ -168,11 +181,14 @@ read. Copy just the received bytes if you need to keep them independently.
   `xon_xoff` individually because custom combinations have no single preset.
 - Native port and configuration structs are opaque. Use the public accessors
   instead of `wrapped` or `ptr`. For FFI, `to_unsafe` returns a borrowed pointer.
-- Configure Crystal's `Log` source `serialport` instead of setting `DEBUG=1`.
+- For native tracing set `LIBSERIALPORT_DEBUG=1`. Crystal's `serialport` log
+  source reports cleanup failures while another exception is in flight.
+  The old `DEBUG=1` switch has been removed.
 
 ## Development
 
-Run `crystal spec`. The loopback tests require a dedicated serial port with
+Run `crystal spec` with Crystal 1.19.0 and the latest supported 1.x version.
+The loopback tests require a dedicated serial port with
 TX connected to RX. They change the port settings, flush buffers and write
 test bytes. To include them, run `SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec`.
 The macOS pseudo-terminal tests and Unix pipe event tests need no hardware.
