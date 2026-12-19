@@ -15,8 +15,12 @@ module SerialPort
       String.new LibSerialPort.get_port_name(self)
     end
 
+    private def optional_string(ptr : UInt8*) : String?
+      String.new(ptr) unless ptr.null?
+    end
+
     def description
-      String.new LibSerialPort.get_port_description(self)
+      optional_string(LibSerialPort.get_port_description(self))
     end
 
     def transport
@@ -34,19 +38,19 @@ module SerialPort
     end
 
     def usb_manufacturer
-      String.new LibSerialPort.get_port_usb_manufacturer(self)
+      optional_string(LibSerialPort.get_port_usb_manufacturer(self))
     end
 
     def usb_product
-      String.new LibSerialPort.get_port_usb_product(self)
+      optional_string(LibSerialPort.get_port_usb_product(self))
     end
 
     def usb_serial
-      String.new LibSerialPort.get_port_usb_serial(self)
+      optional_string(LibSerialPort.get_port_usb_serial(self))
     end
 
     def bluetooth_address
-      String.new LibSerialPort.get_port_bluetooth_address(self)
+      optional_string(LibSerialPort.get_port_bluetooth_address(self))
     end
 
     def handle
