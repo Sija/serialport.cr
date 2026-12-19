@@ -524,6 +524,12 @@ describe SerialPort::Port::Config do
     settings = SerialPort::Port::Config.new(baud_rate: 9600)
     reads = [] of Symbol
     settings.read_trace = reads
+    copy = settings.merge(settings) { |_, _, right| right }
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    copy.to_unsafe.should_not eq(settings.to_unsafe)
+    copy.baud_rate.should eq(9600)
+
+    reads.clear
     settings.merge!(settings) { |_, _, right| right }
     reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
   end

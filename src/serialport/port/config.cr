@@ -203,7 +203,8 @@ module SerialPort
       def merge(other : Config, &) : self
         check_usable!
         incoming = other.to_named_tuple
-        merged_copy(incoming, reuse_snapshot: same?(other)) { |field, left, right| yield field, left, right }
+        current = incoming if same?(other)
+        merged_copy(incoming, current: current) { |field, left, right| yield field, left, right }
       end
 
       # Resolves conflicts with non-nil keyword settings in an independent copy.
@@ -214,8 +215,8 @@ module SerialPort
         merged_copy(settings) { |field, left, right| yield field, left, right }
       end
 
-      private def merged_copy(incoming : NamedTuple, *, reuse_snapshot : Bool = false, &) : self
-        current = reuse_snapshot ? incoming : to_named_tuple
+      private def merged_copy(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
+        current ||= to_named_tuple
         return self.class.new(**current) if Config.empty_update?(incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
         self.class.new(**resolved)
@@ -269,7 +270,9 @@ module SerialPort
       # No fields are written by this method if the resolver fails.
       def merge!(other : Config, &) : self
         check_usable!
-        merge_resolved!(other.to_named_tuple, reuse_snapshot: same?(other)) { |field, left, right| yield field, left, right }
+        incoming = other.to_named_tuple
+        current = incoming if same?(other)
+        merge_resolved!(incoming, current: current) { |field, left, right| yield field, left, right }
       end
 
       # Resolves conflicts with non-nil keyword settings before writing in place.
@@ -280,9 +283,9 @@ module SerialPort
         merge_resolved!(settings) { |field, left, right| yield field, left, right }
       end
 
-      private def merge_resolved!(incoming : NamedTuple, *, reuse_snapshot : Bool = false, &) : self
+      private def merge_resolved!(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
         return self if Config.empty_update?(incoming)
-        current = reuse_snapshot ? incoming : snapshot_settings(specified_by: incoming)
+        current ||= snapshot_settings(specified_by: incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
         {% for field in FIELDS.keys %}
           self.{{ field.id }} = resolved[:{{ field.id }}] if incoming[:{{ field.id }}]
