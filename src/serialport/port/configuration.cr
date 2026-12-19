@@ -3,18 +3,21 @@ module SerialPort
     module Configuration
       include ConfigurationSymbols
 
-      getter config : PortConfig?
-
+      # A fresh snapshot. Changes take effect only when explicitly saved.
       def config : PortConfig
-        @config ||= begin
-          config = PortConfig.new
-          SerialPort.check! LibSerialPort.get_config(self, config)
-          config
-        end
+        config = PortConfig.new
+        SerialPort.check! LibSerialPort.get_config(self, config)
+        config
       end
 
-      def save : Void
+      def save(config : PortConfig) : Void
         SerialPort.check! LibSerialPort.set_config(self, config)
+      end
+
+      def configure(& : PortConfig ->) : Void
+        snapshot = config
+        yield snapshot
+        save(snapshot)
       end
 
       def baudrate=(rate : LibC::Int)
