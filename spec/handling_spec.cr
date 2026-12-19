@@ -57,7 +57,7 @@ describe SerialPort::Port do
       end
     end
     failure.should be(original)
-    opened.not_nil!.close_attempts.should eq(1)
+    opened.should_not(be_nil).close_attempts.should eq(1)
   end
 end
 

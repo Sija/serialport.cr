@@ -58,7 +58,7 @@ describe "serial loopback" do
         raise "finished"
       end
     end
-    port = opened.not_nil!
+    port = opened.should_not be_nil
     port.closed?.should be_true
     begin
       port.open(:read_write).should be_true

@@ -80,7 +80,7 @@ describe SerialPort::EventSet do
         raise "cancel"
       end
     end
-    opened.not_nil!.closed?.should be_true
+    opened.should_not(be_nil).closed?.should be_true
   end
 
   it "releases the native set on registration failure" do

@@ -270,7 +270,7 @@ describe SerialPort::Port::Configuration do
       yielded.should be_false
       port.saved.should be_nil
       port.configure { |settings| settings.baudrate = 115200 }
-      port.saved.not_nil!.baudrate.should eq(115200)
+      port.saved.should_not(be_nil).baudrate.should eq(115200)
     end
   {% end %}
 
@@ -283,7 +283,7 @@ describe SerialPort::Port::Configuration do
       expect_raises(SerialPort::ConfigurationConflictError) { port.save(settings) }
       settings.bits = 8
     end
-    port.saved.not_nil!.bits.should eq(8)
+    port.saved.should_not(be_nil).bits.should eq(8)
   end
 
   it "allows independent partial edits to compose" do
@@ -292,10 +292,11 @@ describe SerialPort::Port::Configuration do
     port.update_config do |outer|
       outer.bits = 8
       port.update_config(&.baudrate=(115200))
-      port.saved.not_nil!.baudrate.should eq(115200)
+      port.saved.should_not(be_nil).baudrate.should eq(115200)
     end
-    port.saved.not_nil!.bits.should eq(8)
-    port.saved.not_nil!.baudrate.should eq(-1)
+    saved = port.saved.should_not be_nil
+    saved.bits.should eq(8)
+    saved.baudrate.should eq(-1)
   end
 
   it "releases the snapshot guard after a failed save" do
@@ -305,14 +306,14 @@ describe SerialPort::Port::Configuration do
     expect_raises(SerialPort::OSError) { port.configure(&.bits=(8)) }
     port.fail_save = false
     port.update_config(&.bits=(7))
-    port.saved.not_nil!.bits.should eq(7)
+    port.saved.should_not(be_nil).bits.should eq(7)
   end
 
   it "saves only assigned fields without fetching a separate snapshot" do
     recorder = ConfigurationRecorder.new
     recorder.open(:read_write)
     recorder.update_config(&.baudrate=(115200))
-    changes = recorder.saved.not_nil!
+    changes = recorder.saved.should_not be_nil
     changes.baudrate.should eq(115200)
     changes.bits.should eq(-1)
     changes.parity.should eq(LibSerialPort::Parity::INVALID)
@@ -337,6 +338,6 @@ describe SerialPort::Port::Configuration do
         raise "cancel"
       end
     end
-    recorder.saved.not_nil!.baudrate.should eq(115200)
+    recorder.saved.should_not(be_nil).baudrate.should eq(115200)
   end
 end
