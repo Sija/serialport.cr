@@ -59,7 +59,7 @@ end
       end
     end
 
-    it "handles missing metadata and validates buffers before native calls" do
+    it "handles missing metadata and closing an unopened port" do
       with_pty do |name|
         port = SerialPort::Port.new(name)
         port.usb_serial.should be_nil
@@ -67,15 +67,26 @@ end
         port.usb_manufacturer.should be_nil
         port.bluetooth_address.should be_nil
         port.close.should be_false
-        port.nonblocking_read(0).should be_empty
+      end
+    end
+
+    it "accepts empty buffers and rejects read-only destinations for every read" do
+      with_pty do |name|
+        port = SerialPort::Port.new(name)
+        {% for method in %w(blocking_read blocking_read_next nonblocking_read) %}
+          port.{{method.id}}(0).should be_empty
+          port.{{method.id}}(Bytes.empty).should eq(0)
+          port.{{method.id}}("".to_slice).should eq(0)
+          expect_raises(ArgumentError) { port.{{method.id}}(-1) }
+          expect_raises(ArgumentError) { port.{{method.id}}("abc".to_slice) }
+        {% end %}
         [Time::Span::ZERO, 1.nanosecond, 65535.milliseconds, 65536.milliseconds, 2.minutes].each do |timeout|
           port.blocking_read_next(0, timeout).should be_empty
         end
         port.blocking_write("", timeout: 2.minutes).should eq(0)
         port.nonblocking_write(Bytes.empty).should eq(0)
-        expect_raises(ArgumentError) { port.blocking_read(-1) }
         expect_raises(ArgumentError) { port.blocking_read(1, -1.nanosecond) }
-        expect_raises(ArgumentError) { port.nonblocking_read("abc".to_slice) }
+        expect_raises(ArgumentError) { port.blocking_write("", -1.nanosecond) }
       end
     end
 
