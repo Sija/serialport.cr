@@ -1,6 +1,7 @@
 module SerialPort
   # :nodoc:
   module Timeout
+    # For event waits and read_some, which waits for input rather than a full buffer.
     def self.readiness_ms(timeout : Time::Span?) : UInt32
       ms = transfer_ms(timeout)
       {% if flag?(:win32) %}
@@ -11,6 +12,8 @@ module SerialPort
       ms
     end
 
+    # For read_up_to and write_up_to, which wait for the requested byte count.
+    # A nil timeout becomes the native infinite-wait sentinel.
     def self.transfer_ms(timeout : Time::Span?) : UInt32
       return 0_u32 unless timeout
       raise ::ArgumentError.new("Zero timeout") if timeout.zero?
