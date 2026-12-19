@@ -95,8 +95,9 @@ if port.readable?
 end
 ```
 
-Use `Port.each_name`, `Port.names`, `Port.size` or `Port.empty?` without copying
-native port descriptors. Each call obtains a fresh list. If you need both
+`Port.each_name`, `Port.names`, `Port.size` and `Port.empty?` avoid copying
+native port descriptors. So do `Port.any?`, `Port.none?` and `Port.one?` without
+a block or pattern. Each call obtains a fresh list. If you need both
 names and a count, use `names = SerialPort::Port.names` and `names.size`.
 
 Devices can appear or disappear between calls. Use `SerialPort::Port.first?`
