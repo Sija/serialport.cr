@@ -280,7 +280,9 @@ end
 
 Chain registrations with `events.add(sensor, :rx_ready).add(controller, :rx_ready)`.
 Use `size`, `empty?`, `includes?(port)` and `events_for(port)` to inspect
-registrations, not readiness. A closed set reports no registrations.
+registrations, not readiness. Use `events.includes?(port, :rx_ready)` to check a
+specific flag. A combined mask matches only if all requested flags are
+registered. A closed set reports no registrations.
 `events[port]?` returns the registered mask or `nil`; `events[port]` raises
 `KeyError` if the port is absent.
 

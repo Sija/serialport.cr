@@ -60,6 +60,13 @@ module SerialPort
       !self[port]?.nil?
     end
 
+    # Whether this port is registered for all of *events*, not whether it is ready.
+    # An absent port or a closed set returns false; stale registrations raise.
+    def includes?(port : Port, events : Event) : Bool
+      SerialPort.validate_flags!(events, "Invalid event selection")
+      self[port]?.try(&.includes?(events)) || false
+    end
+
     # The registered event mask for this exact port object, or `nil` if it is
     # absent or the set is closed. A stale registration closes the entire set
     # and raises `ClosedError`.

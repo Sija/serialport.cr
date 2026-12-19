@@ -59,6 +59,26 @@ describe SerialPort::EventSet do
     second.close
   end
 
+  it "requires all requested events for the same registered port" do
+    port = TestPort.new
+    port.open
+    RegistrationSet.open do |set|
+      mask = SerialPort::Event.flags(RxReady, Error)
+      set.includes?(port, mask).should be_false
+      set.add(port, mask)
+      set.includes?(port, :rx_ready).should be_true
+      set.includes?(port, mask).should be_true
+      set.includes?(port, :tx_ready).should be_false
+      set.includes?(port, SerialPort::Event.flags(RxReady, TxReady)).should be_false
+      expect_raises(ArgumentError) { set.includes?(port, :none) }
+      expect_raises(ArgumentError) { set.includes?(port, SerialPort::Event.new(8)) }
+      port.close
+      expect_raises(SerialPort::ClosedError) { set.includes?(port, :rx_ready) }
+      set.closed?.should be_true
+      set.includes?(port, mask).should be_false
+    end
+  end
+
   it "invalidates stale registrations even when an earlier match exists" do
     {% for method in %w[size empty? includes? events_for []? []] %}
       first, second = TestPort.new, TestPort.new
