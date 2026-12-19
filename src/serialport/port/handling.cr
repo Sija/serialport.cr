@@ -40,6 +40,17 @@ module SerialPort
         @state.open?
       end
 
+      # A retired port can never be reopened.
+      def retired? : Bool
+        @state.close_failed? || @state.finalized?
+      end
+
+      # :nodoc:
+      def check_open! : Nil
+        check_usable!
+        raise ArgumentError.new if closed?
+      end
+
       private def check_usable!
         raise ClosedError.new("Port has been finalized") if @state.finalized?
         raise ClosedError.new("Close failed, create a new port") if @state.close_failed?

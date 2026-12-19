@@ -63,8 +63,7 @@ module SerialPort
     end
 
     def handle
-      check_usable!
-      raise ArgumentError.new if closed?
+      check_open!
       fd = uninitialized Handle
       SerialPort.check! LibSerialPort.get_port_handle(self, pointerof(fd))
       fd

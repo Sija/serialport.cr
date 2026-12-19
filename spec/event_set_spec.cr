@@ -1,19 +1,5 @@
 require "./spec_helper"
 
-private class EventPort < SerialPort::Port
-  def initialize
-    @ptr = Pointer(LibSerialPort::Port).null
-  end
-
-  private def native_open(mode)
-    LibSerialPort::Return::OK
-  end
-
-  private def native_close
-    LibSerialPort::Return::OK
-  end
-end
-
 private class RegistrationSet < SerialPort::EventSet
   private def native_add(port, events)
     LibSerialPort::Return::OK
@@ -21,8 +7,17 @@ private class RegistrationSet < SerialPort::EventSet
 end
 
 describe SerialPort::EventSet do
+  it "rejects a retired port consistently across wait APIs" do
+    port = TestPort.new
+    port.finalize
+    expect_raises(SerialPort::ClosedError) { port.wait(:rxready, 1.millisecond) }
+    SerialPort::EventSet.open do |set|
+      expect_raises(SerialPort::ClosedError) { set.add(port, :rxready) }
+    end
+  end
+
   it "invalidates the entire set when any registered port closes" do
-    first, second = EventPort.new, EventPort.new
+    first, second = TestPort.new, TestPort.new
     first.open(:read_write)
     second.open(:read_write)
     RegistrationSet.open do |set|
@@ -36,7 +31,7 @@ describe SerialPort::EventSet do
   end
 
   it "rejects empty waits, closed ports, invalid masks and double ownership" do
-    port = EventPort.new
+    port = TestPort.new
     set = SerialPort::EventSet.new
     begin
       expect_raises(ArgumentError) { set.wait(1.millisecond) }
@@ -63,7 +58,7 @@ describe SerialPort::EventSet do
   end
 
   it "releases the native set on registration failure" do
-    port = EventPort.new
+    port = TestPort.new
     port.open(:read_write)
     set = SerialPort::EventSet.new
     # The native library rejects a null port even though the test double is open.
@@ -96,7 +91,7 @@ end
   describe SerialPort::EventSet do
     it "waits for timeout and readiness and rejects a reopened port" do
       IO.pipe do |reader, writer|
-        port = EventPort.new
+        port = TestPort.new
         port.open(:read_write)
         set = PipeEventSet.new(reader.fd)
         begin

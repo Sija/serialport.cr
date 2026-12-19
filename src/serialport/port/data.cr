@@ -47,8 +47,7 @@ module SerialPort
       def wait(events : LibSerialPort::Event, timeout : Time::Span = Time::Span::ZERO) : Void
         EventSet.validate_events!(events)
         ms = Timeout.wait_milliseconds(timeout)
-        check_usable!
-        raise ArgumentError.new if closed?
+        check_open!
         SerialPort.check! LibSerialPort.new_event_set(out set)
         begin
           SerialPort.check! LibSerialPort.add_port_events(set, self, events)

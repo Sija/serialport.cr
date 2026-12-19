@@ -47,7 +47,7 @@ module SerialPort
     def add(port : Port, events : LibSerialPort::Event) : Void
       check_open!
       EventSet.validate_events!(events)
-      raise ArgumentError.new if port.closed?
+      port.check_open!
       if @ports.any? { |registered, _| registered.same?(port) }
         raise ::ArgumentError.new("Combine event flags for the same port")
       end

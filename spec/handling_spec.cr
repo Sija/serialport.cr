@@ -24,6 +24,7 @@ describe SerialPort::Port do
     port.open(:read_write)
     expect_raises(SerialPort::OSError) { port.close }
     port.opened?.should be_false
+    port.retired?.should be_true
     port.close.should be_false
     expect_raises(SerialPort::ClosedError) { port.open(:read_write) }
     expect_raises(SerialPort::ClosedError) { port.nonblocking_read(1) }
@@ -33,6 +34,17 @@ describe SerialPort::Port do
     expect_raises(SerialPort::ClosedError) { port.wait(:rxready, 1.millisecond) }
     port.finalize
     port.close_attempts.should eq(1)
+  end
+
+  it "distinguishes reusable closed ports from permanently retired ones" do
+    port = TestPort.new
+    port.retired?.should be_false
+    port.open(:read_write)
+    port.close
+    port.retired?.should be_false
+    port.finalize
+    port.retired?.should be_true
+    port.closed?.should be_true
   end
 
   it "reports a close failure after a successful operation" do
