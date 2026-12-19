@@ -61,6 +61,15 @@ module SerialPort
         {% end %}
       end
 
+      protected def assign_settings(settings : NamedTuple, flow_control : FlowControl?) : Nil
+        {% for field in FIELDS.keys %}
+          if value = settings[:{{ field.id }}]
+            self.{{ field.id }} = value
+          end
+        {% end %}
+        self.flow_control = flow_control if flow_control
+      end
+
       # Whether all settings are unspecified.
       def empty? : Bool
         {% for field in FIELDS.keys %}

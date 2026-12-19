@@ -59,7 +59,7 @@ module SerialPort
     def_config_keywords :configure, Nil, flow_control: true do |settings|
       validate_snapshot_update!(settings, flow_control)
       return if flow_control.nil? && settings.values.all?(Nil)
-      edit_snapshot { |snapshot| assign_settings(snapshot, settings, flow_control) }
+      edit_snapshot { |snapshot| snapshot.assign_settings(settings, flow_control) }
     end
 
     # Temporarily applies settings, yields this port and returns the block result.
@@ -83,7 +83,7 @@ module SerialPort
       original = read_config
       unless flow_control.nil? && settings.values.all?(Nil)
         temporary = original.dup
-        assign_settings(temporary, settings, flow_control)
+        temporary.assign_settings(settings, flow_control)
       end
 
       # Applying can fail after modifying the device, so include it in the scope.
@@ -102,15 +102,6 @@ module SerialPort
       # Reject invalid input before a device error can mask it.
       Config.validate_settings!(settings)
       Config.validate!(:flow_control, flow_control) if flow_control
-    end
-
-    private def assign_settings(snapshot : Config, settings, flow_control : FlowControl?) : Nil
-      {% for field in Config::FIELDS.keys %}
-        if value = settings[:{{ field.id }}]
-          snapshot.{{ field.id }} = value
-        end
-      {% end %}
-      snapshot.flow_control = flow_control if flow_control
     end
 
     # Applies only the specified settings without reading a snapshot.
