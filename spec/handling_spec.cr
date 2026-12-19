@@ -37,6 +37,12 @@ private class EnumerationPort < TestPort
   end
 end
 
+private class EmptyEnumerationPort < EnumerationPort
+  private def self.native_list_ports : LibSerialPort::Port**
+    Pointer(LibSerialPort::Port*).malloc(1, Pointer(LibSerialPort::Port).null)
+  end
+end
+
 private def first_enumerated_port : SerialPort::Port
   EnumerationPort.each { |port| return port }
   raise "Expected a port"
@@ -144,6 +150,24 @@ describe SerialPort::Port do
     EnumerationPort.copies.should eq(copies + 1)
     EnumerationPort.releases.should eq(releases + 1)
     EnumerationPort.map(&.name).should eq(["port-1", "port-2"])
+  end
+
+  it "counts enumerated ports without copying descriptors" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    EnumerationPort.size.should eq(2)
+    EnumerationPort.empty?.should be_false
+    EnumerationPort.releases.should eq(releases + 2)
+    EnumerationPort.copies.should eq(copies)
+  end
+
+  it "counts an empty list without copying descriptors" do
+    releases = EmptyEnumerationPort.releases
+    copies = EmptyEnumerationPort.copies
+    EmptyEnumerationPort.size.should eq(0)
+    EmptyEnumerationPort.empty?.should be_true
+    EmptyEnumerationPort.releases.should eq(releases + 2)
+    EmptyEnumerationPort.copies.should eq(copies)
   end
 
   it "collects independent ports in native list order" do

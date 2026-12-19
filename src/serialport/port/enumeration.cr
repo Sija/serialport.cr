@@ -13,6 +13,22 @@ module SerialPort
       end
     end
 
+    # Counts available ports without copying their native descriptors.
+    def self.size : Int32
+      with_port_list do |list|
+        count = 0
+        until list[count].null?
+          count += 1
+        end
+        count
+      end
+    end
+
+    # Whether there are no available ports, without copying a native descriptor.
+    def self.empty? : Bool
+      with_port_list { |list| list[0].null? }
+    end
+
     private def self.with_port_list(&)
       list = native_list_ports
       begin
