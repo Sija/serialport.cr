@@ -1,35 +1,26 @@
 require "./spec_helper"
 
-# Models short transfers without requiring serial hardware.
+# A short blocking transfer signals timeout, not a request to retry.
 private class TransferPort < TestPort
   getter received : Bytes = Bytes[0x01, 0x02, 0x03, 0x04]
   getter written = Array(UInt8).new
   getter timeouts = Array(Time::Span?).new
 
-  @position = 0
-
-  def initialize(@counts : Array(Int32), @delay : Time::Span = Time::Span::ZERO)
+  def initialize(@count : Int32)
     super()
-    open(:read_write)
+    open
   end
 
   def read_up_to(buffer : Bytes, timeout : Time::Span? = nil) : Int32
-    count = next_count(timeout)
-    buffer.copy_from(received[@position, count])
-    @position += count
-    count
+    timeouts << timeout
+    buffer.copy_from(received[0, @count])
+    @count
   end
 
   def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
-    count = next_count(timeout)
-    written.concat(data.to_slice[0, count])
-    count
-  end
-
-  private def next_count(timeout)
     timeouts << timeout
-    sleep @delay if @delay.positive?
-    @counts.shift
+    written.concat(data.to_slice[0, @count])
+    @count
   end
 end
 
@@ -42,34 +33,25 @@ describe SerialPort::Port do
     expect_raises(SerialPort::ClosedError) { port.write_fully("A", 1.nanosecond) }
   end
 
-  it "reads a complete buffer across short transfers" do
-    port = TransferPort.new([1, 2, 1])
+  it "reads a complete buffer with an indefinite timeout" do
+    port = TransferPort.new(4)
     buffer = Bytes.new(4)
     port.read_fully(buffer).should eq(4)
     buffer.should eq(port.received)
-    port.timeouts.should eq([nil, nil, nil])
+    port.timeouts.should eq([nil])
   end
 
-  it "writes a complete binary string across short transfers" do
-    port = TransferPort.new([1, 2, 1])
+  it "writes a complete binary string using the requested timeout" do
+    port = TransferPort.new(4)
     data = "\0éA"
-    port.write_fully(data).should eq(4)
+    port.write_fully(data, 1.second).should eq(4)
     port.written.should eq(data.bytes)
+    port.timeouts.should eq([1.second])
   end
 
-  it "shares a single timeout budget across partial transfers" do
-    port = TransferPort.new([1, 1, 2], 1.millisecond)
-    port.write_fully(Bytes[0, 1, 2, 3], 1.second).should eq(4)
-    first, second, third = port.timeouts.map(&.should_not(be_nil))
-    first.should be <= 1.second
-    second.should be < first
-    third.should be < second
-    third.should be > Time::Span::ZERO
-  end
-
-  it "reports how much was read on timeout" do
-    port = TransferPort.new([2, 0])
-    buffer = Bytes.new(4)
+  it "preserves the received prefix on timeout without retrying" do
+    port = TransferPort.new(2)
+    buffer = Bytes.new(4, 255_u8)
     error = expect_raises(SerialPort::TransferTimeoutError, "2 of 4 bytes") do
       port.read_fully(buffer, 1.second)
     end
@@ -77,42 +59,43 @@ describe SerialPort::Port do
     error.operation.read?.should be_true
     error.transferred.should eq(2)
     error.expected.should eq(4)
-    buffer[0, 2].should eq(port.received[0, 2])
+    buffer.should eq(Bytes[1, 2, 255, 255])
+    port.timeouts.should eq([1.second])
   end
 
-  it "does not retry after the timeout budget expires" do
-    port = TransferPort.new([1], 120.milliseconds)
+  it "reports accepted bytes without retrying a short write" do
+    port = TransferPort.new(1)
     error = expect_raises(SerialPort::TransferTimeoutError, "1 of 4 bytes") do
-      port.write_fully(Bytes[1, 2, 3, 4], 100.milliseconds)
+      port.write_fully("\0éA", 100.milliseconds)
     end
     error.operation.write?.should be_true
     error.transferred.should eq(1)
     error.expected.should eq(4)
-    port.timeouts.size.should eq(1)
-    port.written.should eq([1_u8])
+    port.timeouts.should eq([100.milliseconds])
+    port.written.should eq([0_u8])
   end
 
-  it "rejects a zero-progress transfer without a timeout instead of spinning" do
-    port = TransferPort.new([1, 0])
-    expect_raises(IO::Error, "1 of 2 bytes") do
-      port.write_fully(Bytes[1, 2])
-    end
-    port.written.should eq([1_u8])
+  it "reports a timeout before the first byte" do
+    port = TransferPort.new(0)
+    error = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully(Bytes.new(2), 1.second) }
+    error.transferred.should eq(0)
+    error.expected.should eq(2)
+  end
+
+  it "does not report a timeout for an unexpected short indefinite transfer" do
+    port = TransferPort.new(1)
+    expect_raises(IO::Error, "1 of 2 bytes") { port.write_fully(Bytes[1, 2]) }
+    port.timeouts.should eq([nil])
   end
 
   it "validates the timeout even for an empty transfer" do
-    port = TransferPort.new(Array(Int32).new)
-    port.read_fully(Bytes.empty).should eq(0)
-    port.write_fully("").should eq(0)
+    port = TestPort.new
     expect_raises(ArgumentError) { port.read_fully(Bytes.empty, Time::Span::ZERO) }
     expect_raises(ArgumentError) { port.write_fully("", -1.nanosecond) }
     expect_raises(ArgumentError) { port.write_fully("", UInt32::MAX.milliseconds + 1.nanosecond) }
-    port.timeouts.should be_empty
   end
 
   it "rejects nonempty read-only buffers" do
-    port = TransferPort.new(Array(Int32).new)
-    expect_raises(ArgumentError) { port.read_fully("abc".to_slice) }
-    port.timeouts.should be_empty
+    expect_raises(ArgumentError) { TestPort.new.read_fully("abc".to_slice) }
   end
 end

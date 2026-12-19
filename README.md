@@ -118,11 +118,11 @@ Check for partial transfers. Use `bytes_available` and `bytes_pending` to
 inspect the input and output queue sizes.
 
 For exact transfers, use `port.read_fully(buffer)` or `port.write_fully(data)`.
-Both return the full byte count on success and share one timeout budget
-across retries. A timeout raises `SerialPort::TransferTimeoutError`, a subclass
-of `IO::TimeoutError`. Its `operation`, `transferred` and `expected` getters
-identify the operation and report progress in bytes. Received bytes remain in the buffer, and writes may have
-partially succeeded.
+Both make one blocking call and return the full byte count on success.
+A short transfer raises `SerialPort::TransferTimeoutError`, a subclass of
+`IO::TimeoutError`, without retrying. Its `operation`, `transferred` and
+`expected` getters report progress in bytes. Received bytes remain in the
+buffer, and writes may have partially succeeded.
 
 Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`port.discard` drops queued data** from both
@@ -206,7 +206,7 @@ read. Copy just the received bytes if you need to keep them independently.
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
   timeout, a read-only destination or an empty event mask.
 - Exact transfers raise `SerialPort::TransferTimeoutError` on timeout or `IO::Error` if an
-  indefinite transfer makes no progress.
+  indefinite transfer returns an unexpected short count.
 - Rescue `SerialPort::Error` for port state and native errors, or a specific subclass:
   - `SerialPort::ClosedError` for operations requiring an open device or a
     usable event set.
