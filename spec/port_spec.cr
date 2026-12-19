@@ -96,6 +96,11 @@ end
 {% end %}
 
 describe SerialPort::Port do
+  it "rejects empty and NUL-containing port names before native lookup" do
+    expect_raises(ArgumentError, "Empty") { SerialPort::Port.new("") }
+    expect_raises(ArgumentError, "NUL") { SerialPort::Port.new("/dev/null\0ignored") }
+  end
+
   it "can read copied ports after releasing the native list" do
     SerialPort::Port.list.each do |port|
       port.name.should_not be_empty

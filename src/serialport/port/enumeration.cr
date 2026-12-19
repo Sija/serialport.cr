@@ -26,6 +26,8 @@ module SerialPort
     end
 
     def initialize(name : String)
+      raise ::ArgumentError.new("Empty port name") if name.empty?
+      raise ::ArgumentError.new("Port name contains NUL") if name.includes?('\0')
       SerialPort.check! LibSerialPort.get_port_by_name(name, out ptr)
       @ptr = ptr
     end
