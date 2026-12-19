@@ -31,6 +31,14 @@ module SerialPort
         check_transfer(:read, count, buffer.size, timeout, buffer[0, count])
         format.decode(type, buffer)
       end
+
+      # Encodes one fixed-width number in the specified byte order and writes
+      # all its bytes. Use `drain` to wait for transmission.
+      def write_bytes(value : {{ type }}, format : IO::ByteFormat, timeout : Time::Span? = nil) : Nil
+        raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
+        format.encode(value, raw.to_slice)
+        write_fully(raw.to_slice, timeout)
+      end
     {% end %}
 
     # Reads one byte, raising `TransferTimeoutError` on timeout.
