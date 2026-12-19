@@ -410,14 +410,22 @@ count = port.read_available(buffer) { |bytes| STDOUT.write(bytes) }
 These methods return the count and yield only when it is positive.
 The yielded bytes share the buffer. Use `bytes.dup` to keep them across reads.
 
-For a nonempty request, choose by when the read should finish:
+For a nonempty request with a finite timeout, choose by when the read should
+finish and what happens if only part of the input arrives:
 
-| Method | When it returns | If the timeout expires |
-| --- | --- | --- |
-| `read_nonblock` | Immediately, even with no data | No timeout |
-| `read_some` | As soon as at least one byte is available | Empty slice or zero |
-| `read_up_to` | Once the requested size is filled | Bytes received so far or their count |
-| `read_fully` | Once the requested size is filled | Raises `TransferTimeoutError` |
+| Method | When it returns | No bytes by timeout | Partial input |
+| --- | --- | --- | --- |
+| `read_nonblock` | Immediately | No timeout | Returns available bytes or count |
+| `read_some` | First available data | Empty slice or zero | Returns bytes or count immediately |
+| `read_up_to` | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |
+| `read_byte?` | One byte or timeout | `nil` | Not applicable |
+| `read_bytes?` | Complete number or timeout | `nil` | Raises with received prefix |
+| `read_bytes` | Complete number or timeout | Raises | Raises with received prefix |
+| `read_fully` | Full request or timeout | Raises | Raises with progress |
+
+These read timeouts raise `SerialPort::TransferTimeoutError` where indicated.
+By contrast, an expired `deadline.remaining` raises
+`SerialPort::DeadlineExceededError` before the read starts.
 
 `write_up_to` waits for the OS to accept all bytes or a timeout.
 `write_nonblock` returns immediately. Both return the accepted byte count.
