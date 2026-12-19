@@ -26,10 +26,15 @@ module SerialPort
       LibSerialPort.set_config(self, config)
     end
 
-    # Apply a snapshot of the current settings only if the block completes.
-    def configure(& : Config ->) : Nil
+    # Apply keyword overrides to a fresh snapshot, then yield it for editing.
+    # Applies the edited settings only if the block completes normally.
+    def_config_keywords :configure, Nil, flow_control: true, scoped: true do |settings|
       check_config_write!
-      edit_snapshot { |settings| yield settings }
+      Config.validate_update!(settings, flow_control)
+      edit_snapshot do |snapshot|
+        snapshot.assign_settings(settings, flow_control)
+        yield snapshot
+      end
     end
 
     private def edit_snapshot(& : Config ->) : Nil

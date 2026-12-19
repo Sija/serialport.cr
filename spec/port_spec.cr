@@ -293,6 +293,7 @@ private class ConfigurationRecorder < TestPort
   getter applied : SerialPort::Port::Config?
 
   getter reads = 0
+  getter writes = 0
   getter snapshot = SerialPort::Port::Config.new
 
   def read_config : SerialPort::Port::Config
@@ -302,6 +303,7 @@ private class ConfigurationRecorder < TestPort
 
   private def native_apply_config(config : SerialPort::Port::Config)
     raise SerialPort::OSError.new("save failed", 5) if fail_on_apply?
+    @writes += 1
     @applied = config
     SerialPort::ReturnCode::Ok
   end
@@ -322,6 +324,64 @@ describe SerialPort::Port, "configuration" do
       expect_raises(SerialPort::ConfigurationConflictError) { port.configure(baud_rate: -1) }
     end
     port.reads.should eq(1)
+  end
+
+  it "edits one snapshot with keyword settings before applying the block result" do
+    port = ConfigurationRecorder.new
+    port.open
+    port.snapshot.baud_rate = 9600
+    port.snapshot.data_bits = 8
+    port.snapshot.flow_control = :rts_cts
+    result = port.configure(baud_rate: 115200, parity: nil, flow_control: :none) do |settings|
+      settings.matches?(baud_rate: 115200, data_bits: 8, cts: :ignore).should be_true
+      port.writes.should eq(0)
+      port.reads.should eq(1)
+      expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(data_bits: 7) }
+      settings.rts = :on
+      settings.baud_rate = 19200
+      :ignored
+    end
+    result.should be_nil
+    port.reads.should eq(1)
+    port.writes.should eq(1)
+    port.applied.should_not(be_nil).matches?(baud_rate: 19200, data_bits: 8, rts: :on, cts: :ignore).should be_true
+  end
+
+  it "validates combined configure arguments before reading or yielding" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.configure(baud_rate: -1) { fail "yielded" } }
+    port.open
+    expect_raises(ArgumentError, "baud_rate") { port.configure(baud_rate: -1) { fail "yielded" } }
+    expect_raises(ArgumentError, "flow_control") do
+      port.configure(flow_control: :none, rts: :on) { fail "yielded" }
+    end
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.configure(baud_rate: 9600) { fail "yielded" } }
+    end
+    port.reads.should eq(1)
+    port.writes.should eq(0)
+  end
+
+  it "does not write combined configure settings after cancellation or connection replacement" do
+    port = ConfigurationRecorder.new
+    port.open
+    error = Exception.new("cancel")
+    expect_raises(Exception) do
+      port.configure(baud_rate: 9600) { raise error }
+    end.should be(error)
+    port.configure(baud_rate: 9600) { break }
+    expect_raises(SerialPort::ClosedError) do
+      port.configure(baud_rate: 9600) do
+        port.close
+        port.open
+      end
+    end
+    port.reads.should eq(3)
+    port.writes.should eq(0)
+    port.configure(baud_rate: 4800) { |settings| settings.baud_rate.should eq(4800) }
+    port.writes.should eq(1)
   end
 
   it "applies keyword settings and a flow-control preset to one snapshot" do
