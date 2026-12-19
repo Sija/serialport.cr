@@ -50,27 +50,30 @@ module SerialPort
       apply_edited_config(changes, generation)
     end
 
-    {% begin %}
-      # Applies only the specified settings without reading a snapshot.
-      # An empty or all-nil update checks the port but performs no native write.
-      def update_config(*,
+    # Keep typed keyword arguments for symbol auto-casting, then forward the
+    # settings as one named tuple without constructing a native config.
+    private macro def_config_update(name, &block)
+      def {{ name.id }}(*,
         {% for field, definition in Config::FIELDS %}
           {{ field.id }} : {{ definition[:type] }}? = nil,
         {% end %}
       ) : Nil
         check_config_write!
-        return if {
-          {% for field in Config::FIELDS.keys %}
-            {{ field.id }},
-          {% end %}
-        }.all?(&.nil?)
-        write_config(Config.new(
+        {{ block.args.first }} = {
           {% for field in Config::FIELDS.keys %}
             {{ field.id }}: {{ field.id }},
           {% end %}
-        ))
+        }
+        {{ block.body }}
       end
-    {% end %}
+    end
+
+    # Applies only the specified settings without reading a snapshot.
+    # An empty or all-nil update checks the port but performs no native write.
+    def_config_update :update_config do |settings|
+      return if settings.values.all?(&.nil?)
+      write_config(Config.new(**settings))
+    end
 
     private def apply_edited_config(settings : Config, generation : UInt64) : Nil
       unless same_connection?(generation)
