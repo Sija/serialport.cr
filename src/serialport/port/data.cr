@@ -3,40 +3,33 @@ module SerialPort
     module Data
       private def read_bytes(count : Int32, & : Bytes -> Int32) : Bytes
         raise ::ArgumentError.new("Negative byte count") if count < 0
+        return Bytes.empty if count.zero?
         buffer = Bytes.new(count)
-        buffer[0, yield buffer]
+        buffer[0, SerialPort.check_count!(yield buffer)]
       end
 
-      private def validate_buffer(buffer : Bytes)
+      private def read_bytes(buffer : Bytes, & : Bytes -> Int32) : Int32
+        return 0 if buffer.empty?
         raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
+        SerialPort.check_count!(yield buffer)
       end
 
-      {% for method in %w(blocking_read blocking_read_next) %}
-        def {{method.id}}(count : Int32, timeout : Time::Span = Time::Span::ZERO) : Bytes
-          ms = Timeout.milliseconds(timeout)
-          read_bytes(count) { |buffer| {{method.id}}(buffer, ms) }
-        end
+      {% for arg, type in {count: Int32, buffer: Bytes} %}
+        {% for method in %w(blocking_read blocking_read_next) %}
+          def {{method.id}}({{arg.id}} : {{type}}, timeout : Time::Span = Time::Span::ZERO)
+            ms = Timeout.milliseconds(timeout)
+            read_bytes({{arg.id}}) do |dest|
+              LibSerialPort.{{method.id}}(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+            end
+          end
+        {% end %}
 
-        def {{method.id}}(buffer : Bytes, timeout : Time::Span = Time::Span::ZERO) : Int32
-          {{method.id}}(buffer, Timeout.milliseconds(timeout))
-        end
-
-        private def {{method.id}}(buffer : Bytes, ms : UInt32) : Int32
-          return 0 if buffer.empty?
-          validate_buffer(buffer)
-          SerialPort.check_count! LibSerialPort.{{method.id}}(self, buffer.to_unsafe, LibC::SizeT.new(buffer.size), ms)
+        def nonblocking_read({{arg.id}} : {{type}})
+          read_bytes({{arg.id}}) do |dest|
+            LibSerialPort.nonblocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size))
+          end
         end
       {% end %}
-
-      def nonblocking_read(count : Int32) : Bytes
-        read_bytes(count) { |buffer| nonblocking_read(buffer) }
-      end
-
-      def nonblocking_read(buffer : Bytes) : Int32
-        return 0 if buffer.empty?
-        validate_buffer(buffer)
-        SerialPort.check_count! LibSerialPort.nonblocking_read(self, buffer.to_unsafe, LibC::SizeT.new(buffer.size))
-      end
 
       def blocking_write(data : String | Bytes, timeout : Time::Span = Time::Span::ZERO) : Int32
         ms = Timeout.milliseconds(timeout)

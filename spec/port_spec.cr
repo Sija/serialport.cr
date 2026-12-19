@@ -98,7 +98,10 @@ end
         end
         port.blocking_write("", timeout: 2.minutes).should eq(0)
         port.nonblocking_write(Bytes.empty).should eq(0)
-        expect_raises(ArgumentError) { port.blocking_read(1, -1.nanosecond) }
+        {% for method in %w(blocking_read blocking_read_next) %}
+          expect_raises(ArgumentError, "Negative timeout") { port.{{method.id}}(count: -1, timeout: -1.nanosecond) }
+          expect_raises(ArgumentError, "Negative timeout") { port.{{method.id}}(buffer: Bytes.empty, timeout: -1.nanosecond) }
+        {% end %}
         expect_raises(ArgumentError) { port.blocking_write("", -1.nanosecond) }
       end
     end
