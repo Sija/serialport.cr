@@ -113,8 +113,9 @@ port.apply_config(settings)
 ```
 
 Use `settings.to_named_tuple` to compare values or pass them to
-`port.update_config(**values)`. A keyword update with no non-nil values
-still checks the port but skips the native write.
+`port.update_config(**values)`. When all settings are unspecified,
+`settings.empty?` is true. Both `apply_config` and `update_config` still
+validate the connection but skip the native write.
 
 Unassigned fields return `nil`. Set a field to `nil` to
 leave it unchanged. Both configuration and direct setters reject negative

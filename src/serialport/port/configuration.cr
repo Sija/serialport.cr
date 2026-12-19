@@ -12,10 +12,10 @@ module SerialPort
       config
     end
 
-    # Apply all specified settings to the open port. Unspecified fields are unchanged.
+    # Applies the specified settings to the open port. An empty config skips the write.
     def apply_config(config : Config) : Nil
       check_config_write!
-      write_config(config)
+      write_config(config) unless config.empty?
     end
 
     private def write_config(config : Config) : Nil

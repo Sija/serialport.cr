@@ -254,6 +254,26 @@ private class ConfigurationRecorder < TestPort
 end
 
 describe SerialPort::Port, "configuration" do
+  it "skips empty partial configurations only after validating the connection" do
+    port = ConfigurationRecorder.new
+    empty = SerialPort::Port::Config.new
+    expect_raises(SerialPort::ClosedError) { port.apply_config(empty) }
+    port.open
+    port.apply_config(empty)
+    port.update_config { |changes| changes.parity = nil }
+    port.applied.should be_nil
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.apply_config(empty) }
+    end
+    expect_raises(SerialPort::ClosedError) do
+      port.update_config do
+        port.close
+        port.open
+      end
+    end
+    port.applied.should be_nil
+  end
+
   it "validates empty keyword updates without applying a configuration" do
     port = ConfigurationRecorder.new
     expect_raises(SerialPort::ClosedError) { port.update_config }
