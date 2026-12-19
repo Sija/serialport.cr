@@ -26,8 +26,7 @@ module SerialPort
     def start_break : Nil
       check_open!
       check_break_scope!
-      SerialPort.check! native_start_break
-      @break_state = BreakState::Manual
+      assert_break(:manual)
     end
 
     # Ends a break condition on the open port.
@@ -46,8 +45,7 @@ module SerialPort
       unless @break_state.inactive?
         raise InvalidStateError.new("A break is already active")
       end
-      start_break
-      @break_state = BreakState::Scoped
+      assert_break(:scoped)
       cleanup = -> do
         # Release scoped ownership first so a failed native end can be retried.
         @break_state = BreakState::Manual
@@ -67,6 +65,11 @@ module SerialPort
       if @break_state.scoped?
         raise InvalidStateError.new("A scoped break is active")
       end
+    end
+
+    private def assert_break(state : BreakState) : Nil
+      SerialPort.check! native_start_break
+      @break_state = state
     end
 
     private def native_start_break
