@@ -33,8 +33,9 @@ module SerialPort
       # all its bytes. Use `drain` to wait for transmission.
       def write_bytes(value : {{ type }}, format : IO::ByteFormat, timeout : Time::Span? = nil) : Nil
         raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
-        format.encode(value, raw.to_slice)
-        write_fully(raw.to_slice, timeout)
+        buffer = raw.to_slice
+        format.encode(value, buffer)
+        write_fully(buffer, timeout)
       end
     {% end %}
 
