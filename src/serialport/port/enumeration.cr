@@ -16,8 +16,9 @@ module SerialPort
               ports << new(port)
               i += 1
             end
+          ensure
+            LibSerialPort.free_port_list(list)
           end
-          LibSerialPort.free_port_list(list)
           ports
         end
       end
