@@ -102,14 +102,36 @@ private class ScopedBreakPort < TestPort
 end
 
 describe SerialPort::Port do
+  it "reports the tracked break state only for the current open connection" do
+    port = ScopedBreakPort.new
+    port.break_active?.should be_false
+    port.open
+    port.break_active?.should be_false
+    port.start_break
+    port.break_active?.should be_true
+    port.end_break
+    port.break_active?.should be_false
+    port.start_break
+    port.close
+    port.break_active?.should be_false
+    port.open
+    port.break_active?.should be_false
+    port.start_break
+    port.finalize
+    port.break_active?.should be_false
+  end
+
   it "releases the break when a scoped block completes or exits early" do
     port = ScopedBreakPort.new
     port.open
     port.with_break do |connection|
       connection.should be(port)
+      connection.break_active?.should be_true
       42
     end.should eq(42)
+    port.break_active?.should be_false
     result = port.with_break { break "done" }
+    port.break_active?.should be_false
     result.should eq("done")
     port.starts.should eq(2)
     port.ends.should eq(2)
@@ -145,9 +167,12 @@ describe SerialPort::Port do
     port.open
     port.with_break do
       port.close
+      port.break_active?.should be_false
       port.open
+      port.break_active?.should be_false
       port.start_break
     end
+    port.break_active?.should be_true
     port.starts.should eq(2)
     port.ends.should eq(0)
     port.end_break
@@ -187,8 +212,10 @@ describe SerialPort::Port do
     failure = expect_raises(Exception) { port.with_break { raise original } }
     failure.should be(original)
     port.ends.should eq(1)
+    port.break_active?.should be_true
     port.fail_to_end = false
     port.end_break
+    port.break_active?.should be_false
     port.close
   end
 
@@ -199,8 +226,10 @@ describe SerialPort::Port do
     expect_raises(SerialPort::OSError, "Unable to end break") { port.with_break { 42 } }
     port.ends.should eq(1)
     expect_raises(SerialPort::UnsupportedOperationError) { port.with_break { fail "Unexpected yield" } }
+    port.break_active?.should be_true
     port.fail_to_end = false
     port.end_break
+    port.break_active?.should be_false
     port.with_break { nil }
     port.ends.should eq(3)
     port.close
@@ -215,6 +244,7 @@ describe SerialPort::Port do
     end
     port.starts.should eq(1)
     port.ends.should eq(0)
+    port.break_active?.should be_false
     port.fail_to_start = false
     port.with_break { nil }
     port.ends.should eq(1)

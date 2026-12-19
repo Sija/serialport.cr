@@ -15,6 +15,12 @@ module SerialPort
       signal_mask
     end
 
+    # Whether a break is active on the current open connection according to
+    # the wrapper's tracked state, without querying the device.
+    def break_active? : Bool
+      open? && !@break_state.inactive?
+    end
+
     # Starts a break condition. Use `end_break` to release it.
     # Cannot be used while a scoped break owns the connection.
     def start_break : Nil
