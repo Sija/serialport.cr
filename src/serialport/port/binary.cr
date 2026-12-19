@@ -1,0 +1,42 @@
+module SerialPort
+  class Port
+    {% for type in [Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Int128, UInt128, Float32, Float64] %}
+      # Reads one fixed-width number in the specified byte order. A short read
+      # raises a transfer failure with the received prefix in `partial`.
+      def read_bytes(type : {{ type }}.class, format : IO::ByteFormat, timeout : Time::Span? = nil) : {{ type }}
+        raw = uninitialized UInt8[sizeof({{ type }})]
+        buffer = raw.to_slice
+        read_exactly_into(buffer, timeout, retain_partial: true)
+        format.decode(type, buffer)
+      end
+
+      # Encodes one fixed-width number in the specified byte order and writes
+      # all its bytes. Use `drain` to wait for transmission.
+      def write_bytes(value : {{ type }}, format : IO::ByteFormat, timeout : Time::Span? = nil) : Nil
+        raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
+        format.encode(value, raw.to_slice)
+        write_fully(raw.to_slice, timeout)
+      end
+    {% end %}
+
+    # Reads one byte, raising `TransferTimeoutError` on timeout.
+    def read_byte(timeout : Time::Span? = nil) : UInt8
+      buffer = StaticArray[0_u8]
+      read_exactly_into(buffer.to_slice, timeout, retain_partial: true)
+      buffer[0]
+    end
+
+    # Reads one byte immediately, or returns nil when none is available.
+    def read_byte_nonblock : UInt8?
+      buffer = StaticArray[0_u8]
+      buffer[0] if read_nonblock(buffer.to_slice).positive?
+    end
+
+    # Writes one byte, raising `TransferTimeoutError` on timeout.
+    # Use `drain` to wait for transmission.
+    def write_byte(byte : UInt8, timeout : Time::Span? = nil) : Nil
+      buffer = StaticArray[byte]
+      write_fully(buffer.to_slice, timeout)
+    end
+  end
+end

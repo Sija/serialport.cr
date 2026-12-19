@@ -94,6 +94,21 @@ module SerialPort
       end
     end
 
+    # Reads currently queued input without waiting for more bytes. The queue
+    # size is a snapshot; the result may contain fewer bytes. Pass *max* to
+    # limit the allocation, or zero to return an empty slice without I/O.
+    def read_available(max : Int32? = nil) : Bytes
+      if max
+        raise ::ArgumentError.new("Negative byte limit") if max.negative?
+        return Bytes.empty if max.zero?
+      end
+
+      count = bytes_available
+      count = Math.min(count, max) if max
+      return Bytes.empty if count.zero?
+      read_nonblock(count)
+    end
+
     # Number of bytes queued for reading.
     def bytes_available : Int32
       check_open!
