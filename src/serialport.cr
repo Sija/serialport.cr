@@ -9,11 +9,13 @@ module SerialPort
     String.new LibSerialPort.get_package_version_string
   end
 
+  # :nodoc:
   def self.check_count!(count : Int32) : Int32
     check!(LibSerialPort::Return.new(count)) if count < 0
     count
   end
 
+  # :nodoc:
   def self.check!(rc : LibSerialPort::Return) : Void
     return if rc.ok?
     if rc.err_fail?
