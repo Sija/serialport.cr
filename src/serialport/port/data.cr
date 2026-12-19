@@ -16,9 +16,9 @@ module SerialPort
       end
 
       {% for arg, type in {count: Int32, buffer: Bytes} %}
-        {% for method in %w(blocking_read blocking_read_next) %}
+        {% for method, conversion in {blocking_read: :milliseconds, blocking_read_next: :wait_milliseconds} %}
           def {{method.id}}({{arg.id}} : {{type}}, timeout : Time::Span = Time::Span::ZERO)
-            ms = Timeout.milliseconds(timeout)
+            ms = Timeout.{{conversion.id}}(timeout)
             read_bytes({{arg.id}}) do |dest|
               LibSerialPort.{{method.id}}(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
             end

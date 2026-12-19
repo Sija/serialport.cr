@@ -14,6 +14,24 @@ describe SerialPort::Timeout do
     SerialPort::Timeout.milliseconds(max).should eq(UInt32::MAX)
   end
 
+  it "applies the Windows read-next limit after rounding for both overloads" do
+    port = TestPort.new
+    max = UInt32::MAX.milliseconds
+    port.blocking_read_next(0, max - 1.millisecond).should be_empty
+    port.blocking_read_next(Bytes.empty, Time::Span::ZERO).should eq(0)
+    [max - 1.nanosecond, max].each do |timeout|
+      {% if flag?(:win32) %}
+        expect_raises(ArgumentError) { port.blocking_read_next(0, timeout) }
+        expect_raises(ArgumentError) { port.blocking_read_next(Bytes.empty, timeout) }
+      {% else %}
+        port.blocking_read_next(0, timeout).should be_empty
+        port.blocking_read_next(Bytes.empty, timeout).should eq(0)
+      {% end %}
+      port.blocking_read(0, timeout).should be_empty
+      port.blocking_write("", timeout).should eq(0)
+    end
+  end
+
   it "reserves zero for infinite waits and rounds fractional milliseconds up" do
     SerialPort::Timeout.milliseconds(Time::Span::ZERO).should eq(0_u32)
     SerialPort::Timeout.milliseconds(1.nanosecond).should eq(1_u32)

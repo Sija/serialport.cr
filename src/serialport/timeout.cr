@@ -4,8 +4,9 @@ module SerialPort
     def self.wait_milliseconds(timeout : Time::Span) : UInt32
       ms = milliseconds(timeout)
       {% if flag?(:win32) %}
-        # WaitForMultipleObjects reserves DWORD_MAX for INFINITE.
-        raise ::ArgumentError.new("Event timeout rounds to INFINITE") if ms == UInt32::MAX
+        # MAXDWORD means INFINITE for event waits and is invalid for
+        # the special COMMTIMEOUTS mode used by blocking_read_next.
+        raise ::ArgumentError.new("Timeout rounds to Windows MAXDWORD") if ms == UInt32::MAX
       {% end %}
       ms
     end

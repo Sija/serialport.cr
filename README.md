@@ -85,7 +85,10 @@ of bytes sent. Check for partial transfers. Zero-length operations return
 immediately. Blocking reads and writes take a `Time::Span` timeout. Omitting it
 or passing `Time::Span::ZERO` waits indefinitely for nonempty operations.
 Positive durations round up to whole milliseconds. Negative durations and
-values above `UInt32::MAX.milliseconds` raise `ArgumentError`.
+values above `UInt32::MAX.milliseconds` raise `ArgumentError`. On Windows,
+`blocking_read_next` and event waits accept at most
+`(UInt32::MAX - 1).milliseconds` after rounding. Full reads and writes
+retain the entire range.
 Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.
 
@@ -97,9 +100,7 @@ combine flags such as `LibSerialPort::Event::RXREADY | LibSerialPort::Event::ERR
 The native wait blocks the calling thread and returns on either an event or
 a timeout. Always check the subsequent operation’s result. A zero timeout
 waits indefinitely. On Windows, receive and error events share a handle,
-so either event can wake a receive wait. Windows reserves the largest unsigned millisecond value
-for an infinite wait, so finite event waits there are limited to
-`(UInt32::MAX - 1).milliseconds` after rounding.
+so either event can wake a receive wait.
 
 For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.
