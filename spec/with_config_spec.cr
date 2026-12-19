@@ -29,7 +29,7 @@ describe SerialPort::Port, "#with_config" do
     port.open
     original = port.current.to_named_tuple
     settings = SerialPort::Port::Config.new(baud_rate: 4800, parity: :none)
-    applied = port.with_config(settings) { |connection| connection.current.to_named_tuple }
+    applied = port.with_config(settings, &.current.to_named_tuple)
     port.current.to_named_tuple.should eq(original)
     port.with_config(**settings.to_named_tuple) do |connection|
       connection.current.to_named_tuple.should eq(applied)
