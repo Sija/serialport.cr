@@ -29,7 +29,7 @@ module SerialPort
 
     # Event sets own native registrations and cannot be duplicated.
     def dup
-      raise NotSupportedError.new
+      raise UnsupportedOperationError.new("Event sets cannot be duplicated")
     end
 
     # Whether the set has released its native registrations.

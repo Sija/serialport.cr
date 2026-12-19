@@ -214,6 +214,8 @@ read. Copy just the received bytes if you need to keep them independently.
     usable event set.
   - `SerialPort::ConfigurationConflictError` for conflicting writes inside
     `configure`.
+  - `SerialPort::UnsupportedOperationError` for operations the wrapper
+    disallows, such as duplicating an event set.
   - `SerialPort::NativeError` for libserialport failures, including
     `SerialPort::InvalidArgumentError`. Inspect `return_code` for the native
     result and `os_error_code` on `SerialPort::OSError` for the OS error.

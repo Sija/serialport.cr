@@ -77,7 +77,10 @@ describe SerialPort::EventSet do
       expect_raises(ArgumentError) { set.wait(1.millisecond) }
       expect_raises(ArgumentError) { set.add(port, :none) }
       expect_raises(SerialPort::ClosedError) { set.add(port, :rx_ready) }
-      expect_raises(SerialPort::Error) { set.dup }
+      error = expect_raises(SerialPort::UnsupportedOperationError) { set.dup }
+      error.should be_a(SerialPort::Error)
+      error.should_not be_a(SerialPort::NativeError)
+      set.closed?.should be_false
     ensure
       set.close
     end

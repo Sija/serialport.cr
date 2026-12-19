@@ -21,6 +21,9 @@ module SerialPort
 
   class ConfigurationConflictError < Error; end
 
+  # The wrapper cannot perform this operation. No native call was made.
+  class UnsupportedOperationError < Error; end
+
   class NativeError < Error
     getter return_code : ReturnCode
 
