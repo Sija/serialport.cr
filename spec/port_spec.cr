@@ -205,9 +205,10 @@ private class ConfigurationRecorder < TestPort
     SerialPort::PortConfig.new
   end
 
-  def save(config : SerialPort::PortConfig) : Void
+  private def native_save(config : SerialPort::PortConfig)
     raise SerialPort::OSError.new("save failed", 5) if fail_save
     @saved = config
+    LibSerialPort::Return::OK
   end
 end
 
@@ -248,6 +249,58 @@ describe SerialPort::Port::Configuration do
       port.saved.should be_nil
     end
   {% end %}
+
+  {% for method in %w(configure update_config) %}
+    it "rejects nested {{method.id}} before yielding inside a snapshot" do
+      port = ConfigurationRecorder.new
+      port.open(:read_write)
+      yielded = false
+      expect_raises(SerialPort::ConfigurationConflictError) do
+        port.configure do |outer|
+          outer.bits = 8
+          port.{{method.id}} { yielded = true }
+        end
+      end
+      yielded.should be_false
+      port.saved.should be_nil
+      port.configure { |settings| settings.baudrate = 115200 }
+      port.saved.not_nil!.baudrate.should eq(115200)
+    end
+  {% end %}
+
+  it "rejects direct mutations while a snapshot is being edited" do
+    port = ConfigurationRecorder.new
+    port.open(:read_write)
+    port.configure do |settings|
+      expect_raises(SerialPort::ConfigurationConflictError) { port.baudrate = 9600 }
+      expect_raises(SerialPort::ConfigurationConflictError) { port.flowcontrol = :none }
+      expect_raises(SerialPort::ConfigurationConflictError) { port.save(settings) }
+      settings.bits = 8
+    end
+    port.saved.not_nil!.bits.should eq(8)
+  end
+
+  it "allows independent partial edits to compose" do
+    port = ConfigurationRecorder.new
+    port.open(:read_write)
+    port.update_config do |outer|
+      outer.bits = 8
+      port.update_config { |inner| inner.baudrate = 115200 }
+      port.saved.not_nil!.baudrate.should eq(115200)
+    end
+    port.saved.not_nil!.bits.should eq(8)
+    port.saved.not_nil!.baudrate.should eq(-1)
+  end
+
+  it "releases the snapshot guard after a failed save" do
+    port = ConfigurationRecorder.new
+    port.open(:read_write)
+    port.fail_save = true
+    expect_raises(SerialPort::OSError) { port.configure { |settings| settings.bits = 8 } }
+    port.fail_save = false
+    port.update_config { |settings| settings.bits = 7 }
+    port.saved.not_nil!.bits.should eq(7)
+  end
 
   it "saves only assigned fields without fetching a separate snapshot" do
     recorder = ConfigurationRecorder.new

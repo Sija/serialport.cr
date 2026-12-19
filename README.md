@@ -58,8 +58,15 @@ end
 The block closes the port even if an exception escapes. Direct setters such as
 `port.baudrate = 9600` take effect immediately. Use `configure` for several
 changes. It reads a fresh snapshot and applies it once if the block completes
-normally. Edit only the snapshot inside the block. Reuse a single snapshot
-when inspecting several settings to avoid repeated device reads.
+normally. Reuse a single snapshot when inspecting several settings to avoid
+repeated device reads.
+
+Inside `configure`, edit the yielded snapshot. Direct port setters, `save`,
+and nested `configure` or `update_config` calls on that port raise
+`SerialPort::ConfigurationConflictError` before writing. Otherwise the
+outer snapshot could silently overwrite the intervening change. This guard
+only applies while editing a full snapshot. Independent partial updates may
+nest, and the last save wins for fields assigned by both updates.
 
 Use `port.update_config { |changes| changes.baudrate = 115200 }` for independent
 settings. This skips fetching a separate snapshot. The native save may still
@@ -164,7 +171,10 @@ read. Copy just the received bytes if you need to keep them independently.
   which exposes the native return code through `rc`. OS failures additionally
   expose `SerialPort::OSError#code`.
 - Rescue `SerialPort::ClosedError` for retired handles and closed or stale
-  event sets. `SerialPort::Exception` covers both this and native errors.
+  event sets.
+- Rescue `SerialPort::ConfigurationConflictError` for conflicting writes
+  inside `configure`. `SerialPort::Exception` covers configuration conflicts,
+  closed resources and native errors.
 
 ## Migration
 

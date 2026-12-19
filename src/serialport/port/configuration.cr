@@ -3,6 +3,8 @@ require "../port_config"
 module SerialPort
   class Port
     module Configuration
+      @editing_snapshot = false
+
       # A fresh snapshot. Changes take effect only when explicitly saved.
       def config : PortConfig
         check_open!
@@ -12,7 +14,12 @@ module SerialPort
       end
 
       def save(config : PortConfig) : Void
-        SerialPort.check! LibSerialPort.set_config(self, config)
+        check_config_write!
+        SerialPort.check! native_save(config)
+      end
+
+      private def native_save(config : PortConfig)
+        LibSerialPort.set_config(self, config)
       end
 
       def configure(& : PortConfig ->) : Void
@@ -27,23 +34,37 @@ module SerialPort
       end
 
       private def edit_config(*, snapshot : Bool, & : PortConfig ->) : Void
-        check_open!
+        check_config_write!
         generation = open_generation
         settings = snapshot ? config : PortConfig.new
-        yield settings
+        @editing_snapshot = snapshot
+        begin
+          yield settings
+        ensure
+          @editing_snapshot = false
+        end
         unless same_connection?(generation)
           raise ClosedError.new("Port connection changed while editing configuration")
         end
         save(settings)
       end
 
+      private def check_config_write!
+        check_open!
+        if @editing_snapshot
+          raise ConfigurationConflictError.new("Edit the snapshot yielded by configure instead of writing to the port")
+        end
+      end
+
       {% for field, type in PortConfig::FIELDS %}
         def {{field.id}}=({{field.id}} : {{type}}) : Void
+          check_config_write!
           SerialPort.check! LibSerialPort.set_{{field.id}}(self, {{field.id}})
         end
       {% end %}
 
       def flowcontrol=(fc : LibSerialPort::FlowControl) : Void
+        check_config_write!
         SerialPort.check! LibSerialPort.set_flowcontrol(self, fc)
       end
     end

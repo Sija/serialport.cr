@@ -3,6 +3,8 @@ module SerialPort
 
   class ClosedError < Exception; end
 
+  class ConfigurationConflictError < Exception; end
+
   class Error < Exception
     getter rc : LibSerialPort::Return
 
