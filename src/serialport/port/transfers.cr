@@ -33,8 +33,8 @@ module SerialPort
 
     # Never retry a short exact transfer; only a finite wait can time out.
     private def raise_transfer_failure(operation : TransferFailure::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil)
-      raise TransferTimeoutError.new(operation: operation, transferred: transferred, expected: expected, partial: partial) if timeout
-      raise IncompleteTransferError.new(operation: operation, transferred: transferred, expected: expected, partial: partial)
+      progress = {operation: operation, transferred: transferred, expected: expected, partial: partial}
+      raise timeout ? TransferTimeoutError.new(**progress) : IncompleteTransferError.new(**progress)
     end
   end
 end
