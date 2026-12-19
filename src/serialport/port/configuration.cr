@@ -13,17 +13,24 @@ module SerialPort
       end
 
       def configure(& : PortConfig ->) : Void
-        snapshot = config
-        yield snapshot
-        save(snapshot)
+        edit_config(snapshot: true) { |settings| yield settings }
       end
 
       # Only explicitly assigned fields are applied. Unset fields have
       # libserialport's sentinel values, not the current port settings.
       def update_config(& : PortConfig ->) : Void
-        changes = PortConfig.new
-        yield changes
-        save(changes)
+        edit_config(snapshot: false) { |changes| yield changes }
+      end
+
+      private def edit_config(*, snapshot : Bool, & : PortConfig ->) : Void
+        check_open!
+        generation = open_generation
+        settings = snapshot ? config : PortConfig.new
+        yield settings
+        unless same_connection?(generation)
+          raise ClosedError.new("Port connection changed while editing configuration")
+        end
+        save(settings)
       end
 
       def baudrate=(rate : LibC::Int)

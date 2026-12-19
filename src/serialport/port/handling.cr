@@ -51,6 +51,11 @@ module SerialPort
         raise ArgumentError.new if closed?
       end
 
+      # :nodoc:
+      def same_connection?(generation : UInt64) : Bool
+        opened? && open_generation == generation
+      end
+
       private def check_usable!
         raise ClosedError.new("Port has been finalized") if @state.finalized?
         raise ClosedError.new("Close failed, create a new port") if @state.close_failed?

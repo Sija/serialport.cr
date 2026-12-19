@@ -159,8 +159,8 @@ describe SerialPort::Port do
 end
 
 # Exercise the configuration block with real native snapshots and no device.
-private class ConfigurationRecorder
-  include SerialPort::Port::Configuration
+private class ConfigurationRecorder < TestPort
+  property fail_save = false
 
   getter saved : SerialPort::PortConfig?
 
@@ -172,13 +172,52 @@ private class ConfigurationRecorder
   end
 
   def save(config : SerialPort::PortConfig) : Void
+    raise SerialPort::OSError.new("save failed", 5) if fail_save
     @saved = config
   end
 end
 
 describe SerialPort::Port::Configuration do
-  it "saves only assigned fields without reading the device" do
+  {% for method in %w(configure update_config) %}
+    it "rejects closed and retired ports before yielding to {{method.id}}" do
+      port = ConfigurationRecorder.new
+      yielded = false
+      expect_raises(SerialPort::ArgumentError) { port.{{method.id}} { yielded = true } }
+      port.finalize
+      expect_raises(SerialPort::ClosedError) { port.{{method.id}} { yielded = true } }
+      yielded.should be_false
+      port.reads.should eq(0)
+    end
+
+    it "does not save {{method.id}} changes across a close or reopen" do
+      [false, true].each do |reopen|
+        port = ConfigurationRecorder.new
+        port.open(:read_write)
+        expect_raises(SerialPort::ClosedError) do
+          port.{{method.id}} do |changes|
+            changes.baudrate = 19200
+            port.close
+            port.open(:read_write) if reopen
+          end
+        end
+        port.saved.should be_nil
+      end
+    end
+
+    it "propagates save errors after {{method.id}} completes" do
+      port = ConfigurationRecorder.new
+      port.open(:read_write)
+      port.fail_save = true
+      expect_raises(SerialPort::OSError, "save failed") do
+        port.{{method.id}} { |changes| changes.bits = 8 }
+      end
+      port.saved.should be_nil
+    end
+  {% end %}
+
+  it "saves only assigned fields without fetching a separate snapshot" do
     recorder = ConfigurationRecorder.new
+    recorder.open(:read_write)
     recorder.update_config { |changes| changes.baudrate = 115200 }
     changes = recorder.saved.not_nil!
     changes.baudrate.should eq(115200)
@@ -197,6 +236,7 @@ describe SerialPort::Port::Configuration do
 
   it "applies a fresh snapshot only on normal block completion" do
     recorder = ConfigurationRecorder.new
+    recorder.open(:read_write)
     recorder.configure { |config| config.baudrate = 115200 }
     expect_raises(Exception, "cancel") do
       recorder.configure do |config|
