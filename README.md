@@ -612,6 +612,12 @@ ports with data ready. A combined filter requires all requested flags.
 Ports added inside the block are not visited until the next iteration.
 Closing the set stops iteration.
 
+For repeated queries, take a snapshot with `events.ports`,
+`events.ports(:rx_ready)` or `events.to_h`. The arrays and the identity-keyed
+hash of ports to masks retain the original port objects in registration order.
+Later changes to the set do not change these collections. The ports themselves
+can still close or reopen, so a snapshot is not a readiness or lifetime check.
+
 With multiple ports, check each one after the wait. Serialize access to
 the set and coordinate with every registered port. Close the set before
 closing any port. A closed or reopened port invalidates the registration
