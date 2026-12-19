@@ -472,6 +472,76 @@ describe SerialPort::Port, "configuration" do
     end
   end
 
+  it "yields keyword-initialized partial settings and writes only the final changes" do
+    port = ConfigurationRecorder.new
+    port.open
+    port.snapshot.stop_bits = 1
+    result = port.update_config(baud_rate: 115200, parity: :none, data_bits: nil) do |changes|
+      changes.baud_rate.should eq(115200)
+      changes.parity.should eq(SerialPort::Parity::None)
+      changes.data_bits.should be_nil
+      changes.stop_bits.should be_nil
+      port.writes.should eq(0)
+      port.reads.should eq(0)
+      changes.baud_rate = 9600
+      changes.parity = nil
+      changes.xon_xoff = :disabled
+      :ignored
+    end
+    result.should be_nil
+    port.reads.should eq(0)
+    port.writes.should eq(1)
+    changes = port.applied.should_not be_nil
+    changes.matches?(baud_rate: 9600, xon_xoff: :disabled).should be_true
+    changes.parity.should be_nil
+    changes.stop_bits.should be_nil
+  end
+
+  it "performs no partial write if the block clears all keyword changes" do
+    port = ConfigurationRecorder.new
+    port.open
+    port.update_config(baud_rate: 9600, rts: :off) do |changes|
+      changes.clear
+    end
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+  end
+
+  it "validates combined update arguments before yielding or writing" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.update_config(baud_rate: -1) { fail "yielded" } }
+    port.open
+    expect_raises(ArgumentError, "baud_rate") { port.update_config(baud_rate: -1) { fail "yielded" } }
+    expect_raises(ArgumentError, "parity") { port.update_config(parity: :invalid) { fail "yielded" } }
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(baud_rate: 9600) { fail "yielded" } }
+    end
+    port.writes.should eq(0)
+  end
+
+  it "does not write combined partial updates after cancellation or connection replacement" do
+    port = ConfigurationRecorder.new
+    port.open
+    error = Exception.new("cancel")
+    expect_raises(Exception) do
+      port.update_config(baud_rate: 9600) { raise error }
+    end.should be(error)
+    port.update_config(baud_rate: 9600) { break }
+    expect_raises(SerialPort::ClosedError) do
+      port.update_config(baud_rate: 9600) do |changes|
+        changes.clear
+        port.close
+        port.open
+      end
+    end
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+    port.update_config(baud_rate: 4800) { |changes| changes.baud_rate.should eq(4800) }
+    port.writes.should eq(1)
+  end
+
   it "applies keyword settings without reading a snapshot" do
     port = ConfigurationRecorder.new
     expect_raises(SerialPort::ClosedError) { port.update_config(baud_rate: 9600) }

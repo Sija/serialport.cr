@@ -49,12 +49,14 @@ module SerialPort
       apply_edited_config(settings, generation)
     end
 
-    # Only specified fields are applied. Use `configure` for flow-control presets
-    # because switching modes depends on the existing RTS and DTR settings.
-    def update_config(& : Config ->) : Nil
+    # Yields a partial configuration initialized with the supplied keywords.
+    # Applies only the remaining specified fields if the block completes normally.
+    # Use `configure` for flow-control presets because switching modes depends
+    # on the existing RTS and DTR settings.
+    def_config_keywords :update_config, Nil, scoped: true do |settings|
       check_config_write!
       generation = open_generation
-      changes = Config.new
+      changes = Config.new(**settings)
       yield changes
       apply_edited_config(changes, generation)
     end
