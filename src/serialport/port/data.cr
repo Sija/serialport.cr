@@ -15,6 +15,12 @@ module SerialPort
       SerialPort.check!(yield buffer)
     end
 
+    private def write_bytes(data : String | Bytes, & : UInt8*, LibC::SizeT -> Int32) : Int32
+      return 0 if data.empty?
+      check_open!
+      SerialPort.check!(yield data.to_unsafe, LibC::SizeT.new(data.bytesize))
+    end
+
     {% for arg, type in {count: Int32, buffer: Bytes} %}
       {% result = type == Int32 ? Bytes : Int32 %}
 
@@ -50,16 +56,16 @@ module SerialPort
     # Blocks until all bytes are accepted or the timeout expires. Returns the accepted count.
     def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
       ms = Timeout.milliseconds(timeout)
-      return 0 if data.empty?
-      check_open!
-      SerialPort.check! LibSerialPort.blocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize), ms)
+      write_bytes(data) do |ptr, size|
+        LibSerialPort.blocking_write(self, ptr, size, ms)
+      end
     end
 
     # Returns the number of bytes accepted without waiting for space.
     def write_nonblock(data : String | Bytes) : Int32
-      return 0 if data.empty?
-      check_open!
-      SerialPort.check! LibSerialPort.nonblocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize))
+      write_bytes(data) do |ptr, size|
+        LibSerialPort.nonblocking_write(self, ptr, size)
+      end
     end
 
     # Blocks until an event or timeout. Check readiness with a nonblocking
