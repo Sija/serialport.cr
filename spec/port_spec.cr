@@ -159,6 +159,18 @@ describe SerialPort::Port do
     expect_raises(ArgumentError) { port.discard(SerialPort::Buffer.new(5)) }
   end
 
+  it "accepts combined flags but rejects masks containing unknown bits" do
+    port = TestPort.new
+    port.open(SerialPort::Mode::Read | SerialPort::Mode::Write).should be_true
+    port.close
+    events = SerialPort::Event::RxReady | SerialPort::Event::Error
+    expect_raises(SerialPort::ClosedError) { port.wait(events) }
+    expect_raises(SerialPort::ClosedError) { port.discard(SerialPort::Buffer::Input | SerialPort::Buffer::Output) }
+    expect_raises(ArgumentError) { port.wait(SerialPort::Event.new(9)) }
+    expect_raises(ArgumentError) { port.discard(SerialPort::Buffer.new(-1)) }
+    expect_raises(ArgumentError) { port.open(SerialPort::Mode.new(-1)) }
+  end
+
   it "validates events and timeout before waiting on a closed port" do
     port = TestPort.new
     expect_raises(ArgumentError) { port.wait(:none) }

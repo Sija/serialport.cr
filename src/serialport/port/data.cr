@@ -64,7 +64,7 @@ module SerialPort
       # Blocks until an event or timeout. Check readiness with a nonblocking
       # operation afterwards because the native API does not distinguish them.
       def wait(events : Event, timeout : Time::Span? = nil) : Nil
-        EventSet.validate_events!(events)
+        SerialPort.validate_flags!(events, "Invalid event selection")
         ms = Timeout.readiness_timeout_ms(timeout)
         check_open!
         SerialPort.check! LibSerialPort.new_event_set(out set)
@@ -90,9 +90,7 @@ module SerialPort
 
       # Discards queued data in the selected buffers without transmitting it.
       def discard(buffers : Buffer = :both) : Nil
-        if buffers.none? || !Buffer::All.includes?(buffers)
-          raise ::ArgumentError.new("Invalid buffer selection")
-        end
+        SerialPort.validate_flags!(buffers, "Invalid buffer selection")
         check_open!
         SerialPort.check! LibSerialPort.flush(self, buffers)
       end

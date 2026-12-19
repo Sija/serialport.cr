@@ -94,9 +94,7 @@ module SerialPort
 
       # Opens the device synchronously. Returns `false` if already open.
       def open(mode : Mode = :read_write) : Bool
-        if mode.none? || !Mode::All.includes?(mode)
-          raise ::ArgumentError.new("Invalid port mode")
-        end
+        SerialPort.validate_flags!(mode, "Invalid port mode")
         return false if open?
         check_usable!
         SerialPort.check! native_open(mode)

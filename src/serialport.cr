@@ -11,6 +11,11 @@ module SerialPort
   end
 
   # :nodoc:
+  def self.validate_flags!(flags : T, message : String) : Nil forall T
+    raise ::ArgumentError.new(message) if flags.none? || !T.valid?(flags)
+  end
+
+  # :nodoc:
   def self.check_count!(count : Int32) : Int32
     check!(ReturnCode.new(count)) if count < 0
     count
