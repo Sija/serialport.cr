@@ -20,6 +20,22 @@ describe SerialPort::Failure do
   end
 end
 
+describe SerialPort::TransferFailure do
+  it "exposes exact transfer progress through a shared rescue boundary" do
+    operation = SerialPort::TransferTimeoutError::Operation::Read
+    error = SerialPort::TransferTimeoutError.new(operation, 1, 4)
+    begin
+      raise error
+    rescue ex : SerialPort::TransferFailure
+      ex.should be(error)
+      ex.operation.should eq(SerialPort::TransferFailure::Operation::Read)
+      ex.remaining.should eq(3)
+      ex.should be_a(IO::TimeoutError)
+      ex.should be_a(SerialPort::Failure)
+    end
+  end
+end
+
 describe SerialPort::InvalidStateError do
   it "groups state-specific failures without including unsupported or native errors" do
     SerialPort::ClosedError.new.should be_a(SerialPort::InvalidStateError)

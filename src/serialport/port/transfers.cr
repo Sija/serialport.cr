@@ -56,7 +56,7 @@ module SerialPort
     end
 
     # A short blocking transfer already exhausted the native timeout.
-    private def check_transfer(operation : TransferTimeoutError::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil) : Int32
+    private def check_transfer(operation : TransferFailure::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil) : Int32
       return transferred if transferred == expected
       # The received slice may refer to a much larger allocation. Retain only
       # the bytes actually received when an allocating read fails.

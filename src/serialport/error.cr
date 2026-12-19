@@ -7,8 +7,8 @@ module SerialPort
     include Failure
   end
 
-  # An exact transfer timed out. Counts are in bytes, including for strings.
-  class TransferTimeoutError < IO::TimeoutError
+  # Shared progress for short exact transfers. Counts are in bytes, even for strings.
+  module TransferFailure
     include Failure
 
     enum Operation
@@ -30,13 +30,22 @@ module SerialPort
       transferred.positive?
     end
 
-    # Number of bytes not transferred before the timeout.
+    # Number of bytes not transferred.
     def remaining : Int32
       expected - transferred
     end
 
     def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, @partial : Bytes? = nil)
-      super("Timed out during #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
+      super("#{failure_prefix} #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
+    end
+  end
+
+  # An exact transfer timed out.
+  class TransferTimeoutError < IO::TimeoutError
+    include TransferFailure
+
+    private def failure_prefix
+      "Timed out during"
     end
   end
 
