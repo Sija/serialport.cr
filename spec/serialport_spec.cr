@@ -49,12 +49,13 @@ describe SerialPort do
   end
 end
 
-# Track actual getter invocations for an individual configuration. Reopen the
+# Track getter and setter invocations for an individual configuration. Reopen the
 # class rather than subclassing it: both supported Crystal versions hit a
 # virtual-type compiler error when a subclass and scoped port configuration
 # are compiled into the same spec binary.
 class SerialPort::Port::Config
   property read_trace : Array(Symbol)?
+  property write_trace : Array(Symbol)?
   class_getter allocations = 0
 
   def_config_keywords :initialize, Nil do |settings|
@@ -65,6 +66,11 @@ class SerialPort::Port::Config
   {% for field, definition in SerialPort::Port::Config::FIELDS %}
     def {{ field.id }} : {{ definition[:type] }}?
       @read_trace.try(&.<<(:{{ field.id }}))
+      previous_def
+    end
+
+    def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
+      @write_trace.try(&.<<(:{{ field.id }}))
       previous_def
     end
   {% end %}
@@ -390,6 +396,25 @@ describe SerialPort::Port::Config do
     end
     reads.should eq([:baud_rate, :parity])
     settings.matches?(baud_rate: 4800, parity: :odd, data_bits: 8).should be_true
+  end
+
+  it "skips redundant self-merge access while still returning an independent copy" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
+    reads = [] of Symbol
+    writes = [] of Symbol
+    config.read_trace = reads
+    config.write_trace = writes
+    config.merge!(config).should be(config)
+    reads.should be_empty
+    writes.should be_empty
+    copy = config.merge(config)
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    writes.should be_empty
+    copy.to_unsafe.should_not eq(config.to_unsafe)
+    copy.matches?(baud_rate: 9600, parity: :none).should be_true
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.merge(config) }
+    expect_raises(SerialPort::ClosedError) { config.merge!(config) }
   end
 
   it "reuses a single snapshot when resolving a self-merge" do

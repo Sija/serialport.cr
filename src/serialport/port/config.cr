@@ -177,6 +177,7 @@ module SerialPort
       # Returns an independent copy with specified settings from *other* taking precedence.
       def merge(other : Config) : self
         check_usable!
+        return dup if same?(other)
         {% begin %}
           self.class.new(
             {% for field in FIELDS.keys %}
@@ -228,6 +229,7 @@ module SerialPort
       # Overwrites only settings specified by *other* and returns this configuration.
       def merge!(other : Config) : self
         check_usable!
+        return self if same?(other)
         {% for field in FIELDS.keys %}
           if value = other.{{ field.id }}
             self.{{ field.id }} = value
