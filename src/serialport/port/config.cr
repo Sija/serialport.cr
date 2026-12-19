@@ -206,6 +206,14 @@ module SerialPort
         merged_copy(incoming, reuse_snapshot: same?(other)) { |field, left, right| yield field, left, right }
       end
 
+      # Resolves conflicts with non-nil keyword settings in an independent copy.
+      # Return nil to clear a conflicting field.
+      def_config_keywords :merge, self, scoped: true do |settings|
+        check_usable!
+        Config.validate_settings!(settings)
+        merged_copy(settings) { |field, left, right| yield field, left, right }
+      end
+
       private def merged_copy(incoming : NamedTuple, *, reuse_snapshot : Bool = false, &) : self
         current = reuse_snapshot ? incoming : to_named_tuple
         return self.class.new(**current) if Config.empty_update?(incoming)
@@ -262,6 +270,14 @@ module SerialPort
       def merge!(other : Config, &) : self
         check_usable!
         merge_resolved!(other.to_named_tuple, reuse_snapshot: same?(other)) { |field, left, right| yield field, left, right }
+      end
+
+      # Resolves conflicts with non-nil keyword settings before writing in place.
+      # Return nil to clear a conflicting field.
+      def_config_keywords :merge!, self, scoped: true do |settings|
+        check_usable!
+        Config.validate_settings!(settings)
+        merge_resolved!(settings) { |field, left, right| yield field, left, right }
       end
 
       private def merge_resolved!(incoming : NamedTuple, *, reuse_snapshot : Bool = false, &) : self
