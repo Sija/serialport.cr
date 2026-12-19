@@ -58,7 +58,7 @@ module SerialPort
     # be combined with individual handshake settings. Empty updates skip I/O.
     def_config_keywords :configure, Nil, flow_control: true do |settings|
       validate_snapshot_update!(settings, flow_control)
-      return if flow_control.nil? && settings.values.all?(Nil)
+      return if empty_update?(settings, flow_control)
       edit_snapshot { |snapshot| snapshot.assign_settings(settings, flow_control) }
     end
 
@@ -81,7 +81,7 @@ module SerialPort
     private def with_config_snapshot(settings : NamedTuple, flow_control : FlowControl?, &)
       generation = open_generation
       original = read_config
-      unless flow_control.nil? && settings.values.all?(Nil)
+      unless empty_update?(settings, flow_control)
         temporary = original.dup
         temporary.assign_settings(settings, flow_control)
       end
@@ -91,6 +91,10 @@ module SerialPort
         apply_edited_config(temporary, generation) if temporary
         yield
       end
+    end
+
+    private def empty_update?(settings : NamedTuple, flow_control : FlowControl? = nil) : Bool
+      flow_control.nil? && settings.values.all?(Nil)
     end
 
     private def validate_snapshot_update!(settings, flow_control : FlowControl?) : Nil
@@ -108,7 +112,7 @@ module SerialPort
     # An empty or all-nil update checks the port but performs no native write.
     def_config_keywords :update_config, Nil do |settings|
       check_config_write!
-      return if settings.values.all?(Nil)
+      return if empty_update?(settings)
       write_config(Config.new(**settings))
     end
 
