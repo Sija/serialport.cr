@@ -181,6 +181,25 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { copy.same_settings?(config) }
   end
 
+  it "stops reading both configs at the first mismatch and skips unspecified expectations" do
+    actual = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none, xon_xoff: :disabled)
+    expected = actual.with(baud_rate: 4800, parity: :odd)
+    actual_reads = [] of Symbol
+    expected_reads = [] of Symbol
+    actual.read_trace = actual_reads
+    expected.read_trace = expected_reads
+    actual.same_settings?(expected).should be_false
+    actual_reads.should eq([:baud_rate])
+    expected_reads.should eq([:baud_rate])
+
+    actual_reads.clear
+    expected_reads.clear
+    expected.baud_rate = nil
+    actual.matches?(expected).should be_false
+    actual_reads.should eq([:parity])
+    expected_reads.should eq([:baud_rate, :parity])
+  end
+
   it "matches partial configs and their keyword equivalents identically" do
     actual = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
     [actual, actual.with(baud_rate: nil), actual.with(parity: :even), actual.with(data_bits: 8)].each do |expected|
@@ -268,6 +287,19 @@ describe SerialPort::Port::Config do
     merged.parity = nil
     defaults.parity.should eq(SerialPort::Parity::None)
     overrides.parity.should eq(SerialPort::Parity::Odd)
+  end
+
+  it "resolves conflicts from snapshots taken before the first callback" do
+    current = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    incoming = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even, stop_bits: 2)
+    merged = current.merge(incoming) do |field, left, right|
+      if field == :baud_rate
+        current.clear
+        incoming.clear
+      end
+      field == :parity ? left : right
+    end
+    merged.matches?(baud_rate: 4800, parity: :odd, stop_bits: 2).should be_true
   end
 
   it "accepts a computed value or nil and validates the resolved field" do
