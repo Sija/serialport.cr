@@ -183,15 +183,14 @@ module SerialPort
       # Yields the field name and both values when both inputs specify a field.
       # Return a value of that field's type or nil to clear it in the new copy.
       def merge(other : Config, &) : self
-        resolved = resolve_settings(other) { |field, left, right| yield field, left, right }
+        resolved = resolve_settings(other.to_named_tuple) { |field, left, right| yield field, left, right }
         self.class.new(**resolved)
       end
 
       # Snapshot both inputs before invoking user code. Validate each result
       # immediately, but do not write any settings until all conflicts resolve.
-      private def resolve_settings(other : Config, &)
+      private def resolve_settings(incoming : NamedTuple, &)
         current = to_named_tuple
-        incoming = other.to_named_tuple
         {% begin %}
           {
             {% for field in FIELDS.keys %}
@@ -220,6 +219,18 @@ module SerialPort
           if value = other.{{ field.id }}
             self.{{ field.id }} = value
           end
+        {% end %}
+        self
+      end
+
+      # Resolves overlapping settings as in `merge`, then updates and returns
+      # this configuration. Returning nil clears the corresponding field.
+      # No fields are written by this method if the resolver fails.
+      def merge!(other : Config, &) : self
+        incoming = other.to_named_tuple
+        resolved = resolve_settings(incoming) { |field, left, right| yield field, left, right }
+        {% for field in FIELDS.keys %}
+          self.{{ field.id }} = resolved[:{{ field.id }}] if incoming[:{{ field.id }}]
         {% end %}
         self
       end

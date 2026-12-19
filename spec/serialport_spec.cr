@@ -335,6 +335,53 @@ describe SerialPort::Port::Config do
     full.merge(full).to_named_tuple.should eq(full.to_named_tuple)
   end
 
+  it "resolves conflicts in place, including explicit clears and self-merges" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even, stop_bits: 2)
+    ptr = settings.to_unsafe
+    result = settings.merge!(overrides) do |field, left, _|
+      field == :parity ? nil : left
+    end
+    result.should be(settings)
+    settings.to_unsafe.should eq(ptr)
+    settings.matches?(baud_rate: 9600, data_bits: 8, stop_bits: 2).should be_true
+    settings.parity.should be_nil
+    overrides.parity.should eq(SerialPort::Parity::Even)
+    settings.merge!(settings) { |field, _, right| field == :baud_rate ? 0 : right }
+    settings.matches?(baud_rate: 0, data_bits: 8, stop_bits: 2).should be_true
+  end
+
+  it "does not commit earlier fields when a later conflict fails or exits early" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    before = settings.to_named_tuple
+    overrides = settings.with(baud_rate: 4800, data_bits: 7, parity: :even)
+    error = Exception.new("resolver")
+    expect_raises(Exception) do
+      settings.merge!(overrides) do |field, _, incoming|
+        raise error if field == :parity
+        incoming
+      end
+    end.should be(error)
+    settings.to_named_tuple.should eq(before)
+    expect_raises(ArgumentError, "parity") do
+      settings.merge!(overrides) { |field, _, incoming| field == :parity ? SerialPort::Parity::Invalid : incoming }
+    end
+    settings.to_named_tuple.should eq(before)
+    settings.merge!(overrides) do |field, _, incoming|
+      break if field == :parity
+      incoming
+    end
+    settings.to_named_tuple.should eq(before)
+  end
+
+  it "checks both in-place merge inputs before invoking the resolver" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600)
+    retired = settings.dup
+    retired.finalize
+    expect_raises(SerialPort::ClosedError) { settings.merge!(retired) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { retired.merge!(settings) { fail "yielded" } }
+  end
+
   it "merges in place and preserves settings omitted by the other config" do
     config = SerialPort::Port::Config.new(baud_rate: 9600)
     overrides = SerialPort::Port::Config.new(data_bits: 8)

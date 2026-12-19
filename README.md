@@ -232,9 +232,14 @@ Use `defaults.merge(overrides)` to build an independent configuration or
 `defaults.merge!(overrides)` to update and return `defaults` in place.
 Only specified settings in `overrides` replace existing values.
 
-Pass a block to `merge` to resolve fields specified by both inputs. Return a
-value of the field's type or `nil` to clear it. For example, keep the current
-baud rate but prefer the incoming value for other overlapping fields:
+Pass a block to `merge` or `merge!` to resolve fields specified by both inputs.
+Return a value of the field's type or `nil` to clear it. Both methods snapshot
+the inputs before calling the block. `merge!` waits until every conflict is
+resolved and validated before writing any fields. It cannot undo changes
+the block makes directly.
+
+For example, keep the current baud rate but prefer the incoming value for
+other overlapping fields:
 
 ```crystal
 overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even)
