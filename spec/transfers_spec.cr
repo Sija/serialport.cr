@@ -84,7 +84,8 @@ describe SerialPort::Port do
 
   it "does not report a timeout for an unexpected short indefinite transfer" do
     port = TransferPort.new(1)
-    expect_raises(IO::Error, "1 of 2 bytes") { port.write_fully(Bytes[1, 2]) }
+    error = expect_raises(IO::Error, "1 of 2 bytes") { port.write_fully(Bytes[1, 2]) }
+    error.should_not be_a(IO::TimeoutError)
     port.timeouts.should eq([nil])
   end
 
