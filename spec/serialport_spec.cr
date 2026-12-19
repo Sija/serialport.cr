@@ -62,20 +62,12 @@ class SerialPort::Port::Config
     @@allocations += 1
   end
 
-  def baud_rate : Int32?
-    @read_trace.try(&.<<(:baud_rate))
-    previous_def
-  end
-
-  def parity : SerialPort::Parity?
-    @read_trace.try(&.<<(:parity))
-    previous_def
-  end
-
-  def xon_xoff : SerialPort::XonXoff?
-    @read_trace.try(&.<<(:xon_xoff))
-    previous_def
-  end
+  {% for field, definition in SerialPort::Port::Config::FIELDS %}
+    def {{ field.id }} : {{ definition[:type] }}?
+      @read_trace.try(&.<<(:{{ field.id }}))
+      previous_def
+    end
+  {% end %}
 end
 
 describe SerialPort::Port::Config do
@@ -121,7 +113,7 @@ describe SerialPort::Port::Config do
       copy.parity.should be_nil
       copy.baud_rate = 4800
     end
-    reads.should eq([:xon_xoff])
+    reads.should eq([:data_bits, :stop_bits, :cts, :dtr, :dsr, :xon_xoff])
     SerialPort::Port::Config.allocations.should eq(before + 1)
     variant.should be(edited)
     variant.to_unsafe.should_not eq(original.to_unsafe)
@@ -197,7 +189,7 @@ describe SerialPort::Port::Config do
     expected.baud_rate = nil
     actual.matches?(expected).should be_false
     actual_reads.should eq([:parity])
-    expected_reads.should eq([:baud_rate, :parity])
+    expected_reads.should eq([:baud_rate, :data_bits, :parity])
   end
 
   it "matches partial configs and their keyword equivalents identically" do
@@ -567,7 +559,7 @@ describe SerialPort::Port::Config do
     reads = [] of Symbol
     original.read_trace = reads
     original.dup
-    reads.should eq([:baud_rate, :parity, :xon_xoff])
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
     original.finalize
     expect_raises(SerialPort::ClosedError) { original.dup }
   end
