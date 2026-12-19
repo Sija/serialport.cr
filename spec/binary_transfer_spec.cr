@@ -5,6 +5,7 @@ private class BinaryPort < TestPort
   property input = Bytes.empty
   getter output = Bytes.empty
   property limit : Int32?
+  property read_error : Exception?
 
   def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
     timeouts << timeout
@@ -14,6 +15,9 @@ private class BinaryPort < TestPort
 
   def read_up_to(buffer : Bytes, timeout : Time::Span? = nil) : Int32
     timeouts << timeout
+    if error = read_error
+      raise error
+    end
     buffer.copy_from(input)
     input.size
   end
@@ -45,6 +49,8 @@ private def check_interoperability(port : BinaryPort, value : T, format : IO::By
   port.output.should eq(encoded_by_crystal.to_slice)
   port.input = encoded_by_crystal.to_slice
   wire_bits(port.read_bytes(T, format)).should eq(wire_bits(value))
+  optional = port.read_bytes?(T, format, timeout: 1.second).should_not be_nil
+  wire_bits(optional).should eq(wire_bits(value))
 end
 
 describe SerialPort::Port, "#read_bytes" do
@@ -99,6 +105,69 @@ describe SerialPort::Port, "#read_bytes" do
     port = TestPort.new
     expect_raises(ArgumentError) { port.read_bytes(UInt16, IO::ByteFormat::BigEndian, Time::Span::ZERO) }
     expect_raises(SerialPort::ClosedError) { port.read_bytes(UInt16, IO::ByteFormat::BigEndian) }
+  end
+end
+
+describe SerialPort::Port, "#read_bytes?" do
+  it "returns nil only when a finite timeout receives no bytes" do
+    port = BinaryPort.new
+    format = IO::ByteFormat::BigEndian
+    port.read_bytes?(UInt16, format, timeout: 100.milliseconds).should be_nil
+    port.input = Bytes[0, 0]
+    port.read_bytes?(UInt16, format, timeout: 100.milliseconds).should eq(0_u16)
+    port.read_bytes?(UInt16, format).should eq(0_u16)
+    port.timeouts.should eq([100.milliseconds, 100.milliseconds, nil])
+  end
+
+  it "raises on partial input after a finite timeout and preserves the received bytes" do
+    port = BinaryPort.new
+    port.input = Bytes[0x42]
+    format = IO::ByteFormat::LittleEndian
+    error = expect_raises(SerialPort::TransferTimeoutError) do
+      port.read_bytes?(UInt16, format, timeout: 10.milliseconds)
+    end
+    error.read?.should be_true
+    error.transferred.should eq(1)
+    error.expected.should eq(2)
+    port.timeouts.should eq([10.milliseconds])
+    port.input = Bytes[0xff, 0xff]
+    port.read_bytes?(UInt16, format, timeout: 10.milliseconds).should eq(0xffff_u16)
+    error.partial.should eq(Bytes[0x42])
+  end
+
+  it "raises for both empty and partial indefinite reads" do
+    port = BinaryPort.new
+    format = IO::ByteFormat::BigEndian
+    [Bytes.empty, Bytes[0x12]].each do |prefix|
+      port.input = prefix
+      error = expect_raises(SerialPort::IncompleteTransferError) do
+        port.read_bytes?(UInt16, format)
+      end
+      error.read?.should be_true
+      error.transferred.should eq(prefix.size)
+      error.expected.should eq(2)
+      error.partial.should eq(prefix)
+    end
+    port.timeouts.should eq([nil, nil])
+  end
+
+  it "propagates native failures without retrying" do
+    port = BinaryPort.new
+    error = SerialPort::OSError.new("Disconnected", 5)
+    port.read_error = error
+    expect_raises(SerialPort::OSError) do
+      port.read_bytes?(UInt16, IO::ByteFormat::BigEndian, timeout: 1.second)
+    end.should be(error)
+    port.timeouts.should eq([1.second])
+  end
+
+  it "validates the timeout and port state" do
+    port = TestPort.new
+    format = IO::ByteFormat::BigEndian
+    expect_raises(ArgumentError) { port.read_bytes?(UInt16, format, Time::Span::ZERO) }
+    expect_raises(ArgumentError) { port.read_bytes?(UInt16, format, -1.millisecond) }
+    expect_raises(SerialPort::ClosedError) { port.read_bytes?(UInt16, format) }
+    expect_raises(SerialPort::ClosedError) { port.read_bytes?(UInt16, format, 1.second) }
   end
 end
 

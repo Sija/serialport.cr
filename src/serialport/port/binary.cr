@@ -16,6 +16,19 @@ module SerialPort
         format.decode(type, buffer)
       end
 
+      # Reads one fixed-width number, returning nil if a finite timeout expires
+      # without data. Partial input raises a transfer failure with the received
+      # prefix in `partial`. A short indefinite read raises `IncompleteTransferError`.
+      def read_bytes?(type : {{ type }}.class, format : IO::ByteFormat, timeout : Time::Span? = nil) : {{ type }}?
+        raw = uninitialized UInt8[sizeof({{ type }})]
+        buffer = raw.to_slice
+        read_exactly_into(buffer, timeout) do |count|
+          return if timeout && count.zero?
+          buffer[0, count]
+        end
+        format.decode(type, buffer)
+      end
+
       # Encodes one fixed-width number in the specified byte order and writes
       # all its bytes. Use `drain` to wait for transmission.
       def write_bytes(value : {{ type }}, format : IO::ByteFormat, timeout : Time::Span? = nil) : Nil
