@@ -1,4 +1,4 @@
-# serialport.cr [![Build Status](https://travis-ci.org/Sija/serialport.cr.svg?branch=master)](https://travis-ci.org/Sija/serialport.cr)
+# serialport.cr
 
 Crystal bindings for [libserialport](http://sigrok.org/wiki/Libserialport): cross-platform library for accessing serial ports.
 
