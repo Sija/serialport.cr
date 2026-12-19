@@ -3,11 +3,13 @@ require "./spec_helper"
 private class ByteTransferPort < TestPort
   property received : UInt8? = nil
   property read_error : Exception?
+  property write_error : Exception?
   property? accepts_write = true
   getter read_timeouts = [] of Time::Span?
   getter write_timeouts = [] of Time::Span?
   getter written = [] of UInt8
   getter nonblocking_reads = 0
+  getter nonblocking_writes = 0
 
   def initialize
     super
@@ -29,7 +31,19 @@ private class ByteTransferPort < TestPort
 
   def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
     write_timeouts << timeout
+    write_one(data)
+  end
+
+  def write_nonblock(data : String | Bytes) : Int32
+    @nonblocking_writes += 1
+    write_one(data)
+  end
+
+  private def write_one(data : String | Bytes) : Int32
     data.bytesize.should eq(1)
+    if error = write_error
+      raise error
+    end
     return 0 unless accepts_write?
     written << data.to_slice[0]
     1
@@ -106,6 +120,28 @@ describe SerialPort::Port, "single-byte transfers" do
     port.read_timeouts.should be_empty
   end
 
+  it "reports whether one byte was immediately accepted without retrying" do
+    port = ByteTransferPort.new
+    port.accepts_write = false
+    port.write_byte_nonblock(1_u8).should be_false
+    port.accepts_write = true
+    port.write_byte_nonblock(0_u8).should be_true
+    port.write_byte_nonblock(255_u8).should be_true
+    port.written.should eq([0_u8, 255_u8])
+    port.nonblocking_writes.should eq(3)
+    port.write_timeouts.should be_empty
+  end
+
+  it "propagates native failures from a nonblocking byte write" do
+    port = ByteTransferPort.new
+    error = SerialPort::OSError.new("Disconnected", 5)
+    port.write_error = error
+    expect_raises(SerialPort::OSError) { port.write_byte_nonblock(1_u8) }.should be(error)
+    port.nonblocking_writes.should eq(1)
+    port.written.should be_empty
+    port.write_timeouts.should be_empty
+  end
+
   it "writes exactly one raw byte and returns nil" do
     port = ByteTransferPort.new
     port.write_byte(0_u8, timeout: 1.second).should be_nil
@@ -136,6 +172,7 @@ describe SerialPort::Port, "single-byte transfers" do
     expect_raises(SerialPort::ClosedError) { port.read_byte?(1.second) }
     expect_raises(SerialPort::ClosedError) { port.read_byte_nonblock }
     expect_raises(SerialPort::ClosedError) { port.write_byte(1_u8) }
+    expect_raises(SerialPort::ClosedError) { port.write_byte_nonblock(1_u8) }
   end
 
   it "does not report a timeout for incomplete indefinite transfers" do

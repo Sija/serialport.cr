@@ -59,5 +59,12 @@ module SerialPort
     def write_byte(byte : UInt8, timeout : Time::Span? = nil) : Nil
       write_bytes(byte, IO::ByteFormat::SystemEndian, timeout)
     end
+
+    # Attempts to write one byte immediately. Returns true if it was accepted,
+    # false if no output space was available.
+    def write_byte_nonblock(byte : UInt8) : Bool
+      buffer = StaticArray[byte]
+      write_nonblock(buffer.to_slice).positive?
+    end
   end
 end
