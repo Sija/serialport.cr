@@ -57,7 +57,8 @@ module SerialPort
     # Applies non-nil settings to a fresh snapshot. A flow-control preset cannot
     # be combined with individual handshake settings. Empty updates skip I/O.
     def_config_keywords :configure, Nil, flow_control: true do |settings|
-      validate_snapshot_update!(settings, flow_control)
+      check_config_write!
+      Config.validate_update!(settings, flow_control)
       return if empty_update?(settings, flow_control)
       edit_snapshot { |snapshot| snapshot.assign_settings(settings, flow_control) }
     end
@@ -67,7 +68,8 @@ module SerialPort
     # If the device reports nil for a setting, a change to it can persist.
     # Without overrides, skips the initial write but still restores on exit.
     def_config_keywords :with_config, flow_control: true, scoped: true do |settings|
-      validate_snapshot_update!(settings, flow_control)
+      check_config_write!
+      Config.validate_update!(settings, flow_control)
       with_config_snapshot(settings, flow_control) { yield self }
     end
 
@@ -94,17 +96,6 @@ module SerialPort
 
     private def empty_update?(settings : NamedTuple, flow_control : FlowControl? = nil) : Bool
       flow_control.nil? && settings.values.all?(Nil)
-    end
-
-    private def validate_snapshot_update!(settings, flow_control : FlowControl?) : Nil
-      check_config_write!
-      if flow_control && (settings[:rts] || settings[:cts] || settings[:dtr] || settings[:dsr] || settings[:xon_xoff])
-        raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
-      end
-
-      # Reject invalid input before a device error can mask it.
-      Config.validate_settings!(settings)
-      Config.validate!(:flow_control, flow_control) if flow_control
     end
 
     # Applies only the specified settings without reading a snapshot.

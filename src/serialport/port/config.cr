@@ -61,6 +61,16 @@ module SerialPort
         {% end %}
       end
 
+      # Reject invalid input before a device error can mask it.
+      protected def self.validate_update!(settings : NamedTuple, flow_control : FlowControl?) : Nil
+        if flow_control && (settings[:rts] || settings[:cts] || settings[:dtr] || settings[:dsr] || settings[:xon_xoff])
+          raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
+        end
+
+        validate_settings!(settings)
+        validate!(:flow_control, flow_control) if flow_control
+      end
+
       protected def assign_settings(settings : NamedTuple, flow_control : FlowControl?) : Nil
         {% for field in FIELDS.keys %}
           if value = settings[:{{ field.id }}]
