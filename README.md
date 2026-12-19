@@ -272,7 +272,8 @@ fast = defaults.merge(baud_rate: 115200, parity: nil) # Keeps the original parit
 fast.merge!(parity: :even, stop_bits: 2)             # Updates fast in place
 ```
 
-Pass a block to `merge` or `merge!` to resolve fields specified by both inputs.
+With either a configuration or keywords, pass a block to `merge` or `merge!`
+to resolve fields specified by both inputs.
 Return a value of the field's type or `nil` to clear it. Both methods snapshot
 the inputs before calling the block. `merge!` waits until every conflict is
 resolved and validated before writing any fields. It cannot undo changes
@@ -292,7 +293,7 @@ Unlike typed keyword arguments, a resolver's return value does not auto-cast
 symbols to enums. Return the enum itself, for example:
 
 ```crystal
-merged.merge!(overrides) do |field, _, incoming|
+merged.merge!(baud_rate: 4800, parity: :even) do |field, _, incoming|
   field == :parity ? SerialPort::Parity::None : incoming
 end
 ```
@@ -300,17 +301,18 @@ end
 An unspecified field reads as `nil`. Setting a field to `nil` removes it
 from the configuration; it does not reset that setting on the device.
 
-| Operation | What changes | Returns | Omitted field | Explicit `nil` |
+| Operation | What changes | Returns | Omitted field | Meaning of `nil` |
 | --- | --- | --- | --- | --- |
 | `Config.new` | New configuration | New config | Unspecified | Unspecified |
 | `config.with` | Independent copy | Edited copy | Copied | Cleared in copy |
 | `config.merge` | Independent copy | Merged copy | Copied | Ignored |
 | `config.merge!` | Receiver | Receiver | Preserved | Ignored |
+| `merge` / `merge!` resolver | Conflicting field | Replacement value | Block not called | Returning `nil` clears the field |
 | `port.configure` | Device via snapshot | `nil` | Preserved | Ignored |
 | `port.update_config` | Specified device settings | `nil` | Not written | Ignored |
 | `port.with_config` | Device for the block | Block result | Preserved | Ignored |
 
-The last two columns describe the inputs before any block edits.
+Except for the resolver row, the last two columns describe keyword inputs before any block edits.
 A flow-control preset can change multiple handshake fields together.
 Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
