@@ -3,33 +3,33 @@ module SerialPort
     module Data
       def blocking_read(count : Int32, timeout_ms : Int32 = 0) : Bytes
         data = Pointer(UInt8).malloc(count)
-        bytes = LibSerialPort.blocking_read(self, data.as(Void*), count.to_u32, timeout_ms.to_u16)
+        bytes = LibSerialPort.blocking_read(self, data.as(Void*), LibC::SizeT.new(count), timeout_ms.to_u32)
         SerialPort.check_count!(bytes)
         data.to_slice(bytes)
       end
 
       def blocking_read_next(count : Int32, timeout_ms : Int32 = 0) : Bytes
         data = Pointer(UInt8).malloc(count)
-        bytes = LibSerialPort.blocking_read_next(self, data.as(Void*), count.to_u32, timeout_ms.to_u16)
+        bytes = LibSerialPort.blocking_read_next(self, data.as(Void*), LibC::SizeT.new(count), timeout_ms.to_u32)
         SerialPort.check_count!(bytes)
         data.to_slice(bytes)
       end
 
       def nonblocking_read(count : Int32) : Bytes
         data = Pointer(UInt8).malloc(count)
-        bytes = LibSerialPort.nonblocking_read(self, data.as(Void*), count.to_u32)
+        bytes = LibSerialPort.nonblocking_read(self, data.as(Void*), LibC::SizeT.new(count))
         SerialPort.check_count!(bytes)
         data.to_slice(bytes)
       end
 
       def blocking_write(data : String | Bytes, timeout_ms : Int32 = 0) : Int32
-        bytes = LibSerialPort.blocking_write(self, data.to_unsafe.as(Void*), data.bytesize.to_u32, timeout_ms.to_u16)
+        bytes = LibSerialPort.blocking_write(self, data.to_unsafe.as(Void*), LibC::SizeT.new(data.bytesize), timeout_ms.to_u32)
         SerialPort.check_count!(bytes)
         bytes
       end
 
       def nonblocking_write(data : String | Bytes) : Int32
-        bytes = LibSerialPort.nonblocking_write(self, data.to_unsafe.as(Void*), data.bytesize.to_u32)
+        bytes = LibSerialPort.nonblocking_write(self, data.to_unsafe.as(Void*), LibC::SizeT.new(data.bytesize))
         SerialPort.check_count!(bytes)
         bytes
       end

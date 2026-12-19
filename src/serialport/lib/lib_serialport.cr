@@ -152,11 +152,11 @@ lib LibSerialPort
   fun set_config_xon_xoff = "sp_set_config_xon_xoff"(config : PortConfig*, xon_xoff : XonXoff) : Return
   fun set_config_flowcontrol = "sp_set_config_flowcontrol"(config : PortConfig*, flowcontrol : FlowControl) : Return
   fun set_flowcontrol = "sp_set_flowcontrol"(port : Port*, flowcontrol : FlowControl) : Return
-  fun blocking_read = "sp_blocking_read"(port : Port*, buf : Void*, count : UInt32, timeout_ms : UInt32) : LibC::Int
-  fun blocking_read_next = "sp_blocking_read_next"(port : Port*, buf : Void*, count : UInt32, timeout_ms : UInt32) : LibC::Int
-  fun nonblocking_read = "sp_nonblocking_read"(port : Port*, buf : Void*, count : UInt32) : LibC::Int
-  fun blocking_write = "sp_blocking_write"(port : Port*, buf : Void*, count : UInt32, timeout_ms : UInt32) : LibC::Int
-  fun nonblocking_write = "sp_nonblocking_write"(port : Port*, buf : Void*, count : UInt32) : LibC::Int
+  fun blocking_read = "sp_blocking_read"(port : Port*, buf : Void*, count : LibC::SizeT, timeout_ms : UInt32) : LibC::Int
+  fun blocking_read_next = "sp_blocking_read_next"(port : Port*, buf : Void*, count : LibC::SizeT, timeout_ms : UInt32) : LibC::Int
+  fun nonblocking_read = "sp_nonblocking_read"(port : Port*, buf : Void*, count : LibC::SizeT) : LibC::Int
+  fun blocking_write = "sp_blocking_write"(port : Port*, buf : Void*, count : LibC::SizeT, timeout_ms : UInt32) : LibC::Int
+  fun nonblocking_write = "sp_nonblocking_write"(port : Port*, buf : Void*, count : LibC::SizeT) : LibC::Int
   fun input_waiting = "sp_input_waiting"(port : Port*) : LibC::Int
   fun output_waiting = "sp_output_waiting"(port : Port*) : LibC::Int
   fun flush = "sp_flush"(port : Port*, buffers : Buffer) : Return
