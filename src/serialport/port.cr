@@ -43,13 +43,18 @@ module SerialPort
 
     # USB bus and device address, or `nil` for non-USB ports or missing metadata.
     def usb_location : NamedTuple(bus: Int32, address: Int32)?
-      return unless transport.usb?
       usb_bus = uninitialized Int32
       usb_address = uninitialized Int32
-      rc = native_usb_location(pointerof(usb_bus), pointerof(usb_address))
-      return if rc.err_supp?
-      SerialPort.check! rc
+      return unless usb_metadata_available? { native_usb_location(pointerof(usb_bus), pointerof(usb_address)) }
       {bus: usb_bus, address: usb_address}
+    end
+
+    private def usb_metadata_available?(& : -> ReturnCode) : Bool
+      return false unless transport.usb?
+      status = yield
+      return false if status.err_supp?
+      SerialPort.check! status
+      true
     end
 
     private def native_usb_location(bus : Int32*, address : Int32*) : ReturnCode
@@ -58,12 +63,9 @@ module SerialPort
 
     # USB vendor and product IDs, or `nil` for non-USB ports or missing metadata.
     def usb_ids : NamedTuple(vendor_id: Int32, product_id: Int32)?
-      return unless transport.usb?
       usb_vid = uninitialized Int32
       usb_pid = uninitialized Int32
-      rc = native_usb_ids(pointerof(usb_vid), pointerof(usb_pid))
-      return if rc.err_supp?
-      SerialPort.check! rc
+      return unless usb_metadata_available? { native_usb_ids(pointerof(usb_vid), pointerof(usb_pid)) }
       {vendor_id: usb_vid, product_id: usb_pid}
     end
 
