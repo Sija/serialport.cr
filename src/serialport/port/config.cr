@@ -19,15 +19,15 @@ module SerialPort
 
       # :nodoc:
       FIELDS = {
-        baud_rate: {type: Int32, native: :baudrate, unset: -1},
-        data_bits: {type: Int32, native: :bits, unset: -1},
-        parity:    {type: Parity, native: :parity, unset: Parity::Invalid},
-        stop_bits: {type: Int32, native: :stopbits, unset: -1},
-        rts:       {type: RTS, native: :rts, unset: RTS::Invalid},
-        cts:       {type: CTS, native: :cts, unset: CTS::Invalid},
-        dtr:       {type: DTR, native: :dtr, unset: DTR::Invalid},
-        dsr:       {type: DSR, native: :dsr, unset: DSR::Invalid},
-        xon_xoff:  {type: XonXoff, native: :xon_xoff, unset: XonXoff::Invalid},
+        baud_rate: {type: Int32, unset: -1},
+        data_bits: {type: Int32, unset: -1},
+        parity:    {type: Parity, unset: Parity::Invalid},
+        stop_bits: {type: Int32, unset: -1},
+        rts:       {type: RTS, unset: RTS::Invalid},
+        cts:       {type: CTS, unset: CTS::Invalid},
+        dtr:       {type: DTR, unset: DTR::Invalid},
+        dsr:       {type: DSR, unset: DSR::Invalid},
+        xon_xoff:  {type: XonXoff, unset: XonXoff::Invalid},
       }
 
       # :nodoc:
@@ -72,14 +72,14 @@ module SerialPort
       {% for field, definition in FIELDS %}
         # Returns nil when this setting is unspecified.
         def {{ field.id }} : {{ definition[:type] }}?
-          SerialPort.check! LibSerialPort.get_config_{{ definition[:native].id }}(self, out value)
+          SerialPort.check! LibSerialPort.get_config_{{ field.id }}(self, out value)
           value unless value == {{ definition[:unset] }}
         end
 
         # Pass nil to leave the setting unchanged when applying this configuration.
         def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
           Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
-          SerialPort.check! LibSerialPort.set_config_{{ definition[:native].id }}(self, {{ field.id }} || {{ definition[:unset] }})
+          SerialPort.check! LibSerialPort.set_config_{{ field.id }}(self, {{ field.id }} || {{ definition[:unset] }})
         end
       {% end %}
 
@@ -87,7 +87,7 @@ module SerialPort
       # Start with a port snapshot to disable a previous hardware handshake.
       def flow_control=(flow_control : FlowControl) : Nil
         Config.validate!(:flow_control, flow_control)
-        SerialPort.check! LibSerialPort.set_config_flowcontrol(self, flow_control)
+        SerialPort.check! LibSerialPort.set_config_flow_control(self, flow_control)
       end
     end
   end

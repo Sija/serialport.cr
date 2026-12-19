@@ -136,7 +136,7 @@ describe SerialPort::Port::Config do
       copy.{{ field.id }}.should be_nil
     {% end %}
     {% for field, definition in SerialPort::Port::Config::FIELDS %}
-      SerialPort.check! LibSerialPort.get_config_{{ definition[:native].id }}(config, out native_{{ field.id }})
+      SerialPort.check! LibSerialPort.get_config_{{ field.id }}(config, out native_{{ field.id }})
       {% if definition[:type].id == "Int32" %}
         native_{{ field.id }}.should eq(-1)
       {% else %}

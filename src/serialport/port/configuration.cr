@@ -66,7 +66,7 @@ module SerialPort
         def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}) : Nil
           check_config_write!
           Config.validate!(:{{ field.id }}, {{ field.id }})
-          SerialPort.check! LibSerialPort.set_{{ definition[:native].id }}(self, {{ field.id }})
+          SerialPort.check! LibSerialPort.set_{{ field.id }}(self, {{ field.id }})
         end
       {% end %}
 
@@ -74,7 +74,7 @@ module SerialPort
       def flow_control=(flow_control : FlowControl) : Nil
         check_config_write!
         Config.validate!(:flow_control, flow_control)
-        SerialPort.check! LibSerialPort.set_flowcontrol(self, flow_control)
+        SerialPort.check! LibSerialPort.set_flow_control(self, flow_control)
       end
     end
   end
