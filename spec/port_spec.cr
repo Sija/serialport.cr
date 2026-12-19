@@ -124,7 +124,16 @@ end
         {% end %}
         expect_raises(SerialPort::ArgumentError) { port.nonblocking_write("hello") }
         expect_raises(SerialPort::ArgumentError) { port.blocking_read_next(1, timeout: 2.minutes) }
+        expect_raises(SerialPort::ArgumentError) { port.baudrate = 115200 }
+        expect_raises(SerialPort::ArgumentError) { port.bits = 8 }
+        expect_raises(SerialPort::ArgumentError) { port.stopbits = 1 }
         expect_raises(SerialPort::ArgumentError) { port.parity = :even }
+        expect_raises(SerialPort::ArgumentError) { port.rts = :on }
+        expect_raises(SerialPort::ArgumentError) { port.cts = :ignore }
+        expect_raises(SerialPort::ArgumentError) { port.dtr = :on }
+        expect_raises(SerialPort::ArgumentError) { port.dsr = :ignore }
+        expect_raises(SerialPort::ArgumentError) { port.xon_xoff = :inout }
+        expect_raises(SerialPort::ArgumentError) { port.flowcontrol = :none }
       end
     end
 

@@ -1,3 +1,5 @@
+require "../port_config"
+
 module SerialPort
   class Port
     module Configuration
@@ -33,41 +35,11 @@ module SerialPort
         save(settings)
       end
 
-      def baudrate=(rate : LibC::Int)
-        SerialPort.check! LibSerialPort.set_baudrate(self, rate)
-      end
-
-      def parity=(parity : LibSerialPort::Parity) : Void
-        SerialPort.check! LibSerialPort.set_parity(self, parity)
-      end
-
-      def bits=(bits : LibC::Int)
-        SerialPort.check! LibSerialPort.set_bits(self, bits)
-      end
-
-      def stopbits=(sb : LibC::Int)
-        SerialPort.check! LibSerialPort.set_stopbits(self, sb)
-      end
-
-      def rts=(rts : LibSerialPort::RTS) : Void
-        SerialPort.check! LibSerialPort.set_rts(self, rts)
-      end
-
-      def cts=(cts : LibSerialPort::CTS) : Void
-        SerialPort.check! LibSerialPort.set_cts(self, cts)
-      end
-
-      def dtr=(dtr : LibSerialPort::DTR) : Void
-        SerialPort.check! LibSerialPort.set_dtr(self, dtr)
-      end
-
-      def dsr=(dsr : LibSerialPort::DSR) : Void
-        SerialPort.check! LibSerialPort.set_dsr(self, dsr)
-      end
-
-      def xon_xoff=(xx : LibSerialPort::XonXoff) : Void
-        SerialPort.check! LibSerialPort.set_xon_xoff(self, xx)
-      end
+      {% for field, type in PortConfig::FIELDS %}
+        def {{field.id}}=({{field.id}} : {{type}}) : Void
+          SerialPort.check! LibSerialPort.set_{{field.id}}(self, {{field.id}})
+        end
+      {% end %}
 
       def flowcontrol=(fc : LibSerialPort::FlowControl) : Void
         SerialPort.check! LibSerialPort.set_flowcontrol(self, fc)
