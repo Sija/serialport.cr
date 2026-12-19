@@ -231,8 +231,21 @@ Use `defaults.merge(overrides)` to build an independent configuration or
 `defaults.merge!(overrides)` to update and return `defaults` in place.
 Only specified settings in `overrides` replace existing values.
 
-Unassigned fields return `nil`. Set a field to `nil` to
-leave it unchanged. Both configuration and direct setters reject negative
+An unspecified field reads as `nil`. Setting a field to `nil` removes it
+from the configuration; it does not reset that setting on the device.
+
+| Operation | What changes | Omitted field | Explicit `nil` |
+| --- | --- | --- | --- |
+| `Config.new` | New configuration | Unspecified | Unspecified |
+| `config.with` (keywords) | Independent copy | Copied | Cleared in copy |
+| `config.merge(other)` | Independent copy | Copied | Ignored in `other` |
+| `config.merge!(other)` | Receiver | Preserved | Ignored in `other` |
+| `port.configure` (keywords) | Device via snapshot | Preserved | Ignored |
+| `port.update_config` (keywords) | Specified device settings | Not written | Ignored |
+| `port.with_config` | Device for the block | Preserved | Ignored |
+
+A flow-control preset can change multiple handshake fields together.
+Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
 constraints are checked when the settings are applied.
 
