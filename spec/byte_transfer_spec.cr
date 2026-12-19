@@ -142,6 +142,39 @@ describe SerialPort::Port, "single-byte transfers" do
     port.write_timeouts.should be_empty
   end
 
+  it "returns false only when a finite write timeout accepts no byte" do
+    port = ByteTransferPort.new
+    port.accepts_write = false
+    port.write_byte?(1_u8, timeout: 100.milliseconds).should be_false
+    port.accepts_write = true
+    port.write_byte?(0_u8, 100.milliseconds).should be_true
+    port.write_byte?(255_u8).should be_true
+    port.written.should eq([0_u8, 255_u8])
+    port.write_timeouts.should eq([100.milliseconds, 100.milliseconds, nil])
+    port.nonblocking_writes.should eq(0)
+  end
+
+  it "raises for an incomplete indefinite optional byte write" do
+    port = ByteTransferPort.new
+    port.accepts_write = false
+    error = expect_raises(SerialPort::IncompleteTransferError) { port.write_byte?(1_u8) }
+    error.write?.should be_true
+    error.transferred.should eq(0)
+    error.expected.should eq(1)
+    error.partial.should be_nil
+    port.write_timeouts.should eq([nil])
+    port.written.should be_empty
+  end
+
+  it "propagates native failures from an optional byte write" do
+    port = ByteTransferPort.new
+    error = SerialPort::OSError.new("Disconnected", 5)
+    port.write_error = error
+    expect_raises(SerialPort::OSError) { port.write_byte?(1_u8, 1.second) }.should be(error)
+    port.write_timeouts.should eq([1.second])
+    port.written.should be_empty
+  end
+
   it "writes exactly one raw byte and returns nil" do
     port = ByteTransferPort.new
     port.write_byte(0_u8, timeout: 1.second).should be_nil
@@ -173,6 +206,10 @@ describe SerialPort::Port, "single-byte transfers" do
     expect_raises(SerialPort::ClosedError) { port.read_byte_nonblock }
     expect_raises(SerialPort::ClosedError) { port.write_byte(1_u8) }
     expect_raises(SerialPort::ClosedError) { port.write_byte_nonblock(1_u8) }
+    expect_raises(ArgumentError, "Zero timeout") { port.write_byte?(1_u8, Time::Span::ZERO) }
+    expect_raises(ArgumentError, "Negative timeout") { port.write_byte?(1_u8, -1.millisecond) }
+    expect_raises(SerialPort::ClosedError) { port.write_byte?(1_u8) }
+    expect_raises(SerialPort::ClosedError) { port.write_byte?(1_u8, 1.second) }
   end
 
   it "does not report a timeout for incomplete indefinite transfers" do

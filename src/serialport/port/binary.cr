@@ -74,6 +74,13 @@ module SerialPort
       write_bytes(byte, IO::ByteFormat::SystemEndian, timeout)
     end
 
+    # Writes one byte, returning false if a finite timeout expires without
+    # accepting it. A short indefinite write raises `IncompleteTransferError`.
+    # Use `drain` to wait for transmission.
+    def write_byte?(byte : UInt8, timeout : Time::Span? = nil) : Bool
+      write_bytes?(byte, IO::ByteFormat::SystemEndian, timeout)
+    end
+
     # Attempts to write one byte immediately. Returns true if it was accepted,
     # false if no output space was available.
     def write_byte_nonblock(byte : UInt8) : Bool
