@@ -130,7 +130,9 @@ port.apply_config(settings)
 
 To verify only the requested settings, use `port.read_config.matches?(settings)`.
 Unspecified fields in `settings` are ignored, but an unspecified value in the
-device snapshot does not match a requested value.
+device snapshot does not match a requested value. For a one-off check,
+`port.read_config.matches?(baud_rate: 115200, parity: :none)` skips creating
+a second configuration. Omitted or `nil` expectations are ignored.
 
 Inspecting a configuration shows its lifetime, not its settings. To debug
 the current device settings, read a snapshot explicitly:

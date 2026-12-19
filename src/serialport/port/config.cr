@@ -73,6 +73,25 @@ module SerialPort
         true
       end
 
+      {% begin %}
+        # Compares only non-nil expectations without allocating a second config.
+        def matches?(*,
+          {% for field, definition in FIELDS %}
+            {{ field.id }} : {{ definition[:type] }}? = nil,
+          {% end %}
+        ) : Bool
+          check_usable!
+          matches = true
+          {% for field in FIELDS.keys %}
+            if value = {{ field.id }}
+              Config.validate!(:{{ field.id }}, value)
+              matches &&= self.{{ field.id }} == value
+            end
+          {% end %}
+          matches
+        end
+      {% end %}
+
       # Returns an independent value snapshot, including nil for unspecified fields.
       def to_named_tuple
         {% begin %}
