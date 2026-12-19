@@ -74,6 +74,8 @@ module SerialPort
       end
 
       # Compares only non-nil expectations without allocating a second config.
+      # Validates every supplied expectation even after a mismatch, but stops
+      # reading native settings once the result is known.
       def_config_keywords :matches?, Bool do
         check_usable!
         matches = true

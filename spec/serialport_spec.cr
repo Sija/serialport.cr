@@ -49,6 +49,29 @@ describe SerialPort do
   end
 end
 
+# Track actual getter invocations for an individual configuration. Reopen the
+# class rather than subclassing it: both supported Crystal versions hit a
+# virtual-type compiler error when a subclass and scoped port configuration
+# are compiled into the same spec binary.
+class SerialPort::Port::Config
+  property read_trace : Array(Symbol)?
+
+  def baud_rate : Int32?
+    @read_trace.try(&.<<(:baud_rate))
+    previous_def
+  end
+
+  def parity : SerialPort::Parity?
+    @read_trace.try(&.<<(:parity))
+    previous_def
+  end
+
+  def xon_xoff : SerialPort::XonXoff?
+    @read_trace.try(&.<<(:xon_xoff))
+    previous_def
+  end
+end
+
 describe SerialPort::Port::Config do
   it "is empty only when every setting is unspecified" do
     config = SerialPort::Port::Config.new
@@ -92,6 +115,26 @@ describe SerialPort::Port::Config do
     expect_raises(ArgumentError) { config.matches?(baud_rate: 115200, parity: :invalid) }
     config.finalize
     expect_raises(SerialPort::ClosedError) { config.matches?(parity: nil) }
+  end
+
+  it "validates later expectations without reading after a mismatch" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none, xon_xoff: :disabled)
+    reads = [] of Symbol
+    config.read_trace = reads
+    config.matches?(baud_rate: 115200, parity: :none, xon_xoff: :disabled).should be_false
+    reads.should eq([:baud_rate])
+
+    reads.clear
+    expect_raises(ArgumentError, "parity") { config.matches?(baud_rate: 115200, parity: :invalid, xon_xoff: :disabled) }
+    reads.should eq([:baud_rate])
+
+    reads.clear
+    config.matches?(baud_rate: 9600, parity: :even, xon_xoff: :disabled).should be_false
+    reads.should eq([:baud_rate, :parity])
+
+    reads.clear
+    config.matches?(baud_rate: 9600, parity: :none, xon_xoff: :disabled).should be_true
+    reads.should eq([:baud_rate, :parity, :xon_xoff])
   end
 
   it "matches only settings specified by the expected configuration" do
