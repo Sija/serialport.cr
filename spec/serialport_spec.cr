@@ -312,6 +312,20 @@ describe SerialPort::Port::Config do
     settings.matches?(baud_rate: 9600, parity: :odd).should be_true
   end
 
+  it "identifies the expected public field type and the actual merge result" do
+    config = SerialPort::Port::Config.new(parity: :odd)
+    expect_raises(ArgumentError, "Invalid merge result for parity: expected SerialPort::Parity or nil, got Symbol") do
+      config.merge!(config) { :none }
+    end
+    config.parity.should eq(SerialPort::Parity::Odd)
+    config.merge!(config) { SerialPort::Parity::None }
+    config.parity.should eq(SerialPort::Parity::None)
+    config.baud_rate = 9600
+    expect_raises(ArgumentError, "Invalid merge result for baud_rate: expected Int32 or nil, got String") do
+      config.merge(config) { "9600" }
+    end
+  end
+
   it "checks both inputs before resolving and propagates block failures" do
     settings = SerialPort::Port::Config.new(baud_rate: 9600)
     error = Exception.new("conflict")

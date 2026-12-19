@@ -206,7 +206,8 @@ module SerialPort
         return right || left unless left && right
         value = yield field, left, right
         unless value.is_a?(T?)
-          raise ::ArgumentError.new("Invalid value for #{field}: expected #{T} or nil")
+          expected = T.name.sub("LibSerialPort::", "SerialPort::")
+          raise ::ArgumentError.new("Invalid merge result for #{field}: expected #{expected} or nil, got #{value.class}")
         end
         Config.validate!(field, value) if value
         value

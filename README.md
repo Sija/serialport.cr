@@ -248,6 +248,15 @@ merged = defaults.merge(overrides) do |field, current, incoming|
 end
 ```
 
+Unlike typed keyword arguments, a resolver's return value does not auto-cast
+symbols to enums. Return the enum itself, for example:
+
+```crystal
+merged.merge!(overrides) do |field, _, incoming|
+  field == :parity ? SerialPort::Parity::None : incoming
+end
+```
+
 An unspecified field reads as `nil`. Setting a field to `nil` removes it
 from the configuration; it does not reset that setting on the device.
 
