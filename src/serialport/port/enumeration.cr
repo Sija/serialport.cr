@@ -15,6 +15,11 @@ module SerialPort
       end
     end
 
+    # Copy the port identity, never the open handle.
+    def dup : self
+      self.class.new(to_unsafe)
+    end
+
     def initialize(port : LibSerialPort::Port*)
       SerialPort.check! LibSerialPort.copy_port(port, out ptr)
       @ptr = ptr

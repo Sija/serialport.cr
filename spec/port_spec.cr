@@ -38,6 +38,16 @@ end
   end
 
   describe SerialPort::Port do
+    it "duplicates the port into an independently owned, closed descriptor" do
+      with_pty do |name|
+        port = SerialPort::Port.new(name)
+        copy = port.dup
+        copy.to_unsafe.should_not eq(port.to_unsafe)
+        copy.name.should eq(port.name)
+        copy.closed?.should be_true
+      end
+    end
+
     it "handles missing metadata and validates buffers before native calls" do
       with_pty do |name|
         port = SerialPort::Port.new(name)
