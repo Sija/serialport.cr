@@ -14,7 +14,11 @@ module SerialPort
           port.close
         rescue close_error
           raise close_error unless failed
-          Log.warn(exception: close_error) { "Failed to close #{name} while handling another error" }
+          begin
+            Log.warn(exception: close_error) { "Failed to close #{name} while handling another error" }
+          rescue
+            # A failing log backend must not replace the operation's exception.
+          end
         end
       end
     end

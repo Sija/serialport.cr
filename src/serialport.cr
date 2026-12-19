@@ -15,6 +15,7 @@ module SerialPort
   end
 
   def self.check!(rc : LibSerialPort::Return) : Void
+    return if rc.ok?
     if rc.err_fail?
       code = LibSerialPort.last_error_code
       ptr = LibSerialPort.last_error_message
@@ -26,10 +27,7 @@ module SerialPort
       end
     end
 
-    Log.debug { "libserialport returned #{rc}" }
     case rc
-    when .ok?
-      return
     when .err_arg?
       raise ArgumentError.new
     when .err_supp?

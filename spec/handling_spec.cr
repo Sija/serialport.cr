@@ -41,3 +41,34 @@ describe SerialPort::Port do
     opened.not_nil!.close_attempted?.should be_true
   end
 end
+
+private class BrokenBackend < Log::Backend
+  def initialize
+    super(:sync)
+  end
+
+  def write(entry : Log::Entry)
+    raise "logging failed"
+  end
+end
+
+describe SerialPort do
+  it "keeps native outcomes and the original operation error when logging fails" do
+    log = SerialPort::Log
+    backend, level = log.backend, log.level
+    begin
+      log.backend = BrokenBackend.new
+      log.level = :debug
+      SerialPort.check!(LibSerialPort::Return::OK)
+      expect_raises(SerialPort::ArgumentError) { SerialPort.check_count!(-1) }
+      original = Exception.new("read failed")
+      failure = expect_raises(Exception) do
+        DisconnectedPort.open("test") { raise original }
+      end
+      failure.should be(original)
+    ensure
+      log.backend = backend
+      log.level = level
+    end
+  end
+end
