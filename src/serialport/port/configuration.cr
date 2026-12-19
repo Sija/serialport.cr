@@ -29,6 +29,10 @@ module SerialPort
     # Apply a snapshot of the current settings only if the block completes.
     def configure(& : Config ->) : Nil
       check_config_write!
+      edit_snapshot { |settings| yield settings }
+    end
+
+    private def edit_snapshot(& : Config ->) : Nil
       generation = open_generation
       settings = read_config
       @editing_generation = generation
@@ -57,6 +61,9 @@ module SerialPort
         {% for field, definition in Config::FIELDS %}
           {{ field.id }} : {{ definition[:type] }}? = nil,
         {% end %}
+        {% if name == :configure %}
+          flow_control : FlowControl? = nil,
+        {% end %}
       ) : Nil
         check_config_write!
         {{ block.args.first }} = {
@@ -65,6 +72,23 @@ module SerialPort
           {% end %}
         }
         {{ block.body }}
+      end
+    end
+
+    # Applies non-nil settings to a fresh snapshot. A flow-control preset cannot
+    # be combined with individual handshake settings. Empty updates skip I/O.
+    def_config_update :configure do |settings|
+      if flow_control && (rts || cts || dtr || dsr || xon_xoff)
+        raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
+      end
+      return if flow_control.nil? && settings.values.all?(&.nil?)
+      edit_snapshot do |snapshot|
+        {% for field in Config::FIELDS.keys %}
+          if value = settings[:{{ field.id }}]
+            snapshot.{{ field.id }} = value
+          end
+        {% end %}
+        snapshot.flow_control = flow_control if flow_control
       end
     end
 

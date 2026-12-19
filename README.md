@@ -41,13 +41,8 @@ require "serialport"
 SerialPort::Port.each { |port| puts port.name }
 
 SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
-  port.configure do |config|
-    config.baud_rate = 115200
-    config.data_bits = 8
-    config.parity = :none
-    config.stop_bits = 1
-    config.flow_control = :none
-  end
+  port.configure(baud_rate: 115200, data_bits: 8, parity: :none,
+    stop_bits: 1, flow_control: :none)
 
   buffer = Bytes.new(1024)
   count = port.read_some(buffer, timeout: 500.milliseconds)
@@ -83,8 +78,19 @@ Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 ### Configuration
 
 Direct setters such as `port.baud_rate = 9600` take effect immediately.
-Use `configure` for several changes. It reads a fresh snapshot and applies it
-once if the block completes normally.
+Use `configure` to edit a fresh snapshot with keywords or a block. Keywords
+with `nil` values are ignored. If no settings remain, no snapshot is read.
+Do not combine a `flow_control` preset with `rts`, `cts`, `dtr`, `dsr` or
+`xon_xoff` keywords. Use a block when assignment order matters:
+
+```crystal
+port.configure do |settings|
+  settings.flow_control = :none
+  settings.rts = :on
+end
+```
+
+The snapshot is applied once if the block completes normally.
 
 Each `port.read_config` call reads a fresh `SerialPort::Port::Config` snapshot.
 Reuse it to inspect several settings. Applying a snapshot with

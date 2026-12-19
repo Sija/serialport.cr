@@ -257,10 +257,11 @@ private class ConfigurationRecorder < TestPort
   getter applied : SerialPort::Port::Config?
 
   getter reads = 0
+  getter snapshot = SerialPort::Port::Config.new
 
   def read_config : SerialPort::Port::Config
     @reads += 1
-    SerialPort::Port::Config.new
+    snapshot.dup
   end
 
   private def native_apply_config(config : SerialPort::Port::Config)
@@ -271,6 +272,40 @@ private class ConfigurationRecorder < TestPort
 end
 
 describe SerialPort::Port, "configuration" do
+  it "applies keyword settings and a flow-control preset to one snapshot" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.configure(baud_rate: 9600) }
+    port.open
+    port.snapshot.data_bits = 8
+    port.configure(baud_rate: 115200, data_bits: nil, parity: :none, flow_control: :rts_cts)
+    port.reads.should eq(1)
+    settings = port.applied.should_not be_nil
+    settings.baud_rate.should eq(115200)
+    settings.data_bits.should eq(8)
+    settings.parity.should eq(SerialPort::Parity::None)
+    settings.rts.should eq(SerialPort::RTS::FlowControl)
+    settings.cts.should eq(SerialPort::CTS::FlowControl)
+    port.configure(flow_control: :none)
+    port.reads.should eq(2)
+    port.applied.should_not(be_nil).xon_xoff.should eq(SerialPort::XonXoff::Disabled)
+  end
+
+  it "ignores nil keywords and rejects conflicting handshake fields before reading" do
+    port = ConfigurationRecorder.new
+    port.open
+    port.configure(parity: nil)
+    {% for field, value in {rts: :off, cts: :ignore, dtr: :on, dsr: :ignore, xon_xoff: :disabled} %}
+      expect_raises(ArgumentError) { port.configure(flow_control: :none, {{ field.id }}: {{ value }}) }
+    {% end %}
+    port.reads.should eq(0)
+    port.applied.should be_nil
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.configure(parity: :even) }
+    end
+    port.configure(rts: :on, cts: :ignore)
+    port.applied.should_not(be_nil).rts.should eq(SerialPort::RTS::On)
+  end
+
   it "guards only the connection whose snapshot is being edited" do
     port = ConfigurationRecorder.new
     port.open
