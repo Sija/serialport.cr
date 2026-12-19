@@ -1,4 +1,4 @@
-require "./spec_helper"
+require "../spec_helper"
 
 # Track getter and setter invocations for an individual configuration. Reopen the
 # class rather than subclassing it: both supported Crystal versions hit a

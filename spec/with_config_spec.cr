@@ -1,4 +1,4 @@
-require "./config_trace"
+require "./support/config_trace"
 
 private class TemporaryConfigPort < TestPort
   getter current = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)

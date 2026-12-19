@@ -1,4 +1,4 @@
-require "./config_trace"
+require "./support/config_trace"
 
 VERSION_PATTERN = /^\d+(\.\d+){2,3}(-\w+)?$/
 
