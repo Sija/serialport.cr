@@ -23,6 +23,16 @@ module SerialPort
     # Access mode of the current open connection, or nil when closed or retired.
     getter mode : Mode?
 
+    # Whether the current connection permits reading, not whether data is ready.
+    def readable? : Bool
+      mode.try(&.read?) || false
+    end
+
+    # Whether the current connection permits writing, not whether space is available.
+    def writable? : Bool
+      mode.try(&.write?) || false
+    end
+
     protected getter open_generation = 0_u64
 
     # Whether this port currently owns an open connection.

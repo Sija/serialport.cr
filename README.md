@@ -78,6 +78,9 @@ Without a block, it returns an open port that you must close. `Port.new`
 returns a closed port. Use `port.open?` to check its state. `port.mode` reports
 the current access mode, not readiness, and is `nil` when closed.
 
+`port.readable?` and `port.writable?` check the current access mode. Both
+return `false` when closed. Neither checks whether I/O would block.
+
 Use `Port.each_name`, `Port.names`, `Port.size` or `Port.empty?` without copying
 native port descriptors. Each call obtains a fresh list. If you need both
 names and a count, use `names = SerialPort::Port.names` and `names.size`.

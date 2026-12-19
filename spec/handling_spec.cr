@@ -69,6 +69,26 @@ private def first_enumerated_name : String
 end
 
 describe SerialPort::Port do
+  it "reports access permissions only while the connection is open" do
+    port = TestPort.new
+    port.readable?.should be_false
+    port.writable?.should be_false
+    port.open(:read) do
+      port.readable?.should be_true
+      port.writable?.should be_false
+    end
+    port.open(:write) do
+      port.readable?.should be_false
+      port.writable?.should be_true
+    end
+    port.open
+    port.readable?.should be_true
+    port.writable?.should be_true
+    port.close
+    port.readable?.should be_false
+    port.writable?.should be_false
+  end
+
   it "inspects the port state without consulting a native descriptor" do
     port = TestPort.new
     port.inspect.should eq("#<TestPort state=Closed>")
