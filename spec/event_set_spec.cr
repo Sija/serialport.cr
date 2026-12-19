@@ -312,6 +312,82 @@ describe SerialPort::EventSet do
     port.close
   end
 
+  it "filters ports by all requested registration flags in insertion order" do
+    first, second, third = TestPort.new, TestPort.new, TestPort.new
+    [first, second, third].each(&.open)
+    RegistrationSet.open do |set|
+      mask = SerialPort::Event.flags(RxReady, Error)
+      set.each_port(:rx_ready) { fail "Unexpected yield" }
+      set.add(first, mask).add(second, :rx_ready).add(third, mask)
+      visited = [] of SerialPort::Port
+      set.each_port(mask) { |port| visited << port }
+      visited.should eq([first, third])
+      visited.clear
+      set.each_port(:rx_ready) { |port| visited << port }
+      visited.should eq([first, second, third])
+      set.each_port(:tx_ready) { fail "Unexpected yield" }
+      set.close
+      set.each_port(mask) { fail "Unexpected yield" }
+    end
+    [first, second, third].each(&.close)
+  end
+
+  it "rejects empty or invalid filters even on empty and closed sets" do
+    RegistrationSet.open do |set|
+      expect_raises(ArgumentError) { set.each_port(:none) { fail "Unexpected yield" } }
+      expect_raises(ArgumentError) { set.each_port(SerialPort::Event.new(8)) { fail "Unexpected yield" } }
+      set.close
+      expect_raises(ArgumentError) { set.each_port(:none) { fail "Unexpected yield" } }
+    end
+  end
+
+  it "does not visit matching ports added during filtered iteration and stops on close" do
+    first, second, added = TestPort.new, TestPort.new, TestPort.new
+    [first, second, added].each(&.open)
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready).add(second, :tx_ready)
+      visited = [] of SerialPort::Port
+      set.each_port(:rx_ready) do |port|
+        visited << port
+        set.add(added, :rx_ready)
+      end
+      visited.should eq([first])
+      visited.clear
+      set.each_port(:rx_ready) do |port|
+        visited << port
+        set.close
+      end
+      visited.should eq([first])
+    end
+    [first, second, added].each(&.close)
+  end
+
+  it "checks filtered-out registrations before yielding and after callbacks" do
+    [true, false].each do |stale_before_iteration|
+      first, second = TestPort.new, TestPort.new
+      first.open
+      second.open
+      RegistrationSet.open do |set|
+        set.add(first, :tx_ready).add(second, :rx_ready)
+        visited = [] of SerialPort::Port
+        first.close if stale_before_iteration
+        expect_raises(SerialPort::ClosedError) do
+          set.each_port(:rx_ready) do |port|
+            visited << port
+            first.close
+          end
+        end
+        if stale_before_iteration
+          visited.should be_empty
+        else
+          visited.should eq([second])
+        end
+        set.closed?.should be_true
+      end
+      second.close
+    end
+  end
+
   it "checks all registrations before yielding any port" do
     first, second = TestPort.new, TestPort.new
     first.open

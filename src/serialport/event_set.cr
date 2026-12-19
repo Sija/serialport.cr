@@ -129,6 +129,16 @@ module SerialPort
       each_registration { |port, _| yield port }
     end
 
+    # Yields ports registered for all of *events*, in insertion order.
+    # This filters registrations, not readiness. The mask must be nonempty and
+    # valid, and even filtered-out registrations are checked for stale connections.
+    def each_port(events : Event, & : Port ->) : Nil
+      SerialPort.validate_flags!(events, "Invalid event selection")
+      each_registration do |port, mask|
+        yield port if mask.includes?(events)
+      end
+    end
+
     # Releases the registrations and their port references without closing ports.
     # Closing an already closed set has no effect.
     def close : Nil
