@@ -10,7 +10,19 @@ module SerialPort
   # closes the set and raises `ClosedError`. Prefer `each_registration` to
   # repeated lookups for all ports.
   class EventSet
-    private record Registration, port : Port, generation : UInt64, events : Event
+    private record Registration, port : Port, generation : UInt64, events : Event do
+      def current? : Bool
+        port.same_connection?(generation)
+      end
+
+      def matches?(candidate : Port) : Bool
+        port.same?(candidate)
+      end
+
+      def includes?(requested : Event) : Bool
+        events.includes?(requested)
+      end
+    end
 
     @ptr : LibSerialPort::EventSet*
     @registrations = [] of Registration
@@ -158,7 +170,7 @@ module SerialPort
       result = [] of Port
       return result if closed?
       each_valid_registration do |registration|
-        result << registration.port if registration.events.includes?(events)
+        result << registration.port if registration.includes?(events)
       end
       result
     end
@@ -235,7 +247,7 @@ module SerialPort
       match = nil
       # Keep checking after a match: any stale registration invalidates the set.
       each_valid_registration do |registration|
-        match = registration if registration.port.same?(port)
+        match = registration if registration.matches?(port)
       end
       match
     end
@@ -249,7 +261,7 @@ module SerialPort
     end
 
     private def validate_registration!(registration : Registration) : Nil
-      unless registration.port.same_connection?(registration.generation)
+      unless registration.current?
         close
         raise ClosedError.new("A registered port was closed")
       end
