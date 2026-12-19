@@ -4,19 +4,6 @@ module SerialPort
     class Config
       @ptr : LibSerialPort::PortConfig*
 
-      # Creates an empty configuration with every setting unspecified.
-      def initialize
-        SerialPort.check! LibSerialPort.new_config(out ptr)
-        # libserialport 0.1.1 leaves this field uninitialized on allocation.
-        begin
-          SerialPort.check! LibSerialPort.set_config_xon_xoff(ptr, XonXoff::Invalid)
-        rescue ex
-          LibSerialPort.free_config(ptr)
-          raise ex
-        end
-        @ptr = ptr
-      end
-
       # :nodoc:
       FIELDS = {
         baud_rate: {type: Int32, unset: -1},
@@ -29,6 +16,32 @@ module SerialPort
         dsr:       {type: DSR, unset: DSR::Invalid},
         xon_xoff:  {type: XonXoff, unset: XonXoff::Invalid},
       }
+
+      {% begin %}
+        # Creates a configuration from the supplied settings. Omitted fields
+        # and explicit `nil` values leave the corresponding settings unchanged.
+        def initialize(*,
+          {% for field, definition in FIELDS %}
+            {{ field.id }} : {{ definition[:type] }}? = nil,
+          {% end %}
+        )
+          SerialPort.check! LibSerialPort.new_config(out ptr)
+          @ptr = ptr
+          begin
+            # libserialport 0.1.1 leaves XON/XOFF uninitialized on allocation.
+            {% for field in FIELDS.keys %}
+              {% if field.id == "xon_xoff" %}
+                self.xon_xoff = xon_xoff
+              {% else %}
+                self.{{ field.id }} = {{ field.id }} if {{ field.id }}
+              {% end %}
+            {% end %}
+          rescue ex
+            finalize
+            raise ex
+          end
+        end
+      {% end %}
 
       # :nodoc:
       def self.validate!(field : Symbol, value : Int32) : Nil
@@ -44,11 +57,13 @@ module SerialPort
 
       # Copies all settings into an independent native allocation.
       def dup : self
-        self.class.new.tap do |copy|
-          {% for field in FIELDS.keys %}
-            copy.{{ field.id }} = {{ field.id }}
-          {% end %}
-        end
+        {% begin %}
+          self.class.new(
+            {% for field in FIELDS.keys %}
+              {{ field.id }}: {{ field.id }},
+            {% end %}
+          )
+        {% end %}
       end
 
       # Shows whether the native allocation is still owned, without reading it.

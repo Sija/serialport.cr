@@ -254,6 +254,24 @@ private class ConfigurationRecorder < TestPort
 end
 
 describe SerialPort::Port::Configuration do
+  it "applies keyword settings without reading a snapshot" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.update_config(baud_rate: 9600) }
+    port.open
+    port.update_config(baud_rate: 115200, data_bits: nil, parity: :even)
+    changes = port.applied.should_not be_nil
+    changes.baud_rate.should eq(115200)
+    changes.parity.should eq(SerialPort::Parity::Even)
+    changes.data_bits.should be_nil
+    changes.xon_xoff.should be_nil
+    port.reads.should eq(0)
+    expect_raises(ArgumentError) { port.update_config(baud_rate: -1) }
+    port.applied.should be(changes)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(parity: :odd) }
+    end
+  end
+
   {% for method in %w[configure update_config] %}
     it "rejects closed and retired ports before yielding to {{ method.id }}" do
       port = ConfigurationRecorder.new

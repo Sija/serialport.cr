@@ -72,9 +72,9 @@ Direct setters such as `port.baud_rate = 9600` take effect immediately.
 Use `configure` for several changes. It reads a fresh snapshot and applies it
 once if the block completes normally.
 
-Each `port.read_config` call reads a fresh `SerialPort::Port::Config` snapshot. Reuse it to inspect several
-settings. Calling `port.apply_config(snapshot)` applies the whole snapshot and can
-overwrite changes made since it was read.
+Each `port.read_config` call reads a fresh `SerialPort::Port::Config` snapshot.
+Reuse it to inspect several settings. Applying a snapshot with
+`port.apply_config(snapshot)` can overwrite changes made since it was read.
 
 Crystal auto-casts symbol literals such as `config.parity = :even`. For a
 runtime symbol, use `config.parity = SerialPort::Parity.parse(value.to_s)`.
@@ -86,9 +86,19 @@ outer snapshot could silently overwrite the intervening change. This guard
 only applies while editing a full snapshot. Independent partial updates may
 nest, and the last update wins for fields assigned by both updates.
 
-Use `port.update_config { |changes| changes.baud_rate = 115200 }` for independent
-settings. This skips fetching a separate snapshot. The native operation may still
-read the device. Unassigned fields return `nil`. Set a field to `nil` to
+For independent settings, use `update_config` with keywords or a block.
+It skips fetching a snapshot, although the native operation may still read
+the device. To reuse settings, build a standalone configuration.
+
+```crystal
+port.update_config(baud_rate: 115200, data_bits: 8, parity: :none)
+port.update_config { |changes| changes.stop_bits = 1 }
+
+settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :even)
+port.apply_config(settings)
+```
+
+Unassigned fields return `nil`. Set a field to `nil` to
 leave it unchanged. Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
 constraints are checked when the settings are applied.

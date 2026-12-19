@@ -50,6 +50,23 @@ describe SerialPort do
 end
 
 describe SerialPort::Port::Config do
+  it "constructs an independent partial configuration from typed keywords" do
+    config = SerialPort::Port::Config.new(
+      baud_rate: 115200, data_bits: 8, stop_bits: 1, parity: :none,
+      rts: :on, cts: :ignore, dtr: :off, dsr: :ignore, xon_xoff: :in_out,
+    )
+    config.baud_rate.should eq(115200)
+    config.data_bits.should eq(8)
+    config.stop_bits.should eq(1)
+    config.parity.should eq(SerialPort::Parity::None)
+    config.rts.should eq(SerialPort::RTS::On)
+    config.cts.should eq(SerialPort::CTS::Ignore)
+    config.dtr.should eq(SerialPort::DTR::Off)
+    config.dsr.should eq(SerialPort::DSR::Ignore)
+    config.xon_xoff.should eq(SerialPort::XonXoff::InOut)
+    expect_raises(ArgumentError) { SerialPort::Port::Config.new(baud_rate: 9600, parity: :invalid) }
+  end
+
   it "inspects configuration lifetime without accessing its settings" do
     config = SerialPort::Port::Config.new
     config.inspect.should eq("#<SerialPort::Port::Config finalized=false>")

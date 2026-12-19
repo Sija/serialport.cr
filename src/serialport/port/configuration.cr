@@ -47,6 +47,22 @@ module SerialPort
         apply_edited_config(changes, generation)
       end
 
+      {% begin %}
+        # Applies only the specified settings without reading a snapshot.
+        def update_config(*,
+          {% for field, definition in Config::FIELDS %}
+            {{ field.id }} : {{ definition[:type] }}? = nil,
+          {% end %}
+        ) : Nil
+          check_config_write!
+          apply_config(Config.new(
+            {% for field in Config::FIELDS.keys %}
+              {{ field.id }}: {{ field.id }},
+            {% end %}
+          ))
+        end
+      {% end %}
+
       private def apply_edited_config(settings : Config, generation : UInt64) : Nil
         unless same_connection?(generation)
           raise ClosedError.new("Port connection changed while editing configuration")
