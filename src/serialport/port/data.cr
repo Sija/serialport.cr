@@ -6,14 +6,14 @@ module SerialPort
         return Bytes.empty if count.zero?
         check_open!
         buffer = Bytes.new(count)
-        buffer[0, SerialPort.check_count!(yield buffer)]
+        buffer[0, SerialPort.check!(yield buffer)]
       end
 
       private def read_bytes(buffer : Bytes, & : Bytes -> Int32) : Int32
         return 0 if buffer.empty?
         raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
         check_open!
-        SerialPort.check_count!(yield buffer)
+        SerialPort.check!(yield buffer)
       end
 
       {% for arg, type in {count: Int32, buffer: Bytes} %}
@@ -51,14 +51,14 @@ module SerialPort
         ms = Timeout.milliseconds(timeout)
         return 0 if data.empty?
         check_open!
-        SerialPort.check_count! LibSerialPort.blocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize), ms)
+        SerialPort.check! LibSerialPort.blocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize), ms)
       end
 
       # Returns the number of bytes accepted without waiting for space.
       def write_nonblock(data : String | Bytes) : Int32
         return 0 if data.empty?
         check_open!
-        SerialPort.check_count! LibSerialPort.nonblocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize))
+        SerialPort.check! LibSerialPort.nonblocking_write(self, data.to_unsafe, LibC::SizeT.new(data.bytesize))
       end
 
       # Blocks until an event or timeout. Check readiness with a nonblocking
@@ -79,13 +79,13 @@ module SerialPort
       # Number of bytes queued for reading.
       def bytes_available : Int32
         check_open!
-        SerialPort.check_count! LibSerialPort.input_waiting(self)
+        SerialPort.check! LibSerialPort.input_waiting(self)
       end
 
       # Number of bytes queued for transmission.
       def bytes_to_write : Int32
         check_open!
-        SerialPort.check_count! LibSerialPort.output_waiting(self)
+        SerialPort.check! LibSerialPort.output_waiting(self)
       end
 
       # Discards queued data in the selected buffers without transmitting it.

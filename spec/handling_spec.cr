@@ -200,7 +200,7 @@ describe SerialPort do
       log.backend = BrokenBackend.new
       log.level = :debug
       SerialPort.check!(SerialPort::ReturnCode::Ok)
-      expect_raises(SerialPort::InvalidArgumentError) { SerialPort.check_count!(-1) }
+      expect_raises(SerialPort::InvalidArgumentError) { SerialPort.check!(-1) }
       original = Exception.new("read failed")
       failure = expect_raises(Exception) do
         DisconnectedPort.open("test") { raise original }

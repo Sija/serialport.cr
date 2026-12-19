@@ -34,17 +34,17 @@ describe SerialPort do
     error.os_error_code.should eq(5)
     error.return_code.should eq(SerialPort::ReturnCode::ErrFail)
     [-1, -3, -4, -99].each do |code|
-      failure = expect_raises(SerialPort::NativeError) { SerialPort.check_count!(code) }
+      failure = expect_raises(SerialPort::NativeError) { SerialPort.check!(code) }
       failure.message.should eq(failure.to_s)
       failure.message.should_not be_nil
     end
   end
 
   it "distinguishes counts from error codes" do
-    SerialPort.check_count!(123).should eq(123)
-    expect_raises(SerialPort::MemoryAllocationError) { SerialPort.check_count!(-3) }
-    expect_raises(SerialPort::NotSupportedError) { SerialPort.check_count!(-4) }
-    error = expect_raises(SerialPort::NativeError) { SerialPort.check_count!(-99) }
+    SerialPort.check!(123).should eq(123)
+    expect_raises(SerialPort::MemoryAllocationError) { SerialPort.check!(-3) }
+    expect_raises(SerialPort::NotSupportedError) { SerialPort.check!(-4) }
+    error = expect_raises(SerialPort::NativeError) { SerialPort.check!(-99) }
     error.return_code.value.should eq(-99)
   end
 end
