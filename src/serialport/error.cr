@@ -37,6 +37,21 @@ module SerialPort
   class NativeError < Error
     getter return_code : ReturnCode
 
+    protected def self.from_return_code(rc : ReturnCode) : NativeError
+      case rc
+      when .err_arg?
+        InvalidArgumentError.new
+      when .err_supp?
+        NotSupportedError.new
+      when .err_mem?
+        MemoryAllocationError.new
+      when .err_fail?
+        OSError.from_last_error
+      else
+        NativeError.new(rc)
+      end
+    end
+
     def initialize(@return_code : ReturnCode, message : String = "libserialport error #{return_code.value}")
       super(message)
     end
@@ -62,6 +77,18 @@ module SerialPort
 
   class OSError < NativeError
     getter os_error_code : Int32
+
+    # Capture the OS error immediately after a native failure.
+    protected def self.from_last_error : self
+      code = LibSerialPort.last_error_code
+      ptr = LibSerialPort.last_error_message
+      return new("Unknown OS error", code) if ptr.null?
+      begin
+        new(String.new(ptr), code)
+      ensure
+        LibSerialPort.free_error_message(ptr)
+      end
+    end
 
     def initialize(message : String, @os_error_code : Int32)
       super(ReturnCode::ErrFail, "#{message} (#{os_error_code})")
