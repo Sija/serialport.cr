@@ -78,6 +78,15 @@ module SerialPort
         true
       end
 
+      # Unsets every field in place and returns this configuration.
+      # This does not reset or write to the device.
+      def clear : self
+        {% for field in FIELDS.keys %}
+          self.{{ field.id }} = nil
+        {% end %}
+        self
+      end
+
       # Compares all fields, including unspecified values. Unlike `matches?`,
       # neither configuration acts as a partial expectation.
       def same_settings?(other : Config) : Bool

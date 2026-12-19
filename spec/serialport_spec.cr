@@ -337,6 +337,26 @@ describe SerialPort::Port::Config do
     port.close
   end
 
+  it "clears every field in place and keeps the allocation reusable" do
+    config = SerialPort::Port::Config.new(
+      baud_rate: 9600, data_bits: 8, stop_bits: 1, parity: :none,
+      rts: :on, cts: :ignore, dtr: :on, dsr: :ignore, xon_xoff: :in_out,
+    )
+    ptr = config.to_unsafe
+    config.clear.should be(config)
+    config.empty?.should be_true
+    config.clear.should be(config)
+    config.to_unsafe.should eq(ptr)
+    config.baud_rate = 115200
+    config.same_settings?(SerialPort::Port::Config.new(baud_rate: 115200)).should be_true
+  end
+
+  it "rejects clearing a finalized config" do
+    config = SerialPort::Port::Config.new
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.clear }
+  end
+
   it "clears every explicitly set field with nil and preserves unset fields on copy" do
     config = SerialPort::Port::Config.new
     config.baud_rate = 9600
