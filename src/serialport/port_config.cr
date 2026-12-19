@@ -7,6 +7,20 @@ module SerialPort
       @ptr = ptr
     end
 
+    def dup : self
+      self.class.new.tap do |copy|
+        copy.baudrate = baudrate
+        copy.bits = bits
+        copy.parity = parity
+        copy.stopbits = stopbits
+        copy.rts = rts
+        copy.cts = cts
+        copy.dtr = dtr
+        copy.dsr = dsr
+        copy.xon_xoff = xon_xoff
+      end
+    end
+
     def to_unsafe
       @ptr
     end

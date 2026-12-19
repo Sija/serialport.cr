@@ -32,6 +32,26 @@ describe SerialPort do
 end
 
 describe SerialPort::PortConfig do
+  it "duplicates all settings without sharing the allocation" do
+    original = SerialPort::PortConfig.new
+    original.baudrate = 9600
+    original.bits = 8
+    original.parity = :odd
+    original.stopbits = 2
+    original.flowcontrol = :rtscts
+    original.dtr = :on
+    original.dsr = :ignore
+    original.xon_xoff = :inout
+    copy = original.dup
+    copy.to_unsafe.should_not eq(original.to_unsafe)
+    {% for field in %w(baudrate bits parity stopbits rts cts dtr dsr xon_xoff) %}
+      copy.{{field.id}}.should eq(original.{{field.id}})
+    {% end %}
+    copy.baudrate = 115200
+    original.baudrate.should eq(9600)
+    SerialPort::PortConfig.new.dup.baudrate.should eq(-1)
+  end
+
   it "round trips settings and accepts symbol literals and enums" do
     config = SerialPort::PortConfig.new
     [9600, 115200, 230400].each do |rate|
