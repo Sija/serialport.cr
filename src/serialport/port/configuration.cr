@@ -56,12 +56,12 @@ module SerialPort
 
     # Keep typed keyword arguments for symbol auto-casting, then forward the
     # settings as one named tuple without constructing a native config.
-    private macro def_config_update(name, &block)
+    private macro def_config_update(name, *, flow_control = false, &block)
       def {{ name.id }}(*,
         {% for field, definition in Config::FIELDS %}
           {{ field.id }} : {{ definition[:type] }}? = nil,
         {% end %}
-        {% if name == :configure %}
+        {% if flow_control %}
           flow_control : FlowControl? = nil,
         {% end %}
       ) : Nil
@@ -77,7 +77,7 @@ module SerialPort
 
     # Applies non-nil settings to a fresh snapshot. A flow-control preset cannot
     # be combined with individual handshake settings. Empty updates skip I/O.
-    def_config_update :configure do |settings|
+    def_config_update :configure, flow_control: true do |settings|
       if flow_control && (rts || cts || dtr || dsr || xon_xoff)
         raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
       end
