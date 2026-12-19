@@ -113,14 +113,15 @@ module SerialPort
       # Compares all fields, including unspecified values. Unlike `matches?`,
       # neither configuration acts as a partial expectation.
       def same_settings?(other : Config) : Bool
-        settings_match?(other, exact: true)
+        check_usable!
+        same?(other) || settings_match?(other, exact: true)
       end
 
       # Whether every setting specified in *expected* equals this configuration's
       # corresponding value. An empty expectation matches any usable configuration.
       def matches?(expected : Config) : Bool
         check_usable!
-        settings_match?(expected, exact: false)
+        same?(expected) || settings_match?(expected, exact: false)
       end
 
       # Compares only non-nil expectations without allocating a second config.

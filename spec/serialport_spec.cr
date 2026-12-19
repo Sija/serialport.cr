@@ -173,6 +173,18 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { copy.same_settings?(config) }
   end
 
+  it "recognizes itself without reading settings but rejects finalized comparisons" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
+    reads = [] of Symbol
+    config.read_trace = reads
+    config.same_settings?(config).should be_true
+    config.matches?(config).should be_true
+    reads.should be_empty
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.same_settings?(config) }
+    expect_raises(SerialPort::ClosedError) { config.matches?(config) }
+  end
+
   it "stops reading both configs at the first mismatch and skips unspecified expectations" do
     actual = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none, xon_xoff: :disabled)
     expected = actual.with(baud_rate: 4800, parity: :odd)
