@@ -4,6 +4,17 @@ private def loopback_name : String
   ENV["SERIALPORT_LOOPBACK"]? || pending!("Set SERIALPORT_LOOPBACK to a TX/RX loopback device")
 end
 
+private def prepare_transfer(port : SerialPort::Port)
+  port.configure do |config|
+    config.baudrate = 115200
+    config.bits = 8
+    config.parity = :none
+    config.stopbits = 1
+    config.flowcontrol = :none
+  end
+  port.flush
+end
+
 describe "serial loopback" do
   it "closes after exceptions and can reopen the same port" do
     name = loopback_name
@@ -50,16 +61,26 @@ describe "serial loopback" do
     end
   end
 
+  it "receives successive bytes through one native event registration" do
+    SerialPort::Port.open(loopback_name) do |port|
+      prepare_transfer(port)
+      buffer = Bytes.new(1)
+      SerialPort::EventSet.open do |events|
+        events.add(port, :rxready)
+        Bytes[0x00, 0x55, 0xff].each do |byte|
+          port.blocking_write(Bytes[byte], 1.second).should eq(1)
+          events.wait(1.second)
+          port.nonblocking_read(buffer).should eq(1)
+          buffer[0].should eq(byte)
+        end
+      end
+      port.opened?.should be_true
+    end
+  end
+
   it "waits for input and handles partial and binary transfers" do
     SerialPort::Port.open(loopback_name) do |port|
-      port.configure do |config|
-        config.baudrate = 115200
-        config.bits = 8
-        config.parity = :none
-        config.stopbits = 1
-        config.flowcontrol = :none
-      end
-      port.flush
+      prepare_transfer(port)
       port.blocking_write(Bytes[1, 0, 2], 1.second).should eq(3)
       port.wait(:rxready, 1.second)
       port.input_waiting.should be > 0
