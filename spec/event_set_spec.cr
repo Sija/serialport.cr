@@ -17,6 +17,8 @@ describe SerialPort::EventSet do
       set.size.should eq(0)
       set.includes?(first).should be_false
       set.events_for(first).should be_nil
+      set[first]?.should be_nil
+      expect_raises(KeyError) { set[first] }
 
       set.add(first, mask).add(second, :tx_ready).should be(set)
       set.size.should eq(2)
@@ -27,6 +29,11 @@ describe SerialPort::EventSet do
       set.events_for(first).should eq(mask)
       set.events_for(second).should eq(SerialPort::Event::TxReady)
       set.events_for(missing).should be_nil
+      set[first].should eq(mask)
+      set[first]?.should eq(mask)
+      set[second].should eq(SerialPort::Event::TxReady)
+      set[missing]?.should be_nil
+      expect_raises(KeyError) { set[missing] }
 
       expect_raises(ArgumentError) { set.add(first, :tx_ready) }
       set.events_for(first).should eq(mask)
@@ -37,13 +44,15 @@ describe SerialPort::EventSet do
       set.empty?.should be_true
       set.includes?(first).should be_false
       set.events_for(first).should be_nil
+      set[first]?.should be_nil
+      expect_raises(KeyError) { set[first] }
     end
     first.close
     second.close
   end
 
   it "invalidates stale registrations even when an earlier match exists" do
-    {% for method in %w[size empty? includes? events_for] %}
+    {% for method in %w[size empty? includes? events_for []? []] %}
       first, second = TestPort.new, TestPort.new
       first.open
       second.open
@@ -53,7 +62,7 @@ describe SerialPort::EventSet do
         second.close
         second.open
         expect_raises(SerialPort::ClosedError) do
-          {% if %w[includes? events_for].includes?(method) %}
+          {% if %w[includes? events_for []? []].includes?(method) %}
             set.{{ method.id }}(first)
           {% else %}
             set.{{ method.id }}

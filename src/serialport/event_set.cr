@@ -53,15 +53,27 @@ module SerialPort
     # Whether this exact port object is registered. A stale registration
     # anywhere in the set closes the set and raises `ClosedError`.
     def includes?(port : Port) : Bool
-      !events_for(port).nil?
+      !self[port]?.nil?
     end
 
     # The registered event mask for this exact port object, or `nil` if it is
     # absent or the set is closed. A stale registration closes the entire set
     # and raises `ClosedError`.
     def events_for(port : Port) : Event?
+      self[port]?
+    end
+
+    # Returns the registered event mask, or `nil` for an absent port or
+    # closed set. A stale registration closes the set and raises `ClosedError`.
+    def []?(port : Port) : Event?
       return if closed?
       validate_registrations!(port).try(&.events)
+    end
+
+    # Returns the registered event mask, or raises `KeyError` for an absent
+    # port or closed set. A stale registration raises `ClosedError` instead.
+    def [](port : Port) : Event
+      self[port]? || raise KeyError.new("Port is not registered")
     end
 
     # Yields registered ports and their masks in insertion order, not
