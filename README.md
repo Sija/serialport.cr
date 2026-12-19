@@ -248,7 +248,14 @@ end
 
 Use `defaults.merge(overrides)` to build an independent configuration or
 `defaults.merge!(overrides)` to update and return `defaults` in place.
-Only specified settings in `overrides` replace existing values.
+Both methods also accept typed keywords directly, without allocating an
+intermediate configuration. Omitted and `nil` fields leave existing settings
+unchanged. This differs from `with`, where an explicit `nil` clears the field.
+
+```crystal
+fast = defaults.merge(baud_rate: 115200, parity: nil) # Keeps the original parity
+fast.merge!(parity: :even, stop_bits: 2)             # Updates fast in place
+```
 
 Pass a block to `merge` or `merge!` to resolve fields specified by both inputs.
 Return a value of the field's type or `nil` to clear it. Both methods snapshot
@@ -282,8 +289,8 @@ from the configuration; it does not reset that setting on the device.
 | --- | --- | --- | --- | --- |
 | `Config.new` | New configuration | New config | Unspecified | Unspecified |
 | `config.with` | Independent copy | Edited copy | Copied | Cleared in copy |
-| `config.merge(other)` | Independent copy | Merged copy | Copied | Ignored in `other` |
-| `config.merge!(other)` | Receiver | Receiver | Preserved | Ignored in `other` |
+| `config.merge` | Independent copy | Merged copy | Copied | Ignored |
+| `config.merge!` | Receiver | Receiver | Preserved | Ignored |
 | `port.configure` | Device via snapshot | `nil` | Preserved | Ignored |
 | `port.update_config` | Specified device settings | `nil` | Not written | Ignored |
 | `port.with_config` | Device for the block | Block result | Preserved | Ignored |
