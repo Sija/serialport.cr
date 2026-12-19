@@ -1,5 +1,7 @@
 module SerialPort
   class PortConfig
+    include ConfigurationSymbols
+
     @ptr : LibSerialPort::PortConfig*
 
     def initialize
@@ -29,8 +31,7 @@ module SerialPort
       parity
     end
 
-    def parity=(parity : Symbol) : Void
-      parity = LibSerialPort::Parity.parse(parity.to_s)
+    def parity=(parity : LibSerialPort::Parity) : Void
       SerialPort.check! LibSerialPort.set_config_parity(self, parity)
     end
 
@@ -57,8 +58,7 @@ module SerialPort
       rts
     end
 
-    def rts=(rts : Symbol) : Void
-      rts = LibSerialPort::RTS.parse(rts.to_s)
+    def rts=(rts : LibSerialPort::RTS) : Void
       SerialPort.check! LibSerialPort.set_config_rts(self, rts)
     end
 
@@ -67,8 +67,7 @@ module SerialPort
       cts
     end
 
-    def cts=(cts : Symbol) : Void
-      cts = LibSerialPort::CTS.parse(cts.to_s)
+    def cts=(cts : LibSerialPort::CTS) : Void
       SerialPort.check! LibSerialPort.set_config_cts(self, cts)
     end
 
@@ -77,8 +76,7 @@ module SerialPort
       dtr
     end
 
-    def dtr=(dtr : Symbol) : Void
-      dtr = LibSerialPort::DTR.parse(dtr.to_s)
+    def dtr=(dtr : LibSerialPort::DTR) : Void
       SerialPort.check! LibSerialPort.set_config_dtr(self, dtr)
     end
 
@@ -87,8 +85,7 @@ module SerialPort
       dsr
     end
 
-    def dsr=(dsr : Symbol) : Void
-      dsr = LibSerialPort::DSR.parse(dsr.to_s)
+    def dsr=(dsr : LibSerialPort::DSR) : Void
       SerialPort.check! LibSerialPort.set_config_dsr(self, dsr)
     end
 
@@ -97,13 +94,11 @@ module SerialPort
       xon_xoff
     end
 
-    def xon_xoff=(xon_xoff : Symbol) : Void
-      xon_xoff = LibSerialPort::XonXoff.parse(xon_xoff.to_s)
+    def xon_xoff=(xon_xoff : LibSerialPort::XonXoff) : Void
       SerialPort.check! LibSerialPort.set_config_xon_xoff(self, xon_xoff)
     end
 
-    def flowcontrol=(flowcontrol : Symbol) : Void
-      flowcontrol = LibSerialPort::FlowControl.parse(flowcontrol.to_s)
+    def flowcontrol=(flowcontrol : LibSerialPort::FlowControl) : Void
       SerialPort.check! LibSerialPort.set_config_flowcontrol(self, flowcontrol)
     end
   end

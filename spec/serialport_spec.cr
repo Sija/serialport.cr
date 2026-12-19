@@ -30,3 +30,24 @@ describe SerialPort do
     error.rc.value.should eq(-99)
   end
 end
+
+describe SerialPort::PortConfig do
+  it "round trips settings and accepts symbols and enums" do
+    config = SerialPort::PortConfig.new
+    [9600, 115200, 230400].each do |rate|
+      config.baudrate = rate
+      config.baudrate.should eq(rate)
+    end
+    config.bits = 8
+    config.bits.should eq(8)
+    config.stopbits = 1
+    config.stopbits.should eq(1)
+    config.parity = :even
+    config.parity.should eq(LibSerialPort::Parity::EVEN)
+    config.parity = LibSerialPort::Parity::ODD
+    config.parity.should eq(LibSerialPort::Parity::ODD)
+    config.flowcontrol = :rtscts
+    config.rts.should eq(LibSerialPort::RTS::FLOWCONTROL)
+    config.cts.should eq(LibSerialPort::CTS::FLOWCONTROL)
+  end
+end
