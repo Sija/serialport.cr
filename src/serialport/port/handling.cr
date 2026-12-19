@@ -32,6 +32,9 @@ module SerialPort
 
       @state = State::Closed
 
+      # :nodoc:
+      getter open_generation = 0_u64
+
       def opened? : Bool
         @state.open?
       end
@@ -66,6 +69,7 @@ module SerialPort
         check_usable!
         SerialPort.check! native_open(mode)
         @state = State::Open
+        @open_generation &+= 1
         true
       end
 

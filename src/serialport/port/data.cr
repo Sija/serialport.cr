@@ -45,9 +45,7 @@ module SerialPort
       # Blocks until an event or timeout. Check readiness with a nonblocking
       # operation afterwards because the native API does not distinguish them.
       def wait(events : LibSerialPort::Event, timeout : Time::Span = Time::Span::ZERO) : Void
-        if events.none? || !LibSerialPort::Event::All.includes?(events)
-          raise ::ArgumentError.new("Invalid event selection")
-        end
+        EventSet.validate_events!(events)
         ms = Timeout.wait_milliseconds(timeout)
         check_usable!
         raise ArgumentError.new if closed?
