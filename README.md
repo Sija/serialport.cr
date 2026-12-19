@@ -38,7 +38,7 @@ dependencies:
 ```crystal
 require "serialport"
 
-SerialPort::Port.list.each { |port| puts port.name }
+SerialPort::Port.each { |port| puts port.name }
 
 SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
   port.configure do |config|

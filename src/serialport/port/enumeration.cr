@@ -1,15 +1,20 @@
 module SerialPort
   class Port
     def self.list : Array(Port)
+      ports = [] of Port
+      each { |port| ports << port }
+      ports
+    end
+
+    # Yields independent, closed ports. The native list is released on early exit.
+    def self.each(& : Port ->) : Nil
       SerialPort.check! LibSerialPort.list_ports(out list)
       begin
-        ports = [] of Port
         i = 0
         while port = list[i]
-          ports << new(port)
+          yield new(port)
           i += 1
         end
-        ports
       ensure
         LibSerialPort.free_port_list(list)
       end

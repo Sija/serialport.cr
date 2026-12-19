@@ -1,8 +1,13 @@
 module SerialPort
   class Port
+    # Opens a port. The caller is responsible for closing it.
+    def self.open(name : String, mode : LibSerialPort::Mode = :read_write) : self
+      new(name).tap(&.open(mode))
+    end
+
+    # Returns the block result and closes the port even if the block raises.
     def self.open(name : String, mode : LibSerialPort::Mode = :read_write, &)
-      port = new(name)
-      port.open(mode)
+      port = open(name, mode)
       failed = false
       begin
         yield port
@@ -38,7 +43,7 @@ module SerialPort
       # :nodoc:
       getter open_generation = 0_u64
 
-      def opened? : Bool
+      def open? : Bool
         @state.open?
       end
 
@@ -55,7 +60,7 @@ module SerialPort
 
       # :nodoc:
       def same_connection?(generation : UInt64) : Bool
-        opened? && open_generation == generation
+        open? && open_generation == generation
       end
 
       private def check_usable!
@@ -74,22 +79,22 @@ module SerialPort
       # :nodoc:
       def finalize
         return if @state.finalized?
-        was_open = opened?
+        was_open = open?
         @state = State::Finalized
         native_close if was_open
         LibSerialPort.free_port(@ptr) unless @ptr.null?
         @ptr = Pointer(LibSerialPort::Port).null
       end
 
-      def closed?
-        !opened?
+      def closed? : Bool
+        !open?
       end
 
-      def open(mode : LibSerialPort::Mode) : Bool
+      def open(mode : LibSerialPort::Mode = :read_write) : Bool
         if mode.none? || !LibSerialPort::Mode::All.includes?(mode)
           raise ::ArgumentError.new("Invalid port mode")
         end
-        return false if opened?
+        return false if open?
         check_usable!
         SerialPort.check! native_open(mode)
         @state = State::Open

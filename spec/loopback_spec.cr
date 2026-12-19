@@ -106,7 +106,7 @@ describe "serial loopback" do
           buffer[0].should eq(byte)
         end
       end
-      port.opened?.should be_true
+      port.open?.should be_true
     end
   end
 

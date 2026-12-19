@@ -1,11 +1,44 @@
 require "./spec_helper"
 
+private class NamedTestPort < TestPort
+  getter mode : LibSerialPort::Mode?
+
+  def initialize(name : String)
+    super()
+  end
+
+  private def native_open(mode)
+    @mode = mode
+    super
+  end
+end
+
 describe SerialPort::Port do
+  it "opens with or without a block and defaults to read/write mode" do
+    port = NamedTestPort.open("test")
+    port.open?.should be_true
+    port.mode.should eq(LibSerialPort::Mode::READ_WRITE)
+    port.close.should be_true
+    port.open.should be_true
+    port.close
+
+    result = NamedTestPort.open("test", :read) do |opened|
+      opened.mode.should eq(LibSerialPort::Mode::READ)
+      opened
+    end
+    result.closed?.should be_true
+  end
+
+  it "allows a copied port to escape early enumeration" do
+    first = SerialPort::Port.each { |port| break port }
+    first.try(&.name.should_not be_empty)
+  end
+
   it "retires a failed handle without retrying close or permitting stale I/O" do
     port = DisconnectedPort.new("test")
     port.open(:read_write)
     expect_raises(SerialPort::OSError) { port.close }
-    port.opened?.should be_false
+    port.open?.should be_false
     port.retired?.should be_true
     port.close.should be_false
     expect_raises(SerialPort::ClosedError) { port.open(:read_write) }
