@@ -2,7 +2,7 @@ require "./spec_helper"
 
 describe SerialPort::Failure do
   it "rescues serial, transfer and deadline failures without catching unrelated errors" do
-    {SerialPort::ClosedError.new, SerialPort::TransferTimeoutError.new(:read, 0, 4), SerialPort::IncompleteTransferError.new(:write, 1, 2), SerialPort::DeadlineExceededError.new("Deadline exceeded")}.each do |error|
+    {SerialPort::ClosedError.new, SerialPort::TransferTimeoutError.new(:read, 0, 4), SerialPort::IncompleteTransferError.new(:write, 1, 2), SerialPort::DeadlineExceededError.new(1.second, 2.seconds)}.each do |error|
       caught = begin
         raise error
       rescue ex : SerialPort::Failure
@@ -17,6 +17,25 @@ describe SerialPort::Failure do
     rescue ex
       ex.should be(error)
     end
+  end
+end
+
+describe SerialPort::DeadlineExceededError do
+  it "captures a budget and elapsed duration without transfer progress" do
+    error = SerialPort::DeadlineExceededError.new(duration: 1.second, elapsed: 2.seconds)
+    error.duration.should eq(1.second)
+    error.elapsed.should eq(2.seconds)
+    error.message.should eq("Deadline exceeded")
+    error.should be_a(IO::TimeoutError)
+    error.should_not be_a(SerialPort::TransferFailure)
+  end
+
+  it "rejects timing metadata inconsistent with an expired budget" do
+    expect_raises(ArgumentError) { SerialPort::DeadlineExceededError.new(Time::Span::ZERO, 1.second) }
+    expect_raises(ArgumentError) { SerialPort::DeadlineExceededError.new(-1.second, 1.second) }
+    expect_raises(ArgumentError) { SerialPort::DeadlineExceededError.new(1.second, -1.second) }
+    expect_raises(ArgumentError) { SerialPort::DeadlineExceededError.new(1.second, 1.millisecond) }
+    SerialPort::DeadlineExceededError.new(1.second, 1.second).elapsed.should eq(1.second)
   end
 end
 

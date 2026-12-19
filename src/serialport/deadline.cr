@@ -20,7 +20,8 @@ module SerialPort
 
     # Returns the positive time left, or raises `DeadlineExceededError` on expiration.
     def remaining : Time::Span
-      remaining? || raise DeadlineExceededError.new("Deadline exceeded")
+      elapsed = self.elapsed
+      positive_remaining(elapsed) || raise DeadlineExceededError.new(duration, elapsed)
     end
 
     # Returns the lesser of the remaining budget and a positive per-operation
@@ -34,8 +35,7 @@ module SerialPort
     # For inspection only: use `remaining` when passing a timeout to a serial
     # operation, since a nil timeout means waiting indefinitely.
     def remaining? : Time::Span?
-      duration = @duration - elapsed
-      duration if duration.positive?
+      positive_remaining(elapsed)
     end
 
     # Returns the limited time left, or nil on expiration.
@@ -48,6 +48,11 @@ module SerialPort
     # Whether the time budget has expired.
     def expired? : Bool
       remaining?.nil?
+    end
+
+    private def positive_remaining(elapsed : Time::Span) : Time::Span?
+      left = duration - elapsed
+      left if left.positive?
     end
 
     private def check_limit!(max : Time::Span) : Nil

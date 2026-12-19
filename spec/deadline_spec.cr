@@ -84,6 +84,36 @@ describe SerialPort::Deadline do
     remaining.should be >= duration - before.elapsed
   end
 
+  it "captures immutable timing metadata when the shared budget expires" do
+    duration = 1.nanosecond
+    deadline = SerialPort::Deadline.new(duration)
+    while deadline.elapsed < duration
+      Fiber.yield
+    end
+
+    before = deadline.elapsed
+    error = expect_raises(SerialPort::DeadlineExceededError, "Deadline exceeded") do
+      deadline.remaining
+    end
+    error.duration.should eq(duration)
+    error.elapsed.should be >= before
+    error.elapsed.should be <= deadline.elapsed
+
+    captured = error.elapsed
+    while deadline.elapsed <= captured
+      Fiber.yield
+    end
+    error.elapsed.should eq(captured)
+
+    before = deadline.elapsed
+    capped_error = expect_raises(SerialPort::DeadlineExceededError) do
+      deadline.remaining(max: 1.second)
+    end
+    capped_error.duration.should eq(duration)
+    capped_error.elapsed.should be >= before
+    capped_error.elapsed.should be <= deadline.elapsed
+  end
+
   it "never supplies zero or an indefinite timeout after expiration" do
     duration = 1.nanosecond
     deadline = SerialPort::Deadline.new(duration)
