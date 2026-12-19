@@ -103,6 +103,33 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { original.with(**copy.to_named_tuple) }
   end
 
+  it "applies keyword overrides before yielding and returns that same copy" do
+    original = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    reads = [] of Symbol
+    original.read_trace = reads
+    edited = nil
+    variant = original.with(baud_rate: 115200, parity: nil, rts: :off) do |copy|
+      edited = copy
+      copy.matches?(baud_rate: 115200, data_bits: 8, rts: :off).should be_true
+      copy.parity.should be_nil
+      copy.baud_rate = 4800
+    end
+    reads.should eq([:xon_xoff])
+    variant.should be(edited)
+    variant.to_unsafe.should_not eq(original.to_unsafe)
+    variant.baud_rate.should eq(4800)
+    original.matches?(baud_rate: 9600, parity: :odd).should be_true
+    original.rts.should be_nil
+  end
+
+  it "rejects invalid overrides or a finalized source before yielding a copy" do
+    original = SerialPort::Port::Config.new
+    expect_raises(ArgumentError) { original.with(parity: :invalid) { fail "yielded" } }
+    values = original.to_named_tuple
+    original.finalize
+    expect_raises(SerialPort::ClosedError) { original.with(**values) { fail "yielded" } }
+  end
+
   it "edits an independent copy in assignment order and returns it" do
     original = SerialPort::Port::Config.new(baud_rate: 9600)
     original.flow_control = :rts_cts

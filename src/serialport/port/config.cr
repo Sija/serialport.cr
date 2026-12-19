@@ -163,9 +163,9 @@ module SerialPort
         self.class.new(**settings)
       end
 
-      # Yields an independent copy for editing and returns the copy.
-      def with(& : self ->) : self
-        dup.tap { |copy| yield copy }
+      # Applies keyword overrides first, then yields and returns the independent copy.
+      def_config_keywords :with, self, preserve: true, scoped: true do |settings|
+        self.with(**settings).tap { |copy| yield copy }
       end
 
       # Returns an independent copy with specified settings from *other* taking precedence.
