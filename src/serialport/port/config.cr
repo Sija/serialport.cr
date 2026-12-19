@@ -14,7 +14,8 @@ module SerialPort
         cts:       {type: CTS, unset: CTS::Invalid},
         dtr:       {type: DTR, unset: DTR::Invalid},
         dsr:       {type: DSR, unset: DSR::Invalid},
-        xon_xoff:  {type: XonXoff, unset: XonXoff::Invalid},
+        # libserialport 0.1.1 leaves XON/XOFF uninitialized on allocation.
+        xon_xoff: {type: XonXoff, unset: XonXoff::Invalid, initialize_unset: true},
       }
 
       {% begin %}
@@ -28,10 +29,9 @@ module SerialPort
           SerialPort.check! LibSerialPort.new_config(out ptr)
           @ptr = ptr
           begin
-            # libserialport 0.1.1 leaves XON/XOFF uninitialized on allocation.
-            {% for field in FIELDS.keys %}
-              {% if field.id == "xon_xoff" %}
-                self.xon_xoff = xon_xoff
+            {% for field, definition in FIELDS %}
+              {% if definition[:initialize_unset] %}
+                self.{{ field.id }} = {{ field.id }}
               {% else %}
                 self.{{ field.id }} = {{ field.id }} if {{ field.id }}
               {% end %}
