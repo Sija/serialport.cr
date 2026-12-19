@@ -65,7 +65,7 @@ end
 | Read immediately into a buffer or collect queued input | `read_nonblock`, `read_available` |
 | Wait for any input or collect up to a requested size | `read_some`, `read_up_to` |
 | Exchange a single byte | `read_byte`, `read_byte?`, `read_byte_nonblock`, `write_byte` |
-| Exchange fixed-width numbers with explicit byte order | `read_bytes`, `write_bytes` |
+| Exchange fixed-width numbers with explicit byte order | `read_bytes`, `read_bytes?`, `write_bytes` |
 | Require an exact transfer | `read_fully`, `write_fully` |
 | Accept a partial write | `write_up_to`, `write_nonblock` |
 | Wait for transmission or discard queued bytes | `drain`, `discard` |
@@ -418,7 +418,7 @@ to inspect progress for both timeouts and incomplete indefinite transfers.
 Use `error.read?` or `error.write?` to identify the operation. `transferred`,
 `expected` and `remaining` count bytes, not characters. Received bytes remain in the
 buffer, and writes may have partially succeeded. When the port owns the
-destination (`read_fully(count)`, `read_bytes` or `read_byte`), `error.partial`
+destination (allocating or typed reads), `error.partial`
 contains just the received bytes. It is empty if nothing arrived, including
 on a single-byte timeout. For writes and reads into caller-provided buffers,
 it is `nil`. Use `error.progress?` to check whether any bytes were transferred.
@@ -507,6 +507,18 @@ end
 Each transfer has its own one-second timeout, not a shared deadline for
 the exchange. A short typed read raises before decoding. Its `partial`
 contains the bytes received in wire order, not a decoded number.
+
+If a missing reply is expected, use `read_bytes?`. It returns `nil` only
+when a finite timeout expires **before the first byte**. For a two-byte
+value, receiving just one byte still raises `SerialPort::TransferTimeoutError`
+with that byte in `partial`. A short indefinite read raises
+`SerialPort::IncompleteTransferError`, and native errors still propagate.
+
+```crystal
+if id = port.read_bytes?(UInt16, IO::ByteFormat::LittleEndian, timeout: 500.milliseconds)
+  puts "Received record #{id}"
+end
+```
 
 #### Structured packets
 
