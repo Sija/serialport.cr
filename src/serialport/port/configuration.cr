@@ -5,6 +5,7 @@ module SerialPort
     module Configuration
       # A fresh snapshot. Changes take effect only when explicitly saved.
       def config : PortConfig
+        check_open!
         config = PortConfig.new
         SerialPort.check! LibSerialPort.get_config(self, config)
         config

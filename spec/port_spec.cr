@@ -171,6 +171,13 @@ end
 {% end %}
 
 describe SerialPort::Port do
+  it "rejects snapshot reads on closed and retired ports" do
+    port = TestPort.new
+    expect_raises(SerialPort::ArgumentError) { port.config }
+    port.finalize
+    expect_raises(SerialPort::ClosedError) { port.config }
+  end
+
   it "rejects empty and NUL-containing port names before native lookup" do
     expect_raises(ArgumentError, "Empty") { SerialPort::Port.new("") }
     expect_raises(ArgumentError, "NUL") { SerialPort::Port.new("/dev/null\0ignored") }
