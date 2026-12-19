@@ -42,11 +42,11 @@ SerialPort::Port.each { |port| puts port.name }
 
 SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
   port.configure do |config|
-    config.baudrate = 115200
-    config.bits = 8
+    config.baud_rate = 115200
+    config.data_bits = 8
     config.parity = :none
-    config.stopbits = 1
-    config.flowcontrol = :none
+    config.stop_bits = 1
+    config.flow_control = :none
   end
 
   buffer = Bytes.new(1024)
@@ -60,33 +60,33 @@ missing descriptions, USB metadata and Bluetooth addresses return `nil`.
 
 ### Configuration
 
-Direct setters such as `port.baudrate = 9600` take effect immediately.
+Direct setters such as `port.baud_rate = 9600` take effect immediately.
 Use `configure` for several changes. It reads a fresh snapshot and applies it
 once if the block completes normally.
 
 Each `port.config` call reads a fresh snapshot. Reuse it to inspect several
-settings. Calling `port.save(snapshot)` applies the whole snapshot and can
+settings. Calling `port.apply_config(snapshot)` applies the whole snapshot and can
 overwrite changes made since it was read.
 
 Crystal auto-casts symbol literals such as `config.parity = :even`. For a
-runtime symbol, use `config.parity = LibSerialPort::Parity.parse(value.to_s)`.
+runtime symbol, use `config.parity = SerialPort::Parity.parse(value.to_s)`.
 
-Inside `configure`, edit the yielded snapshot. Direct port setters, `save`,
+Inside `configure`, edit the yielded snapshot. Direct port setters, `apply_config`,
 and nested `configure` or `update_config` calls on that port raise
 `SerialPort::ConfigurationConflictError` before writing. Otherwise the
 outer snapshot could silently overwrite the intervening change. This guard
 only applies while editing a full snapshot. Independent partial updates may
 nest, and the last save wins for fields assigned by both updates.
 
-Use `port.update_config { |changes| changes.baudrate = 115200 }` for independent
+Use `port.update_config { |changes| changes.baud_rate = 115200 }` for independent
 settings. This skips fetching a separate snapshot. The native save may still
 read the device. Unassigned fields contain ignore values such as `-1` for
 baud rate.
 
-For a flow-control preset, use `port.flowcontrol = :none` or
-`port.configure { |config| config.flowcontrol = :none }`. Switching away
+For a flow-control preset, use `port.flow_control = :none` or
+`port.configure { |config| config.flow_control = :none }`. Switching away
 from hardware handshaking depends on the existing RTS and DTR settings.
-A partial update with `flowcontrol = :none` can leave those lines unchanged.
+A partial update with `flow_control = :none` can leave those lines unchanged.
 Use individual line setters in a partial update when you know the desired
 state of each line. Read `rts`, `cts`, `dtr`, `dsr` and `xon_xoff` individually
 to inspect the active flow control settings.
@@ -119,9 +119,9 @@ other fibers need to run on that thread.
 
 ### Waiting for events
 
-Use `port.wait(:rxready, timeout: 1.second)` before `port.nonblocking_read(buffer)`
-to avoid repeatedly polling an idle port. You can also wait for `:txready` or
-combine flags such as `LibSerialPort::Event::RXREADY | LibSerialPort::Event::ERROR`.
+Use `port.wait(:rx_ready, timeout: 1.second)` before `port.nonblocking_read(buffer)`
+to avoid repeatedly polling an idle port. You can also wait for `:tx_ready` or
+combine flags such as `SerialPort::Event::RxReady | SerialPort::Event::Error`.
 The native wait blocks the calling thread and returns on either an event or
 a timeout. Always check the subsequent operation’s result. A zero timeout
 waits indefinitely. On Windows, receive and error events share a handle,
@@ -132,7 +132,7 @@ each port until the set closes. Combine flags in one registration per port.
 
 ```crystal
 SerialPort::EventSet.open do |events|
-  events.add(port, :rxready)
+  events.add(port, :rx_ready)
   buffer = Bytes.new(1024)
   10.times do
     events.wait(100.milliseconds)

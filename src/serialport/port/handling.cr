@@ -1,12 +1,12 @@
 module SerialPort
   class Port
     # Opens a port. The caller is responsible for closing it.
-    def self.open(name : String, mode : LibSerialPort::Mode = :read_write) : self
+    def self.open(name : String, mode : Mode = :read_write) : self
       new(name).tap(&.open(mode))
     end
 
     # Returns the block result and closes the port even if the block raises.
-    def self.open(name : String, mode : LibSerialPort::Mode = :read_write, &)
+    def self.open(name : String, mode : Mode = :read_write, &)
       port = open(name, mode)
       failed = false
       begin
@@ -90,8 +90,8 @@ module SerialPort
         !open?
       end
 
-      def open(mode : LibSerialPort::Mode = :read_write) : Bool
-        if mode.none? || !LibSerialPort::Mode::All.includes?(mode)
+      def open(mode : Mode = :read_write) : Bool
+        if mode.none? || !Mode::All.includes?(mode)
           raise ::ArgumentError.new("Invalid port mode")
         end
         return false if open?

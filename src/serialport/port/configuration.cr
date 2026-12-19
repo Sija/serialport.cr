@@ -1,42 +1,42 @@
-require "../port_config"
+require "./config"
 
 module SerialPort
   class Port
     module Configuration
       @editing_snapshot = false
 
-      # A fresh snapshot. Changes take effect only when explicitly saved.
-      def config : PortConfig
+      # A fresh snapshot. Changes take effect only when explicitly applied.
+      def config : Config
         check_open!
-        config = PortConfig.new
+        config = Config.new
         SerialPort.check! LibSerialPort.get_config(self, config)
         config
       end
 
-      def save(config : PortConfig) : Nil
+      def apply_config(config : Config) : Nil
         check_config_write!
-        SerialPort.check! native_save(config)
+        SerialPort.check! native_apply_config(config)
       end
 
-      private def native_save(config : PortConfig)
+      private def native_apply_config(config : Config)
         LibSerialPort.set_config(self, config)
       end
 
-      def configure(& : PortConfig ->) : Nil
+      def configure(& : Config ->) : Nil
         edit_config(snapshot: true) { |settings| yield settings }
       end
 
       # Only explicitly assigned fields are applied. Unset fields have
       # libserialport's ignore values. Use `configure` for flow-control presets
       # because switching modes depends on the existing RTS and DTR settings.
-      def update_config(& : PortConfig ->) : Nil
+      def update_config(& : Config ->) : Nil
         edit_config(snapshot: false) { |changes| yield changes }
       end
 
-      private def edit_config(*, snapshot : Bool, & : PortConfig ->) : Nil
+      private def edit_config(*, snapshot : Bool, & : Config ->) : Nil
         check_config_write!
         generation = open_generation
-        settings = snapshot ? config : PortConfig.new
+        settings = snapshot ? config : Config.new
         @editing_snapshot = snapshot
         begin
           yield settings
@@ -46,7 +46,7 @@ module SerialPort
         unless same_connection?(generation)
           raise ClosedError.new("Port connection changed while editing configuration")
         end
-        save(settings)
+        apply_config(settings)
       end
 
       private def check_config_write!
@@ -56,16 +56,16 @@ module SerialPort
         end
       end
 
-      {% for field, type in PortConfig::FIELDS %}
-        def {{ field.id }}=({{ field.id }} : {{ type }}) : Nil
+      {% for field, definition in Config::FIELDS %}
+        def {{ field.id }}=({{ field.id }} : {{ definition[0] }}) : Nil
           check_config_write!
-          SerialPort.check! LibSerialPort.set_{{ field.id }}(self, {{ field.id }})
+          SerialPort.check! LibSerialPort.set_{{ definition[1].id }}(self, {{ field.id }})
         end
       {% end %}
 
-      def flowcontrol=(fc : LibSerialPort::FlowControl) : Nil
+      def flow_control=(flow_control : FlowControl) : Nil
         check_config_write!
-        SerialPort.check! LibSerialPort.set_flowcontrol(self, fc)
+        SerialPort.check! LibSerialPort.set_flowcontrol(self, flow_control)
       end
     end
   end

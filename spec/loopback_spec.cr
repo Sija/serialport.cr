@@ -6,11 +6,11 @@ end
 
 private def prepare_transfer(port : SerialPort::Port)
   port.configure do |config|
-    config.baudrate = 115200
-    config.bits = 8
+    config.baud_rate = 115200
+    config.data_bits = 8
     config.parity = :none
-    config.stopbits = 1
-    config.flowcontrol = :none
+    config.stop_bits = 1
+    config.flow_control = :none
   end
   port.flush
 end
@@ -70,24 +70,24 @@ describe "serial loopback" do
   it "keeps snapshots independent and preserves settings across partial updates" do
     SerialPort::Port.open(loopback_name) do |port|
       port.configure do |config|
-        config.baudrate = 9600
-        config.bits = 8
+        config.baud_rate = 9600
+        config.data_bits = 8
         config.parity = :none
-        config.stopbits = 1
-        config.flowcontrol = :none
+        config.stop_bits = 1
+        config.flow_control = :none
       end
-      port.xon_xoff = :inout
+      port.xon_xoff = :in_out
       snapshot = port.config
-      port.baudrate = 115200
-      snapshot.baudrate.should eq(9600)
-      port.config.baudrate.should eq(115200)
-      port.update_config(&.baudrate=(9600))
+      port.baud_rate = 115200
+      snapshot.baud_rate.should eq(9600)
+      port.config.baud_rate.should eq(115200)
+      port.update_config(&.baud_rate=(9600))
       current = port.config
-      current.baudrate.should eq(9600)
-      current.xon_xoff.should eq(LibSerialPort::XonXoff::INOUT)
-      current.bits.should eq(snapshot.bits)
+      current.baud_rate.should eq(9600)
+      current.xon_xoff.should eq(SerialPort::XonXoff::InOut)
+      current.data_bits.should eq(snapshot.data_bits)
       current.parity.should eq(snapshot.parity)
-      current.stopbits.should eq(snapshot.stopbits)
+      current.stop_bits.should eq(snapshot.stop_bits)
     end
   end
 
@@ -96,7 +96,7 @@ describe "serial loopback" do
       prepare_transfer(port)
       buffer = Bytes.new(1)
       SerialPort::EventSet.open do |events|
-        events.add(port, :rxready)
+        events.add(port, :rx_ready)
         Bytes[0x00, 0x55, 0xff].each do |byte|
           port.blocking_write(Bytes[byte], 1.second).should eq(1)
           wait_for_input do |remaining|
@@ -115,7 +115,7 @@ describe "serial loopback" do
       prepare_transfer(port)
       port.blocking_write(Bytes[1, 0, 2], 1.second).should eq(3)
       wait_for_input do |remaining|
-        port.wait(:rxready, remaining)
+        port.wait(:rx_ready, remaining)
         port.input_waiting > 0
       end
       buffer = Bytes.new(8)

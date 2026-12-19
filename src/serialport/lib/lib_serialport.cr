@@ -10,87 +10,87 @@ lib LibSerialPort
 
   @[Flags]
   enum Mode
-    READ       = 1
-    WRITE      = 2
-    READ_WRITE = 3
+    Read      = 1
+    Write     = 2
+    ReadWrite = 3
   end
 
   @[Flags]
   enum Event
-    RXREADY = 1
-    TXREADY = 2
-    ERROR   = 4
+    RxReady = 1
+    TxReady = 2
+    Error   = 4
   end
 
   @[Flags]
   enum Buffer
-    INPUT  = 1
-    OUTPUT = 2
-    BOTH   = 3
+    Input  = 1
+    Output = 2
+    Both   = 3
   end
 
   enum Parity
-    INVALID = -1
-    NONE    =  0
-    ODD     =  1
-    EVEN    =  2
-    MARK    =  3
-    SPACE   =  4
+    Invalid = -1
+    None    =  0
+    Odd     =  1
+    Even    =  2
+    Mark    =  3
+    Space   =  4
   end
 
   enum RTS
-    INVALID     = -1
-    OFF         =  0
-    ON          =  1
-    FLOWCONTROL =  2
+    Invalid     = -1
+    Off         =  0
+    On          =  1
+    FlowControl =  2
   end
 
   enum CTS
-    INVALID     = -1
-    IGNORE      =  0
-    FLOWCONTROL =  1
+    Invalid     = -1
+    Ignore      =  0
+    FlowControl =  1
   end
 
   enum DTR
-    INVALID     = -1
-    OFF         =  0
-    ON          =  1
-    FLOWCONTROL =  2
+    Invalid     = -1
+    Off         =  0
+    On          =  1
+    FlowControl =  2
   end
 
   enum DSR
-    INVALID     = -1
-    IGNORE      =  0
-    FLOWCONTROL =  1
+    Invalid     = -1
+    Ignore      =  0
+    FlowControl =  1
   end
 
   enum XonXoff
-    INVALID  = -1
-    DISABLED =  0
-    IN       =  1
-    OUT      =  2
-    INOUT    =  3
+    Invalid  = -1
+    Disabled =  0
+    In       =  1
+    Out      =  2
+    InOut    =  3
   end
 
   enum FlowControl
-    NONE    = 0
-    XONXOFF = 1
-    RTSCTS  = 2
-    DTRDSR  = 3
+    None    = 0
+    XonXoff = 1
+    RtsCts  = 2
+    DtrDsr  = 3
   end
 
   @[Flags]
   enum Signal
-    CTS = 1
-    DSR = 2
-    DCD = 4
-    RI  = 8
+    Cts = 1
+    Dsr = 2
+    Dcd = 4
+    Ri  = 8
   end
 
   enum Transport
-    NATIVE
-    USB
-    BLUETOOTH
+    Native
+    Usb
+    Bluetooth
   end
 
   type Port = Void

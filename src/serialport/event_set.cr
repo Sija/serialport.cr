@@ -57,15 +57,15 @@ module SerialPort
     end
 
     # :nodoc:
-    def self.validate_events!(events : LibSerialPort::Event) : Nil
-      if events.none? || !LibSerialPort::Event::All.includes?(events)
+    def self.validate_events!(events : Event) : Nil
+      if events.none? || !Event::All.includes?(events)
         raise ::ArgumentError.new("Invalid event selection")
       end
     end
 
     # Registers an open port for one or more events. Combine flags in one
     # registration per port. A native registration failure closes the set.
-    def add(port : Port, events : LibSerialPort::Event) : Nil
+    def add(port : Port, events : Event) : Nil
       validate_registrations!(port)
       EventSet.validate_events!(events)
       port.check_open!

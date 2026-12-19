@@ -1,7 +1,7 @@
 require "./spec_helper"
 
 private class NamedTestPort < TestPort
-  getter mode : LibSerialPort::Mode?
+  getter mode : SerialPort::Mode?
 
   def initialize(name : String)
     super()
@@ -17,13 +17,13 @@ describe SerialPort::Port do
   it "opens with or without a block and defaults to read/write mode" do
     port = NamedTestPort.open("test")
     port.open?.should be_true
-    port.mode.should eq(LibSerialPort::Mode::READ_WRITE)
+    port.mode.should eq(SerialPort::Mode::ReadWrite)
     port.close.should be_true
     port.open.should be_true
     port.close
 
     result = NamedTestPort.open("test", :read) do |opened|
-      opened.mode.should eq(LibSerialPort::Mode::READ)
+      opened.mode.should eq(SerialPort::Mode::Read)
       opened
     end
     result.closed?.should be_true
@@ -46,7 +46,7 @@ describe SerialPort::Port do
     expect_raises(SerialPort::ClosedError) { port.blocking_write("hello") }
     expect_raises(SerialPort::ClosedError) { port.to_unsafe }
     expect_raises(SerialPort::ClosedError) { port.handle }
-    expect_raises(SerialPort::ClosedError) { port.wait(:rxready, 1.millisecond) }
+    expect_raises(SerialPort::ClosedError) { port.wait(:rx_ready, 1.millisecond) }
     port.finalize
     port.close_attempts.should eq(1)
   end

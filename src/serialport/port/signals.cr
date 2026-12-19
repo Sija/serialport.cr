@@ -1,7 +1,7 @@
 module SerialPort
   class Port
     module Signals
-      def signals : LibSerialPort::Signal
+      def signals : Signal
         SerialPort.check! LibSerialPort.get_signals(self, out signal_mask)
         signal_mask
       end

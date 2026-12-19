@@ -45,7 +45,7 @@ module SerialPort
 
       # Blocks until an event or timeout. Check readiness with a nonblocking
       # operation afterwards because the native API does not distinguish them.
-      def wait(events : LibSerialPort::Event, timeout : Time::Span = Time::Span::ZERO) : Nil
+      def wait(events : Event, timeout : Time::Span = Time::Span::ZERO) : Nil
         EventSet.validate_events!(events)
         ms = Timeout.wait_milliseconds(timeout)
         check_open!
@@ -66,8 +66,8 @@ module SerialPort
         SerialPort.check_count! LibSerialPort.output_waiting(self)
       end
 
-      def flush(buffers : LibSerialPort::Buffer = :both) : Nil
-        if buffers.none? || !LibSerialPort::Buffer::All.includes?(buffers)
+      def flush(buffers : Buffer = :both) : Nil
+        if buffers.none? || !Buffer::All.includes?(buffers)
           raise ::ArgumentError.new("Invalid buffer selection")
         end
         SerialPort.check! LibSerialPort.flush(self, buffers)

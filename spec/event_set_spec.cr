@@ -12,7 +12,7 @@ describe SerialPort::EventSet do
     port.open(:read_write)
     RegistrationSet.open do |set|
       set.inspect.should end_with(" registrations=0 closed=false>")
-      set.add(port, :rxready)
+      set.add(port, :rx_ready)
       set.inspect.should end_with(" registrations=1 closed=false>")
       port.finalize
       set.inspect.should end_with(" registrations=1 closed=false>")
@@ -24,9 +24,9 @@ describe SerialPort::EventSet do
   it "rejects a retired port consistently across wait APIs" do
     port = TestPort.new
     port.finalize
-    expect_raises(SerialPort::ClosedError) { port.wait(:rxready, 1.millisecond) }
+    expect_raises(SerialPort::ClosedError) { port.wait(:rx_ready, 1.millisecond) }
     SerialPort::EventSet.open do |set|
-      expect_raises(SerialPort::ClosedError) { set.add(port, :rxready) }
+      expect_raises(SerialPort::ClosedError) { set.add(port, :rx_ready) }
     end
   end
 
@@ -34,7 +34,7 @@ describe SerialPort::EventSet do
     port = DisconnectedPort.new("test")
     port.open(:read_write)
     RegistrationSet.open do |set|
-      set.add(port, :rxready)
+      set.add(port, :rx_ready)
       expect_raises(SerialPort::OSError) { port.close }
       expect_raises(SerialPort::ClosedError) { set.wait(1.millisecond) }
       set.closed?.should be_true
@@ -46,11 +46,11 @@ describe SerialPort::EventSet do
     first.open(:read_write)
     second.open(:read_write)
     RegistrationSet.open do |set|
-      set.add(first, :rxready)
-      set.add(second, :txready)
-      expect_raises(ArgumentError) { set.add(first, :txready) }
+      set.add(first, :rx_ready)
+      set.add(second, :tx_ready)
+      expect_raises(ArgumentError) { set.add(first, :tx_ready) }
       second.close
-      expect_raises(SerialPort::ClosedError) { set.add(first, :txready) }
+      expect_raises(SerialPort::ClosedError) { set.add(first, :tx_ready) }
       set.closed?.should be_true
     end
     first.close
@@ -61,8 +61,8 @@ describe SerialPort::EventSet do
     first.open(:read_write)
     second.open(:read_write)
     RegistrationSet.open do |set|
-      set.add(first, :rxready)
-      set.add(second, :txready)
+      set.add(first, :rx_ready)
+      set.add(second, :tx_ready)
       second.close
       expect_raises(SerialPort::ClosedError) { set.wait(1.millisecond) }
       set.closed?.should be_true
@@ -76,14 +76,14 @@ describe SerialPort::EventSet do
     begin
       expect_raises(ArgumentError) { set.wait(1.millisecond) }
       expect_raises(ArgumentError) { set.add(port, :none) }
-      expect_raises(SerialPort::ArgumentError) { set.add(port, :rxready) }
+      expect_raises(SerialPort::ArgumentError) { set.add(port, :rx_ready) }
       expect_raises(SerialPort::Error) { set.dup }
     ensure
       set.close
     end
     set.close
     expect_raises(SerialPort::ClosedError) { set.wait(1.millisecond) }
-    expect_raises(SerialPort::ClosedError) { set.add(port, :rxready) }
+    expect_raises(SerialPort::ClosedError) { set.add(port, :rx_ready) }
   end
 
   it "closes a scoped set when its block raises" do
@@ -102,7 +102,7 @@ describe SerialPort::EventSet do
     port.open(:read_write)
     set = SerialPort::EventSet.new
     # The native library rejects a null port even though the test double is open.
-    expect_raises(SerialPort::ArgumentError) { set.add(port, :rxready) }
+    expect_raises(SerialPort::ArgumentError) { set.add(port, :rx_ready) }
     set.closed?.should be_true
     set.close
   end
@@ -115,7 +115,7 @@ end
     def initialize(@fds : Array(Int32))
       super()
       @ptr.value.handles = LibC.malloc(@fds.size * sizeof(Int32))
-      @ptr.value.masks = LibC.malloc(@fds.size * sizeof(LibSerialPort::Event)).as(LibSerialPort::Event*)
+      @ptr.value.masks = LibC.malloc(@fds.size * sizeof(SerialPort::Event)).as(SerialPort::Event*)
     end
 
     private def native_add(port, events)
@@ -136,7 +136,7 @@ end
             2.times do
               port = TestPort.new
               port.open(:read_write)
-              set.add(port, :rxready)
+              set.add(port, :rx_ready)
             end
             [{second, second_writer}, {first, first_writer}].each do |reader, writer|
               writer.write_byte(42_u8)
@@ -158,8 +158,8 @@ end
         port.open(:read_write)
         set = PipeEventSet.new([reader.fd])
         begin
-          set.add(port, :rxready)
-          expect_raises(ArgumentError) { set.add(port, :txready) }
+          set.add(port, :rx_ready)
+          expect_raises(ArgumentError) { set.add(port, :tx_ready) }
           Time.measure { set.wait(20.milliseconds) }.should be >= 15.milliseconds
           writer.write_byte(1_u8)
           writer.flush

@@ -43,84 +43,84 @@ describe SerialPort do
   end
 end
 
-describe SerialPort::PortConfig do
+describe SerialPort::Port::Config do
   it "initializes every unset field even across native allocation reuse" do
     64.times do
-      config = SerialPort::PortConfig.new
-      config.baudrate.should eq(-1)
-      config.bits.should eq(-1)
-      config.stopbits.should eq(-1)
+      config = SerialPort::Port::Config.new
+      config.baud_rate.should eq(-1)
+      config.data_bits.should eq(-1)
+      config.stop_bits.should eq(-1)
       {% for field in %w[parity rts cts dtr dsr xon_xoff] %}
         config.{{ field.id }}.value.should eq(-1)
       {% end %}
-      config.xon_xoff = :inout
+      config.xon_xoff = :in_out
     end
     GC.collect
-    SerialPort::PortConfig.new.xon_xoff.value.should eq(-1)
+    SerialPort::Port::Config.new.xon_xoff.value.should eq(-1)
   end
 
   it "retires a finalized configuration exactly once" do
-    config = SerialPort::PortConfig.new
+    config = SerialPort::Port::Config.new
     config.finalize
     expect_raises(SerialPort::ClosedError) { config.to_unsafe }
-    expect_raises(SerialPort::ClosedError) { config.baudrate }
+    expect_raises(SerialPort::ClosedError) { config.baud_rate }
     config.finalize
   end
 
   it "duplicates all settings without sharing the allocation" do
-    original = SerialPort::PortConfig.new
-    original.baudrate = 9600
-    original.bits = 8
+    original = SerialPort::Port::Config.new
+    original.baud_rate = 9600
+    original.data_bits = 8
     original.parity = :odd
-    original.stopbits = 2
-    original.flowcontrol = :rtscts
+    original.stop_bits = 2
+    original.flow_control = :rts_cts
     original.dtr = :on
     original.dsr = :ignore
-    original.xon_xoff = :inout
+    original.xon_xoff = :in_out
     copy = original.dup
     copy.to_unsafe.should_not eq(original.to_unsafe)
-    {% for field in %w[baudrate bits parity stopbits rts cts dtr dsr xon_xoff] %}
+    {% for field in %w[baud_rate data_bits parity stop_bits rts cts dtr dsr xon_xoff] %}
       copy.{{ field.id }}.should eq(original.{{ field.id }})
     {% end %}
-    copy.baudrate = 115200
-    original.baudrate.should eq(9600)
-    SerialPort::PortConfig.new.dup.baudrate.should eq(-1)
+    copy.baud_rate = 115200
+    original.baud_rate.should eq(9600)
+    SerialPort::Port::Config.new.dup.baud_rate.should eq(-1)
   end
 
   it "disables existing hardware flow control when the snapshot has the line state" do
-    config = SerialPort::PortConfig.new
-    config.flowcontrol = :rtscts
-    config.flowcontrol = :none
-    config.rts.should eq(LibSerialPort::RTS::ON)
-    config.cts.should eq(LibSerialPort::CTS::IGNORE)
+    config = SerialPort::Port::Config.new
+    config.flow_control = :rts_cts
+    config.flow_control = :none
+    config.rts.should eq(SerialPort::RTS::On)
+    config.cts.should eq(SerialPort::CTS::Ignore)
 
-    config.flowcontrol = :dtrdsr
-    config.flowcontrol = :none
-    config.dtr.should eq(LibSerialPort::DTR::ON)
-    config.dsr.should eq(LibSerialPort::DSR::IGNORE)
+    config.flow_control = :dtr_dsr
+    config.flow_control = :none
+    config.dtr.should eq(SerialPort::DTR::On)
+    config.dsr.should eq(SerialPort::DSR::Ignore)
 
-    partial = SerialPort::PortConfig.new
-    partial.flowcontrol = :none
-    partial.rts.should eq(LibSerialPort::RTS::INVALID)
-    partial.dtr.should eq(LibSerialPort::DTR::INVALID)
+    partial = SerialPort::Port::Config.new
+    partial.flow_control = :none
+    partial.rts.should eq(SerialPort::RTS::Invalid)
+    partial.dtr.should eq(SerialPort::DTR::Invalid)
   end
 
   it "round trips settings and accepts symbol literals and enums" do
-    config = SerialPort::PortConfig.new
+    config = SerialPort::Port::Config.new
     [9600, 115200, 230400].each do |rate|
-      config.baudrate = rate
-      config.baudrate.should eq(rate)
+      config.baud_rate = rate
+      config.baud_rate.should eq(rate)
     end
-    config.bits = 8
-    config.bits.should eq(8)
-    config.stopbits = 1
-    config.stopbits.should eq(1)
+    config.data_bits = 8
+    config.data_bits.should eq(8)
+    config.stop_bits = 1
+    config.stop_bits.should eq(1)
     config.parity = :even
-    config.parity.should eq(LibSerialPort::Parity::EVEN)
-    config.parity = LibSerialPort::Parity::ODD
-    config.parity.should eq(LibSerialPort::Parity::ODD)
-    config.flowcontrol = :rtscts
-    config.rts.should eq(LibSerialPort::RTS::FLOWCONTROL)
-    config.cts.should eq(LibSerialPort::CTS::FLOWCONTROL)
+    config.parity.should eq(SerialPort::Parity::Even)
+    config.parity = SerialPort::Parity::Odd
+    config.parity.should eq(SerialPort::Parity::Odd)
+    config.flow_control = :rts_cts
+    config.rts.should eq(SerialPort::RTS::FlowControl)
+    config.cts.should eq(SerialPort::CTS::FlowControl)
   end
 end
