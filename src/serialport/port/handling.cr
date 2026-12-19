@@ -19,6 +19,9 @@ module SerialPort
 
     @state = State::Closed
 
+    # Access mode of the current open connection, or nil when closed or retired.
+    getter mode : Mode?
+
     # :nodoc:
     getter open_generation = 0_u64
 
@@ -61,6 +64,7 @@ module SerialPort
       return if @state.finalized?
       was_open = open?
       @state = State::Finalized
+      @mode = nil
       native_close if was_open
       LibSerialPort.free_port(@ptr) unless @ptr.null?
       @ptr = Pointer(LibSerialPort::Port).null
@@ -78,6 +82,7 @@ module SerialPort
       check_usable!
       SerialPort.check! native_open(mode)
       @state = State::Open
+      @mode = mode
       @open_generation &+= 1
       true
     end
@@ -123,6 +128,7 @@ module SerialPort
       return false if closed?
       # A failed close may have released the descriptor. Never retry it.
       @state = State::CloseFailed
+      @mode = nil
       SerialPort.check! native_close
       @state = State::Closed
       true

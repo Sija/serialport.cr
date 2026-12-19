@@ -1,15 +1,14 @@
 require "./spec_helper"
 
 private class NamedTestPort < TestPort
-  getter mode : SerialPort::Mode?
-
   def initialize(name : String)
     super()
   end
+end
 
+private class FailedOpenPort < TestPort
   private def native_open(mode)
-    @mode = mode
-    super
+    SerialPort::ReturnCode::ErrArg
   end
 end
 
@@ -53,6 +52,7 @@ describe SerialPort::Port do
     port.open?.should be_true
     port.mode.should eq(SerialPort::Mode::ReadWrite)
     port.close.should be_true
+    port.mode.should be_nil
     port.open.should be_true
     port.close
 
@@ -61,6 +61,29 @@ describe SerialPort::Port do
       opened
     end
     result.closed?.should be_true
+    result.mode.should be_nil
+  end
+
+  it "tracks only the mode of the current open connection" do
+    port = TestPort.new
+    port.mode.should be_nil
+    port.open(:read).should be_true
+    port.mode.should eq(SerialPort::Mode::Read)
+    port.open(:write).should be_false
+    port.mode.should eq(SerialPort::Mode::Read)
+    port.close
+    port.mode.should be_nil
+    port.open(:write).should be_true
+    port.mode.should eq(SerialPort::Mode::Write)
+    port.finalize
+    port.mode.should be_nil
+  end
+
+  it "does not report a mode when opening fails" do
+    port = FailedOpenPort.new
+    expect_raises(SerialPort::InvalidArgumentError) { port.open(:read) }
+    port.mode.should be_nil
+    port.closed?.should be_true
   end
 
   it "allows a copied port to escape early enumeration" do
@@ -110,6 +133,7 @@ describe SerialPort::Port do
     expect_raises(SerialPort::OSError) { port.close }
     port.open?.should be_false
     port.retired?.should be_true
+    port.mode.should be_nil
     port.close.should be_false
     expect_raises(SerialPort::ClosedError) { port.open(:read_write) }
     expect_raises(SerialPort::ClosedError) { port.read_nonblock(1) }
