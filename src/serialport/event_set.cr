@@ -45,12 +45,9 @@ module SerialPort
     end
 
     def add(port : Port, events : LibSerialPort::Event) : Void
-      check_open!
+      check_open!(port)
       EventSet.validate_events!(events)
       port.check_open!
-      if @ports.any? { |registered, _| registered.same?(port) }
-        raise ::ArgumentError.new("Combine event flags for the same port")
-      end
 
       @ports << {port, port.open_generation}
       begin
@@ -73,14 +70,17 @@ module SerialPort
       LibSerialPort.add_port_events(@ptr, port, events)
     end
 
-    private def check_open!
+    private def check_open!(candidate : Port? = nil)
       raise ClosedError.new("Event set is closed") if closed?
+      duplicate = false
       @ports.each do |port, generation|
-        if port.closed? || port.open_generation != generation
+        unless port.same_connection?(generation)
           close
           raise ClosedError.new("A registered port was closed")
         end
+        duplicate ||= port.same?(candidate) if candidate
       end
+      raise ::ArgumentError.new("Combine event flags for the same port") if duplicate
     end
   end
 end

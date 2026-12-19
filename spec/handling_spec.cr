@@ -1,23 +1,5 @@
 require "./spec_helper"
 
-# Simulate a device that disconnects before the block closes its handle.
-private class DisconnectedPort < SerialPort::Port
-  getter close_attempts = 0
-
-  def initialize(name : String)
-    @ptr = Pointer(LibSerialPort::Port).null
-  end
-
-  private def native_open(mode)
-    LibSerialPort::Return::OK
-  end
-
-  private def native_close
-    @close_attempts += 1
-    raise SerialPort::OSError.new("Disconnected", 5)
-  end
-end
-
 describe SerialPort::Port do
   it "retires a failed handle without retrying close or permitting stale I/O" do
     port = DisconnectedPort.new("test")

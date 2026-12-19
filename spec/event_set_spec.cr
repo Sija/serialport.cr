@@ -16,6 +16,32 @@ describe SerialPort::EventSet do
     end
   end
 
+  it "invalidates registrations after a failed close" do
+    port = DisconnectedPort.new("test")
+    port.open(:read_write)
+    RegistrationSet.open do |set|
+      set.add(port, :rxready)
+      expect_raises(SerialPort::OSError) { port.close }
+      expect_raises(SerialPort::ClosedError) { set.wait(1.millisecond) }
+      set.closed?.should be_true
+    end
+  end
+
+  it "checks every generation before rejecting a duplicate registration" do
+    first, second = TestPort.new, TestPort.new
+    first.open(:read_write)
+    second.open(:read_write)
+    RegistrationSet.open do |set|
+      set.add(first, :rxready)
+      set.add(second, :txready)
+      expect_raises(ArgumentError) { set.add(first, :txready) }
+      second.close
+      expect_raises(SerialPort::ClosedError) { set.add(first, :txready) }
+      set.closed?.should be_true
+    end
+    first.close
+  end
+
   it "invalidates the entire set when any registered port closes" do
     first, second = TestPort.new, TestPort.new
     first.open(:read_write)
