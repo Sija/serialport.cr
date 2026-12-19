@@ -118,17 +118,29 @@ nest, and the last update wins for fields assigned by both updates.
 
 For independent settings, use `update_config` with keywords or a block.
 It skips fetching a snapshot, although the native operation may still read
-the device. To reuse settings, build a standalone configuration.
+the device.
 
 ```crystal
 port.update_config(baud_rate: 115200, data_bits: 8, parity: :none)
 port.update_config { |changes| changes.stop_bits = 1 }
-
-settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :even)
-port.apply_config(settings)
 ```
 
-To verify only the requested settings, use `port.read_config.matches?(settings)`.
+To reuse settings across devices, start with defaults, override them for one
+connection, then read back the settings you asked the device to apply:
+
+```crystal
+defaults = SerialPort::Port::Config.new(
+  baud_rate: 9600, data_bits: 8, parity: :none, stop_bits: 1,
+)
+settings = defaults.with(baud_rate: 115200)
+port.apply_config(settings)
+
+unless port.read_config.matches?(settings)
+  raise "Unexpected serial port configuration"
+end
+```
+
+`defaults` still has its original baud rate.
 Unspecified fields in `settings` are ignored, but an unspecified value in the
 device snapshot does not match a requested value. For a one-off check,
 `port.read_config.matches?(baud_rate: 115200, parity: :none)` skips creating
