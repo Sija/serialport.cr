@@ -532,27 +532,26 @@ needs to identify packet boundaries according to the protocol.
 
 #### Sharing a deadline
 
-To give the record-ID exchange a single time budget, calculate the remaining
-duration from a monotonic deadline before each transfer:
+Use `SerialPort::Deadline` to share a positive time budget across transfers.
+It measures elapsed time with a monotonic clock. Read `remaining` before
+each operation to get a positive `Time::Span` or raise `IO::TimeoutError`.
 
 ```crystal
 format = IO::ByteFormat::LittleEndian
-deadline = Time.instant + 1.second
-time_left = -> do
-  duration = deadline - Time.instant
-  raise IO::TimeoutError.new("Exchange deadline exceeded") unless duration.positive?
-  duration
-end
+deadline = SerialPort::Deadline.new(1.second)
 
-port.write_byte(0x01_u8, timeout: time_left.call)
-port.write_bytes(42_u16, format, timeout: time_left.call)
-length = port.read_bytes(UInt16, format, timeout: time_left.call)
+port.write_byte(0x01_u8, timeout: deadline.remaining)
+port.write_bytes(42_u16, format, timeout: deadline.remaining)
+length = port.read_bytes(UInt16, format, timeout: deadline.remaining)
 raise "Unexpected frame size: #{length}" if length > 4096
-payload = port.read_fully(length, timeout: time_left.call)
+payload = port.read_fully(length, timeout: deadline.remaining)
 ```
 
-This avoids starting another transfer after the budget expires. It is not a
-hard real-time limit: native timeouts round up to milliseconds and scheduling
+Use `expired?` or `remaining?` to inspect the budget. **Do not pass
+`remaining?` as a timeout**: it returns `nil` on expiration, which would
+request an indefinite wait. Each operation still enforces its timeout range.
+
+A deadline is not a hard real-time limit: native timeouts round up to milliseconds and scheduling
 can delay completion. Rescue `IO::TimeoutError` to handle both the explicit
 deadline check and a transfer timeout.
 
