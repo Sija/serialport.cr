@@ -43,6 +43,7 @@ module SerialPort
       # :nodoc:
       getter open_generation = 0_u64
 
+      # Whether this port currently owns an open connection.
       def open? : Bool
         @state.open?
       end
@@ -86,10 +87,12 @@ module SerialPort
         @ptr = Pointer(LibSerialPort::Port).null
       end
 
+      # True for unopened, closed and retired ports.
       def closed? : Bool
         !open?
       end
 
+      # Opens the device synchronously. Returns `false` if already open.
       def open(mode : Mode = :read_write) : Bool
         if mode.none? || !Mode::All.includes?(mode)
           raise ::ArgumentError.new("Invalid port mode")
@@ -102,6 +105,7 @@ module SerialPort
         true
       end
 
+      # Closes the connection synchronously. Returns `false` if already closed.
       def close : Bool
         return false if closed?
         # A failed close may have released the descriptor. Never retry it.

@@ -1,5 +1,6 @@
 module SerialPort
   class Port
+    # Enumerates devices synchronously and returns independently owned, closed ports.
     def self.list : Array(Port)
       ports = [] of Port
       each { |port| ports << port }
@@ -25,11 +26,13 @@ module SerialPort
       self.class.new(to_unsafe)
     end
 
+    # Copies a borrowed native port descriptor without opening the device.
     def initialize(port : LibSerialPort::Port*)
       SerialPort.check! LibSerialPort.copy_port(port, out ptr)
       @ptr = ptr
     end
 
+    # Looks up the named port synchronously without opening it.
     def initialize(name : String)
       raise ::ArgumentError.new("Empty port name") if name.empty?
       raise ::ArgumentError.new("Port name contains NUL") if name.includes?('\0')

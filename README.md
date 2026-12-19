@@ -55,8 +55,12 @@ SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
 end
 ```
 
-The block closes the port even if an exception escapes. When listing ports,
-missing descriptions, USB metadata and Bluetooth addresses return `nil`.
+`Port.open` closes the port when the block exits, even on an exception.
+Without a block, it returns an open port that you must close. `Port.new`
+returns a closed port. Use `port.open?` to check its state.
+
+`Port.each` yields independent, closed ports. Use `Port.list` for an array.
+Missing descriptions, USB metadata and Bluetooth addresses return `nil`.
 Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 `bus` and `address`, and `port.usb_serial_number` for the serial number.
 
@@ -66,7 +70,7 @@ Direct setters such as `port.baud_rate = 9600` take effect immediately.
 Use `configure` for several changes. It reads a fresh snapshot and applies it
 once if the block completes normally.
 
-Each `port.config` call reads a fresh snapshot. Reuse it to inspect several
+Each `port.config` call reads a fresh `SerialPort::Port::Config` snapshot. Reuse it to inspect several
 settings. Calling `port.apply_config(snapshot)` applies the whole snapshot and can
 overwrite changes made since it was read.
 
@@ -78,11 +82,12 @@ and nested `configure` or `update_config` calls on that port raise
 `SerialPort::ConfigurationConflictError` before writing. Otherwise the
 outer snapshot could silently overwrite the intervening change. This guard
 only applies while editing a full snapshot. Independent partial updates may
-nest, and the last save wins for fields assigned by both updates.
+nest, and the last update wins for fields assigned by both updates.
 
 Use `port.update_config { |changes| changes.baud_rate = 115200 }` for independent
-settings. This skips fetching a separate snapshot. The native save may still
-read the device. Unassigned fields return `nil`. Set a field to `nil` to leave it unchanged.
+settings. This skips fetching a separate snapshot. The native operation may still
+read the device. Unassigned fields return `nil`. Set a field to `nil` to
+leave it unchanged.
 
 For a flow-control preset, use `port.flow_control = :none` or
 `port.configure { |config| config.flow_control = :none }`. Switching away
@@ -92,11 +97,11 @@ Use individual line setters in a partial update when you know the desired
 state of each line. Read `rts`, `cts`, `dtr`, `dsr` and `xon_xoff` individually
 to inspect the active flow control settings.
 
-Both configuration blocks require an open port and skip the save if the
-block raises. If the port closes or reopens during a block, the attempted
-save raises `SerialPort::ClosedError` before applying any changes to the new
-connection. A native save failure can leave some settings applied. Read a
-fresh snapshot before deciding how to recover.
+Both configuration blocks require an open port and skip applying changes
+if the block raises. Closing or reopening the port during a block raises
+`SerialPort::ClosedError` when the block completes. A native failure can
+leave some settings applied. Read a fresh snapshot before deciding how to
+recover.
 
 ### Reading and writing
 
@@ -199,7 +204,9 @@ read. Copy just the received bytes if you need to keep them independently.
 
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
   timeout, a read-only destination or an empty event mask.
-- Rescue `SerialPort::Error` for all serial port errors, or a specific subclass:
+- Exact transfers raise `IO::TimeoutError` on timeout or `IO::Error` if an
+  indefinite transfer makes no progress.
+- Rescue `SerialPort::Error` for port state and native errors, or a specific subclass:
   - `SerialPort::ClosedError` for operations requiring an open device or a
     usable event set.
   - `SerialPort::ConfigurationConflictError` for conflicting writes inside

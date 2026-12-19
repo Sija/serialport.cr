@@ -1,8 +1,10 @@
 module SerialPort
   class Port
+    # An independent configuration. Only specified settings are applied to a port.
     class Config
       @ptr : LibSerialPort::PortConfig*
 
+      # Creates an empty configuration with every setting unspecified.
       def initialize
         SerialPort.check! LibSerialPort.new_config(out ptr)
         # libserialport 0.1.1 leaves this field uninitialized on allocation.
@@ -28,6 +30,7 @@ module SerialPort
         xon_xoff:  {XonXoff, :xon_xoff, XonXoff::Invalid},
       }
 
+      # Copies all settings into an independent native allocation.
       def dup : self
         self.class.new.tap do |copy|
           {% for field in FIELDS.keys %}
@@ -41,6 +44,7 @@ module SerialPort
         io << "#<" << self.class << " finalized=" << @ptr.null? << '>'
       end
 
+      # Returns a borrowed pointer valid only while this configuration is alive.
       def to_unsafe : LibSerialPort::PortConfig*
         raise ClosedError.new("Configuration has been finalized") if @ptr.null?
         @ptr

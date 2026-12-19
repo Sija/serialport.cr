@@ -62,12 +62,14 @@ module SerialPort
       end
 
       {% for field, definition in Config::FIELDS %}
+        # Applies this setting immediately to the open port.
         def {{ field.id }}=({{ field.id }} : {{ definition[0] }}) : Nil
           check_config_write!
           SerialPort.check! LibSerialPort.set_{{ definition[1].id }}(self, {{ field.id }})
         end
       {% end %}
 
+      # Applies a flow-control preset immediately to the open port.
       def flow_control=(flow_control : FlowControl) : Nil
         check_config_write!
         SerialPort.check! LibSerialPort.set_flowcontrol(self, flow_control)
