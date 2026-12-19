@@ -103,6 +103,13 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { original.with(**copy.to_named_tuple) }
   end
 
+  it "matches partial configs and their keyword equivalents identically" do
+    actual = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
+    [actual, actual.with(baud_rate: nil), actual.with(parity: :even), actual.with(data_bits: 8)].each do |expected|
+      actual.matches?(expected).should eq(actual.matches?(**expected.to_named_tuple))
+    end
+  end
+
   it "matches typed keywords without requiring a second configuration" do
     config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none, xon_xoff: :disabled)
     config.matches?(parity: :none, baud_rate: 9600, data_bits: nil).should be_true

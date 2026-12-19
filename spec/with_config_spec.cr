@@ -24,6 +24,21 @@ private class TemporaryConfigPort < TestPort
 end
 
 describe SerialPort::Port, "#with_config" do
+  it "applies and restores the same settings through both overloads" do
+    port = TemporaryConfigPort.new
+    port.open
+    original = port.current.to_named_tuple
+    settings = SerialPort::Port::Config.new(baud_rate: 4800, parity: :none)
+    applied = port.with_config(settings) { |connection| connection.current.to_named_tuple }
+    port.current.to_named_tuple.should eq(original)
+    port.with_config(**settings.to_named_tuple) do |connection|
+      connection.current.to_named_tuple.should eq(applied)
+    end
+    port.current.to_named_tuple.should eq(original)
+    port.reads.should eq(2)
+    port.writes.should eq(4)
+  end
+
   it "overlays a reusable partial config without modifying it" do
     port = TemporaryConfigPort.new
     port.open

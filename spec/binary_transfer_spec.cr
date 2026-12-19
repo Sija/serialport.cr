@@ -48,6 +48,19 @@ private def check_interoperability(port : BinaryPort, value : T, format : IO::By
 end
 
 describe SerialPort::Port, "#read_bytes" do
+  it "transfers the same byte through the single-byte and typed APIs" do
+    port = BinaryPort.new
+    {IO::ByteFormat::LittleEndian, IO::ByteFormat::BigEndian}.each do |format|
+      {0_u8, 255_u8}.each do |byte|
+        port.write_byte(byte)
+        port.input = port.output
+        port.write_bytes(byte, format)
+        port.output.should eq(port.input)
+        port.read_byte.should eq(port.read_bytes(UInt8, format))
+      end
+    end
+  end
+
   it "supports exactly the fixed-width integer and floating-point types" do
     SerialPort::Port::BINARY_TYPES.should eq({
       Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64,

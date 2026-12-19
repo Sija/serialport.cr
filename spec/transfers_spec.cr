@@ -41,6 +41,17 @@ describe SerialPort::Port do
     expect_raises(SerialPort::ClosedError) { port.write_fully("A", 1.nanosecond) }
   end
 
+  it "reports the same prefix for allocating and caller-buffer exact reads" do
+    port = TransferPort.new(2)
+    buffer = Bytes.new(4, 0xff_u8)
+    allocated = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully(4, 1.second) }
+    borrowed = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully(buffer, 1.second) }
+    borrowed.transferred.should eq(allocated.transferred)
+    borrowed.partial.should be_nil
+    buffer[0, borrowed.transferred].should eq(allocated.partial)
+    buffer[borrowed.transferred..].should eq(Bytes[0xff, 0xff])
+  end
+
   it "returns an allocated exact read without copying a complete result" do
     port = TransferPort.new(4)
     data = port.read_fully(4, 1.second)
