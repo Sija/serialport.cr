@@ -78,6 +78,18 @@ describe SerialPort::Port::Config do
     overrides.data_bits.should be_nil
   end
 
+  it "checks both merge inputs even when every field is overridden" do
+    full = SerialPort::Port::Config.new(
+      baud_rate: 9600, data_bits: 8, stop_bits: 1, parity: :none,
+      rts: :off, cts: :ignore, dtr: :off, dsr: :ignore, xon_xoff: :disabled,
+    )
+    retired = SerialPort::Port::Config.new
+    retired.finalize
+    expect_raises(SerialPort::ClosedError) { retired.merge(full) }
+    expect_raises(SerialPort::ClosedError) { full.merge(retired) }
+    full.merge(full).to_named_tuple.should eq(full.to_named_tuple)
+  end
+
   it "merges in place and preserves settings omitted by the other config" do
     config = SerialPort::Port::Config.new(baud_rate: 9600)
     overrides = SerialPort::Port::Config.new(data_bits: 8)

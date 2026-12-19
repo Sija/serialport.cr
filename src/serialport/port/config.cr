@@ -79,7 +79,14 @@ module SerialPort
 
       # Returns an independent copy with specified settings from *other* taking precedence.
       def merge(other : Config) : self
-        dup.merge!(other)
+        check_usable!
+        {% begin %}
+          self.class.new(
+            {% for field in FIELDS.keys %}
+              {{ field.id }}: other.{{ field.id }} || self.{{ field.id }},
+            {% end %}
+          )
+        {% end %}
       end
 
       # Overwrites only settings specified by *other* and returns this configuration.
