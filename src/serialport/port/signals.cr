@@ -1,7 +1,12 @@
 module SerialPort
   class Port
-    @break_generation : UInt64?
-    @scoped_break_generation : UInt64?
+    private enum BreakState
+      Inactive
+      Manual
+      Scoped
+    end
+
+    @break_state = BreakState::Inactive
 
     # Queries the input signal lines on the open port.
     def signals : Signal
@@ -16,7 +21,7 @@ module SerialPort
       check_open!
       check_break_scope!
       SerialPort.check! native_start_break
-      @break_generation = open_generation
+      @break_state = BreakState::Manual
     end
 
     # Ends a break condition on the open port.
@@ -25,22 +30,25 @@ module SerialPort
       check_open!
       check_break_scope!
       SerialPort.check! native_end_break
-      @break_generation = nil
+      @break_state = BreakState::Inactive
     end
 
     # Asserts a break, yields this port and returns the block's result.
     # Releases only the original connection's break, even if the block raises.
     def with_break(&)
       check_open!
-      if @break_generation == open_generation
+      unless @break_state.inactive?
         raise UnsupportedOperationError.new("A break is already active")
       end
       start_break
       generation = open_generation
-      @scoped_break_generation = generation
+      @break_state = BreakState::Scoped
       cleanup = -> do
-        @scoped_break_generation = nil if @scoped_break_generation == generation
-        end_break if same_connection?(generation)
+        if same_connection?(generation)
+          # Release scoped ownership first so a failed native end can be retried.
+          @break_state = BreakState::Manual
+          end_break
+        end
         nil
       end
       with_cleanup("end break on", nil, cleanup) { yield self }
@@ -54,7 +62,7 @@ module SerialPort
     end
 
     private def check_break_scope! : Nil
-      if @scoped_break_generation == open_generation
+      if @break_state.scoped?
         raise UnsupportedOperationError.new("A scoped break is active")
       end
     end

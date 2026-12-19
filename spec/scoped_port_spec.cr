@@ -154,6 +154,18 @@ describe SerialPort::Port do
     port.close
   end
 
+  it "does not carry a manual break into a newly opened connection" do
+    port = ScopedBreakPort.new
+    port.open
+    port.start_break
+    port.close
+    port.open
+    port.with_break { nil }
+    port.starts.should eq(2)
+    port.ends.should eq(1)
+    port.close
+  end
+
   it "permits a scoped break after reopening within a previous scope" do
     port = ScopedBreakPort.new
     port.open
@@ -186,8 +198,11 @@ describe SerialPort::Port do
     port.fail_to_end = true
     expect_raises(SerialPort::OSError, "Unable to end break") { port.with_break { 42 } }
     port.ends.should eq(1)
+    expect_raises(SerialPort::UnsupportedOperationError) { port.with_break { fail "Unexpected yield" } }
     port.fail_to_end = false
     port.end_break
+    port.with_break { nil }
+    port.ends.should eq(3)
     port.close
   end
 

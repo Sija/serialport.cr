@@ -83,6 +83,7 @@ module SerialPort
       SerialPort.check! native_open(mode)
       @state = State::Open
       @mode = mode
+      @break_state = BreakState::Inactive
       @open_generation &+= 1
       true
     end
