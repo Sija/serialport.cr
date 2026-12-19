@@ -78,7 +78,7 @@ module SerialPort
     # closed set. A stale registration closes the set and raises `ClosedError`.
     def []?(port : Port) : Event?
       return if closed?
-      validate_registrations!(port).try(&.events)
+      find_registration(port).try(&.events)
     end
 
     # Returns the registered event mask, or raises `KeyError` for an absent
@@ -133,7 +133,7 @@ module SerialPort
     # registration per port. A native registration failure closes the set.
     # Returns this set for chaining.
     def add(port : Port, events : Event) : self
-      if validate_registrations!(port)
+      if find_registration(port)
         raise ::ArgumentError.new("Combine event flags for the same port")
       end
       SerialPort.validate_flags!(events, "Invalid event selection")
@@ -163,14 +163,25 @@ module SerialPort
       LibSerialPort.add_port_events(@ptr, port, events)
     end
 
-    private def validate_registrations!(candidate : Port? = nil) : Registration?
-      raise ClosedError.new("Event set is closed") if closed?
+    private def validate_registrations! : Nil
+      each_valid_registration { }
+    end
+
+    private def find_registration(port : Port) : Registration?
       match = nil
-      @registrations.each do |registration|
-        validate_registration!(registration)
-        match = registration if candidate && registration.port.same?(candidate)
+      # Keep checking after a match: any stale registration invalidates the set.
+      each_valid_registration do |registration|
+        match = registration if registration.port.same?(port)
       end
       match
+    end
+
+    private def each_valid_registration(& : Registration ->) : Nil
+      raise ClosedError.new("Event set is closed") if closed?
+      @registrations.each do |registration|
+        validate_registration!(registration)
+        yield registration
+      end
     end
 
     private def validate_registration!(registration : Registration) : Nil

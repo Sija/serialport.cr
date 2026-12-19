@@ -104,6 +104,28 @@ describe SerialPort::EventSet do
     {% end %}
   end
 
+  it "invalidates stale registrations even when the requested port is absent" do
+    {% for method in %w[includes? events_for []? [] add] %}
+      registered, missing = TestPort.new, TestPort.new
+      registered.open
+      missing.open
+      RegistrationSet.open do |set|
+        set.add(registered, :rx_ready)
+        registered.close
+        expect_raises(SerialPort::ClosedError) do
+          {% if method == "add" %}
+            set.add(missing, :tx_ready)
+          {% else %}
+            set.{{ method.id }}(missing)
+          {% end %}
+        end
+        set.closed?.should be_true
+        set.empty?.should be_true
+      end
+      missing.close
+    {% end %}
+  end
+
   it "iterates registrations in insertion order, not readiness results" do
     first, second = TestPort.new, TestPort.new
     first.open
