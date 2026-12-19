@@ -145,7 +145,8 @@ module SerialPort
     # A closed set returns an empty array; stale registrations raise `ClosedError`.
     def ports : Array(Port)
       result = Array(Port).new(@registrations.size)
-      each_port { |port| result << port }
+      return result if closed?
+      each_valid_registration { |registration| result << registration.port }
       result
     end
 
@@ -153,8 +154,12 @@ module SerialPort
     # Like `each_port`, rejects invalid filters and checks all registrations,
     # including those excluded by the filter.
     def ports(events : Event) : Array(Port)
+      SerialPort.validate_flags!(events, "Invalid event selection")
       result = [] of Port
-      each_port(events) { |port| result << port }
+      return result if closed?
+      each_valid_registration do |registration|
+        result << registration.port if registration.events.includes?(events)
+      end
       result
     end
 
@@ -164,7 +169,8 @@ module SerialPort
     # A closed set returns an empty hash; stale registrations raise `ClosedError`.
     def to_h : Hash(Port, Event)
       result = Hash(Port, Event).new(initial_capacity: @registrations.size).compare_by_identity
-      each_registration { |port, events| result[port] = events }
+      return result if closed?
+      each_valid_registration { |registration| result[registration.port] = registration.events }
       result
     end
 

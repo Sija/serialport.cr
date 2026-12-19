@@ -11,6 +11,15 @@ private class EqualRegistrationPort < TestPort
   def_equals_and_hash label
 end
 
+private class ValidationCountingPort < TestPort
+  getter validations = 0
+
+  def open? : Bool
+    @validations += 1
+    super
+  end
+end
+
 describe SerialPort::EventSet do
   it "returns the scoped subclass and honors early block exits" do
     set = RegistrationSet.open { |events| events }
@@ -288,6 +297,39 @@ describe SerialPort::EventSet do
       snapshot.should eq([first, second])
     end
     [first, second, third].each(&.close)
+  end
+
+  it "validates each registration exactly once per snapshot, even for excluded ports" do
+    first, second = ValidationCountingPort.new, ValidationCountingPort.new
+    [first, second].each(&.open)
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready).add(second, :tx_ready)
+
+      before = {first.validations, second.validations}
+      set.ports.should eq([first, second])
+      {first.validations, second.validations}.should eq({before[0] + 1, before[1] + 1})
+
+      before = {first.validations, second.validations}
+      filtered = set.ports(:rx_ready)
+      filtered.should eq([first])
+      {first.validations, second.validations}.should eq({before[0] + 1, before[1] + 1})
+
+      before = {first.validations, second.validations}
+      snapshot = set.to_h
+      snapshot[first].should eq(SerialPort::Event::RxReady)
+      snapshot[second].should eq(SerialPort::Event::TxReady)
+      {first.validations, second.validations}.should eq({before[0] + 1, before[1] + 1})
+
+      before = {first.validations, second.validations}
+      set.close
+      set.ports.should be_empty
+      set.ports(:rx_ready).should be_empty
+      set.to_h.should be_empty
+      {first.validations, second.validations}.should eq(before)
+      filtered[0].should be(first)
+      snapshot[second].should eq(SerialPort::Event::TxReady)
+    end
+    [first, second].each(&.close)
   end
 
   it "collects filtered port snapshots with the same semantics as iteration" do
