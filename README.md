@@ -246,16 +246,17 @@ end
 An unspecified field reads as `nil`. Setting a field to `nil` removes it
 from the configuration; it does not reset that setting on the device.
 
-| Operation | What changes | Omitted field | Explicit `nil` |
-| --- | --- | --- | --- |
-| `Config.new` | New configuration | Unspecified | Unspecified |
-| `config.with` (keywords) | Independent copy | Copied | Cleared in copy |
-| `config.merge(other)` | Independent copy | Copied | Ignored in `other` |
-| `config.merge!(other)` | Receiver | Preserved | Ignored in `other` |
-| `port.configure` (keywords) | Device via snapshot | Preserved | Ignored |
-| `port.update_config` (keywords) | Specified device settings | Not written | Ignored |
-| `port.with_config` | Device for the block | Preserved | Ignored |
+| Operation | What changes | Returns | Omitted field | Explicit `nil` |
+| --- | --- | --- | --- | --- |
+| `Config.new` | New configuration | New config | Unspecified | Unspecified |
+| `config.with` | Independent copy | Edited copy | Copied | Cleared in copy |
+| `config.merge(other)` | Independent copy | Merged copy | Copied | Ignored in `other` |
+| `config.merge!(other)` | Receiver | Receiver | Preserved | Ignored in `other` |
+| `port.configure` | Device via snapshot | `nil` | Preserved | Ignored |
+| `port.update_config` | Specified device settings | `nil` | Not written | Ignored |
+| `port.with_config` | Device for the block | Block result | Preserved | Ignored |
 
+The last two columns describe the inputs before any block edits.
 A flow-control preset can change multiple handshake fields together.
 Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
