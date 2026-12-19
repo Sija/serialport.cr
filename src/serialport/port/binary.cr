@@ -46,10 +46,7 @@ module SerialPort
     # Reads one byte, returning nil if a finite timeout expires without data.
     # An unexpected short indefinite read raises `IncompleteTransferError`.
     def read_byte?(timeout : Time::Span? = nil) : UInt8?
-      return read_byte unless timeout
-
-      buffer = StaticArray[0_u8]
-      buffer[0] if read_up_to(buffer.to_slice, timeout).positive?
+      read_bytes?(UInt8, IO::ByteFormat::SystemEndian, timeout)
     end
 
     # Reads one byte immediately, or returns nil when none is available.
