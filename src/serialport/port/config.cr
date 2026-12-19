@@ -207,11 +207,16 @@ module SerialPort
         return right || left unless left && right
         value = yield field, left, right
         unless value.is_a?(T?)
-          expected = T.name.sub("LibSerialPort::", "SerialPort::")
-          raise ::ArgumentError.new("Invalid merge result for #{field}: expected #{expected} or nil, got #{value.class}")
+          expected = public_type_name(T)
+          actual = public_type_name(value.class)
+          raise ::ArgumentError.new("Invalid merge result for #{field}: expected #{expected} or nil, got #{actual}")
         end
         Config.validate!(field, value) if value
         value
+      end
+
+      private def public_type_name(type : Class) : String
+        type.name.sub(/^LibSerialPort::/, "SerialPort::")
       end
 
       # Overwrites only settings specified by *other* and returns this configuration.

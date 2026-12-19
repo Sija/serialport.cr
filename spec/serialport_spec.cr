@@ -317,6 +317,9 @@ describe SerialPort::Port::Config do
     expect_raises(ArgumentError, "Invalid merge result for parity: expected SerialPort::Parity or nil, got Symbol") do
       config.merge!(config) { :none }
     end
+    expect_raises(ArgumentError, "Invalid merge result for parity: expected SerialPort::Parity or nil, got SerialPort::RTS") do
+      config.merge(config) { SerialPort::RTS::On }
+    end
     config.parity.should eq(SerialPort::Parity::Odd)
     config.merge!(config) { SerialPort::Parity::None }
     config.parity.should eq(SerialPort::Parity::None)
