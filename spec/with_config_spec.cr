@@ -84,6 +84,16 @@ describe SerialPort::Port, "#with_config" do
     port.writes.should eq(2)
   end
 
+  it "rejects invalid native settings before reading the device" do
+    port = TemporaryConfigPort.new
+    port.open
+    settings = SerialPort::Port::Config.new
+    settings.parity_override = SerialPort::Parity.new(99)
+    expect_raises(ArgumentError, "Invalid parity") { port.with_config(settings) { fail "yielded" } }
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+  end
+
   it "checks connection state and config lifetime before reading a snapshot" do
     port = TemporaryConfigPort.new
     settings = SerialPort::Port::Config.new

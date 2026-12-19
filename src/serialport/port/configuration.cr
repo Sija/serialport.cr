@@ -76,7 +76,6 @@ module SerialPort
     # Without overrides, skips the initial write but still restores on exit.
     def_config_keywords :with_config, flow_control: true, scoped: true do |settings|
       check_config_write!
-      Config.validate_update!(settings, flow_control)
       with_config_snapshot(settings, flow_control) { yield self }
     end
 
@@ -88,6 +87,7 @@ module SerialPort
     end
 
     private def with_config_snapshot(settings : NamedTuple, flow_control : FlowControl?, &)
+      Config.validate_update!(settings, flow_control)
       generation = open_generation
       original = read_config
       unless Config.empty_update?(settings, flow_control)
