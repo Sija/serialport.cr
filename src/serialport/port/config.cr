@@ -55,6 +55,14 @@ module SerialPort
         end
       end
 
+      # Whether all settings are unspecified.
+      def empty? : Bool
+        {% for field in FIELDS.keys %}
+          return false unless {{ field.id }}.nil?
+        {% end %}
+        true
+      end
+
       # Returns an independent value snapshot, including nil for unspecified fields.
       def to_named_tuple
         {% begin %}

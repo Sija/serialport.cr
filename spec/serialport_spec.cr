@@ -50,6 +50,20 @@ describe SerialPort do
 end
 
 describe SerialPort::Port::Config do
+  it "is empty only when every setting is unspecified" do
+    config = SerialPort::Port::Config.new
+    config.empty?.should be_true
+    config.baud_rate = 0
+    config.empty?.should be_false
+    config.baud_rate = nil
+    config.xon_xoff = :disabled
+    config.empty?.should be_false
+    config.xon_xoff = nil
+    config.empty?.should be_true
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.empty? }
+  end
+
   it "round-trips an independent named tuple including unspecified settings" do
     config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :even)
     settings = config.to_named_tuple
