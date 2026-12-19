@@ -254,12 +254,16 @@ module SerialPort
       def merge!(other : Config) : self
         check_usable!
         return self if same?(other)
-        merge!(**other.to_named_tuple)
+        merge_settings!(other.to_named_tuple)
       end
 
       # Validates all keywords, then overwrites only non-nil settings in place.
       def_config_keywords :merge!, self do |settings|
         check_usable!
+        merge_settings!(settings)
+      end
+
+      private def merge_settings!(settings : NamedTuple) : self
         Config.validate_settings!(settings)
         assign_settings(settings, nil)
         self
