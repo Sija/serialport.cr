@@ -42,8 +42,8 @@ describe SerialPort::Port do
     port.retired?.should be_true
     port.close.should be_false
     expect_raises(SerialPort::ClosedError) { port.open(:read_write) }
-    expect_raises(SerialPort::ClosedError) { port.nonblocking_read(1) }
-    expect_raises(SerialPort::ClosedError) { port.blocking_write("hello") }
+    expect_raises(SerialPort::ClosedError) { port.read_nonblock(1) }
+    expect_raises(SerialPort::ClosedError) { port.write_up_to("hello") }
     expect_raises(SerialPort::ClosedError) { port.to_unsafe }
     expect_raises(SerialPort::ClosedError) { port.handle }
     expect_raises(SerialPort::ClosedError) { port.wait(:rx_ready, 1.millisecond) }
@@ -64,11 +64,11 @@ describe SerialPort::Port do
 
   it "rejects allocating reads on closed and retired ports before allocation" do
     port = TestPort.new
-    {% for method in %w[blocking_read blocking_read_next nonblocking_read] %}
+    {% for method in %w[read_up_to read_some read_nonblock] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(1) }
     {% end %}
     port.finalize
-    {% for method in %w[blocking_read blocking_read_next nonblocking_read] %}
+    {% for method in %w[read_up_to read_some read_nonblock] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(1) }
       port.{{ method.id }}(0).should be_empty
     {% end %}

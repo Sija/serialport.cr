@@ -12,7 +12,7 @@ private def prepare_transfer(port : SerialPort::Port)
     config.stop_bits = 1
     config.flow_control = :none
   end
-  port.flush
+  port.discard
 end
 
 # On Windows, an error can wake an RX wait before any bytes arrive.
@@ -98,10 +98,10 @@ describe "serial loopback" do
       SerialPort::EventSet.open do |events|
         events.add(port, :rx_ready)
         Bytes[0x00, 0x55, 0xff].each do |byte|
-          port.blocking_write(Bytes[byte], 1.second).should eq(1)
+          port.write_up_to(Bytes[byte], 1.second).should eq(1)
           wait_for_input do |remaining|
             events.wait(remaining)
-            port.nonblocking_read(buffer) == 1
+            port.read_nonblock(buffer) == 1
           end
           buffer[0].should eq(byte)
         end
@@ -113,17 +113,17 @@ describe "serial loopback" do
   it "waits for input and handles partial and binary transfers" do
     SerialPort::Port.open(loopback_name) do |port|
       prepare_transfer(port)
-      port.blocking_write(Bytes[1, 0, 2], 1.second).should eq(3)
+      port.write_up_to(Bytes[1, 0, 2], 1.second).should eq(3)
       wait_for_input do |remaining|
         port.wait(:rx_ready, remaining)
-        port.input_waiting > 0
+        port.bytes_available > 0
       end
       buffer = Bytes.new(8)
-      port.blocking_read(buffer, 250.milliseconds).should eq(3)
+      port.read_up_to(buffer, 250.milliseconds).should eq(3)
       buffer[0, 3].should eq(Bytes[1, 0, 2])
-      port.nonblocking_read(buffer).should eq(0)
-      port.blocking_write("OK", 1.second).should eq(2)
-      port.blocking_read(2, 1.second).should eq("OK".to_slice)
+      port.read_nonblock(buffer).should eq(0)
+      port.write_up_to("OK", 1.second).should eq(2)
+      port.read_up_to(2, 1.second).should eq("OK".to_slice)
     end
   end
 end

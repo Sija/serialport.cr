@@ -50,7 +50,7 @@ SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
   end
 
   buffer = Bytes.new(1024)
-  count = port.blocking_read_next(buffer, timeout: 500.milliseconds)
+  count = port.read_some(buffer, timeout: 500.milliseconds)
   STDOUT.write(buffer[0, count])
 end
 ```
@@ -100,19 +100,27 @@ fresh snapshot before deciding how to recover.
 
 ### Reading and writing
 
-Read methods accept a byte count and return `Bytes`, or accept a writable
-`Bytes` buffer and return the number of bytes filled. Writes return the number
-of bytes the operating system accepted for transmission. Check for partial
-transfers. If physical transmission matters, call `port.drain` after the OS
-accepts all the bytes. The write timeout does not limit how long `drain`
-can block, and draining does not confirm receipt by the remote device.
+Reads accept a byte count and return `Bytes`, or fill a writable `Bytes`
+buffer and return the number of bytes read.
 
-Zero-length operations return
-immediately. Blocking reads and writes take a `Time::Span` timeout. Omitting it
-or passing `nil` waits indefinitely for nonempty operations.
+- `read_some` waits for at least one byte.
+- `read_up_to` waits for the requested byte count or a timeout.
+- `read_nonblock` returns immediately with whatever is available.
+
+`write_up_to` waits for the OS to accept all bytes or a timeout.
+`write_nonblock` returns immediately. Both return the accepted byte count.
+Check for partial transfers. Use `bytes_available` and `bytes_pending` to
+inspect the input and output queue sizes.
+
+Call `port.drain` to wait for physical transmission. It has no timeout and
+does not confirm receipt. **`port.discard` drops queued data** from both
+buffers by default. Pass `:input` or `:output` to select just one.
+
+Zero-length operations return immediately. Blocking reads and writes take
+a `Time::Span?` timeout. Omitting it or passing `nil` waits indefinitely.
 Positive durations round up to whole milliseconds. Nonpositive durations and
 values above `UInt32::MAX.milliseconds` raise `ArgumentError`. On Windows,
-`blocking_read_next` and event waits accept at most
+`read_some` and event waits accept at most
 `(UInt32::MAX - 1).milliseconds` after rounding. Full reads and writes
 retain the entire range.
 Blocking calls occupy the calling thread. Use the nonblocking methods when
@@ -120,7 +128,7 @@ other fibers need to run on that thread.
 
 ### Waiting for events
 
-Use `port.wait(:rx_ready, timeout: 1.second)` before `port.nonblocking_read(buffer)`
+Use `port.wait(:rx_ready, timeout: 1.second)` before `port.read_nonblock(buffer)`
 to avoid repeatedly polling an idle port. You can also wait for `:tx_ready` or
 combine flags such as `SerialPort::Event::RxReady | SerialPort::Event::Error`.
 The native wait blocks the calling thread and returns on either an event or
@@ -137,7 +145,7 @@ SerialPort::EventSet.open do |events|
   buffer = Bytes.new(1024)
   10.times do
     events.wait(100.milliseconds)
-    count = port.nonblocking_read(buffer)
+    count = port.read_nonblock(buffer)
     STDOUT.write(buffer[0, count]) if count > 0
   end
 end
@@ -166,14 +174,14 @@ Separate ports may be used concurrently. A shared port permits one reader
 and one writer at the same time. The wrapper does no locking. Coordinate
 access across threads and fibers, including across yields in a block.
 
-- Reads include input queue checks and input-only flushes. Writes include
-  output queue checks, drain and output-only flushes.
+- Reads include input queue checks and input-only discards. Writes include
+  output queue checks, drain and output-only discards.
 - Register events with exclusive access. Only a pre-registered
   `EventSet#wait` using RX-only or TX-only events qualifies as a read or
   write respectively. Serialize `Port#wait` with other operations because
   it registers events on every call.
 - Serialize all other operations with respect to both sides, including open,
-  close, configuration, signals, combined waits and flushing both buffers.
+  close, configuration, signals, combined waits and discarding both buffers.
   Wait for active I/O to finish before closing. Use finite timeouts if a
   worker needs to stop on request.
 
@@ -201,7 +209,7 @@ reports cleanup failures while another exception is in flight.
 
 Run `crystal spec` with Crystal 1.19.0 and the latest supported 1.x version.
 The loopback tests require a dedicated serial port with
-TX connected to RX. They change the port settings, flush buffers and write
+TX connected to RX. They change the port settings, discard queued data and write
 test bytes. To include them, run `SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec`.
 The macOS pseudo-terminal tests and Unix pipe event tests need no hardware.
 
