@@ -130,40 +130,6 @@ describe SerialPort::Port do
       port.transport
     end
   end
-
-  it "exchanges binary data and closes on exceptions with a loopback plug" do
-    name = ENV["SERIALPORT_LOOPBACK"]?
-    pending!("Set SERIALPORT_LOOPBACK to a TX/RX loopback device") unless name
-    opened = nil
-    expect_raises(Exception, "finished") do
-      SerialPort::Port.open(name) do |port|
-        opened = port
-        port.open(:read_write).should be_false
-        port.handle
-        port.configure do |config|
-          config.baudrate = 9600
-          config.bits = 8
-          config.parity = :none
-          config.stopbits = 1
-          config.flowcontrol = :none
-        end
-        snapshot = port.config
-        port.baudrate = 115200
-        snapshot.baudrate.should eq(9600)
-        port.config.baudrate.should eq(115200)
-        port.flush
-        port.blocking_write(Bytes[1, 0, 2], 1.second).should eq(3)
-        buffer = Bytes.new(8)
-        port.blocking_read(buffer, 250.milliseconds).should eq(3)
-        buffer[0, 3].should eq(Bytes[1, 0, 2])
-        port.nonblocking_read(buffer).should eq(0)
-        port.blocking_write("OK", 1.second).should eq(2)
-        port.blocking_read(2, 1.second).should eq("OK".to_slice)
-        raise "finished"
-      end
-    end
-    opened.not_nil!.closed?.should be_true
-  end
 end
 
 # Exercise the configuration block with real native snapshots and no device.

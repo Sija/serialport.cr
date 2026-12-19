@@ -128,9 +128,9 @@ read. Copy just the received bytes if you need to keep them independently.
 
 ## Development
 
-Run `crystal spec`. The transfer test requires a dedicated serial port with
-TX connected to RX. It changes the port settings, flushes buffers and writes
-test bytes. To include it, run `SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec`.
+Run `crystal spec`. The loopback tests require a dedicated serial port with
+TX connected to RX. They change the port settings, flush buffers and write
+test bytes. To include them, run `SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec`.
 The macOS pseudo-terminal tests need no hardware.
 
 ## Contributing
