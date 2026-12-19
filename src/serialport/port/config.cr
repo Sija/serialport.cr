@@ -178,10 +178,21 @@ module SerialPort
       def merge(other : Config) : self
         check_usable!
         return dup if same?(other)
+        merged_copy(other.to_named_tuple)
+      end
+
+      # Returns an independent copy. Unlike `with`, nil overrides are ignored.
+      def_config_keywords :merge, self do |settings|
+        check_usable!
+        Config.validate_settings!(settings)
+        merged_copy(settings)
+      end
+
+      private def merged_copy(settings : NamedTuple) : self
         {% begin %}
           self.class.new(
             {% for field in FIELDS.keys %}
-              {{ field.id }}: other.{{ field.id }} || self.{{ field.id }},
+              {{ field.id }}: settings[:{{ field.id }}] || self.{{ field.id }},
             {% end %}
           )
         {% end %}
@@ -235,6 +246,14 @@ module SerialPort
             self.{{ field.id }} = value
           end
         {% end %}
+        self
+      end
+
+      # Validates all keywords, then overwrites only non-nil settings in place.
+      def_config_keywords :merge!, self do |settings|
+        check_usable!
+        Config.validate_settings!(settings)
+        assign_settings(settings, nil)
         self
       end
 

@@ -270,6 +270,45 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { empty.matches?(retired) }
   end
 
+  it "merges non-nil keywords into one copy without reading overridden fields" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    reads = [] of Symbol
+    config.read_trace = reads
+    before = SerialPort::Port::Config.allocations
+    merged = config.merge(baud_rate: 0, parity: :none, data_bits: nil)
+    SerialPort::Port::Config.allocations.should eq(before + 1)
+    reads.should eq([:data_bits, :stop_bits, :rts, :cts, :dtr, :dsr, :xon_xoff])
+    merged.matches?(baud_rate: 0, parity: :none, data_bits: 8).should be_true
+    config.matches?(baud_rate: 9600, parity: :odd).should be_true
+    config.merge(parity: nil).same_settings?(config).should be_true
+    config.merge.to_unsafe.should_not eq(config.to_unsafe)
+  end
+
+  it "merges keywords in place without allocating or writing unspecified fields" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    writes = [] of Symbol
+    config.write_trace = writes
+    before = SerialPort::Port::Config.allocations
+    config.merge!(baud_rate: 0, parity: nil, xon_xoff: :disabled).should be(config)
+    config.merge!(parity: nil).merge!.should be(config)
+    SerialPort::Port::Config.allocations.should eq(before)
+    writes.should eq([:baud_rate, :xon_xoff])
+    config.matches?(baud_rate: 0, parity: :odd, xon_xoff: :disabled).should be_true
+  end
+
+  it "checks keyword merge inputs before touching settings, even for empty merges" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600)
+    writes = [] of Symbol
+    config.write_trace = writes
+    expect_raises(ArgumentError) { config.merge!(baud_rate: 4800, parity: :invalid) }
+    expect_raises(ArgumentError) { config.merge(baud_rate: -1) }
+    writes.should be_empty
+    all_fields = config.to_named_tuple
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.merge(**all_fields) }
+    expect_raises(SerialPort::ClosedError) { config.merge! }
+  end
+
   it "merges specified settings without sharing or modifying either input" do
     defaults = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
     overrides = SerialPort::Port::Config.new(baud_rate: 115200, parity: :none, xon_xoff: :disabled)
