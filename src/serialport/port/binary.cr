@@ -27,9 +27,7 @@ module SerialPort
 
     # Reads one byte, raising `TransferTimeoutError` on timeout.
     def read_byte(timeout : Time::Span? = nil) : UInt8
-      buffer = StaticArray[0_u8]
-      read_exactly_into(buffer.to_slice, timeout, retain_partial: true)
-      buffer[0]
+      read_bytes(UInt8, IO::ByteFormat::SystemEndian, timeout)
     end
 
     # Reads one byte immediately, or returns nil when none is available.
@@ -41,8 +39,7 @@ module SerialPort
     # Writes one byte, raising `TransferTimeoutError` on timeout.
     # Use `drain` to wait for transmission.
     def write_byte(byte : UInt8, timeout : Time::Span? = nil) : Nil
-      buffer = StaticArray[byte]
-      write_fully(buffer.to_slice, timeout)
+      write_bytes(byte, IO::ByteFormat::SystemEndian, timeout)
     end
   end
 end
