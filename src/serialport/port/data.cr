@@ -66,6 +66,9 @@ module SerialPort
       end
 
       def flush(buffers : LibSerialPort::Buffer = :both) : Void
+        if buffers.none? || !LibSerialPort::Buffer::All.includes?(buffers)
+          raise ::ArgumentError.new("Invalid buffer selection")
+        end
         SerialPort.check! LibSerialPort.flush(self, buffers)
       end
 

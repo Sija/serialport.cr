@@ -24,6 +24,9 @@ module SerialPort
       end
 
       def open(mode : LibSerialPort::Mode) : Bool
+        if mode.none? || !LibSerialPort::Mode::All.includes?(mode)
+          raise ::ArgumentError.new("Invalid port mode")
+        end
         return false if opened?
         SerialPort.check! LibSerialPort.open(self, mode)
         @opened = true

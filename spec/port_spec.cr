@@ -48,6 +48,16 @@ end
       end
     end
 
+    it "rejects empty and unknown flags" do
+      with_pty do |name|
+        port = SerialPort::Port.new(name)
+        expect_raises(ArgumentError) { port.open(:none) }
+        expect_raises(ArgumentError) { port.open(LibSerialPort::Mode.new(5)) }
+        expect_raises(ArgumentError) { port.flush(:none) }
+        expect_raises(ArgumentError) { port.flush(LibSerialPort::Buffer.new(5)) }
+      end
+    end
+
     it "handles missing metadata and validates buffers before native calls" do
       with_pty do |name|
         port = SerialPort::Port.new(name)
