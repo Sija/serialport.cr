@@ -86,7 +86,7 @@ module SerialPort
 
       # Overwrites only settings specified by *other* and returns this configuration.
       def merge!(other : Config) : self
-        to_unsafe # Reject a finalized receiver even when the other config is empty.
+        check_usable!
         {% for field in FIELDS.keys %}
           if value = other.{{ field.id }}
             self.{{ field.id }} = value
@@ -102,8 +102,12 @@ module SerialPort
 
       # Returns a borrowed pointer valid only while this configuration is alive.
       def to_unsafe : LibSerialPort::PortConfig*
-        raise ClosedError.new("Configuration has been finalized") if @ptr.null?
+        check_usable!
         @ptr
+      end
+
+      private def check_usable! : Nil
+        raise ClosedError.new("Configuration has been finalized") if @ptr.null?
       end
 
       # :nodoc:
