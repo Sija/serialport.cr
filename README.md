@@ -473,7 +473,7 @@ SerialPort::Port.open("/dev/ttyUSB0") do |port|
 
   length = port.read_bytes(UInt16, format, timeout: 1.second)
   raise "Unexpected frame size: #{length}" if length > 4096
-  payload = port.read_fully(length.to_i, timeout: 1.second)
+  payload = port.read_fully(length, timeout: 1.second)
   STDOUT.write(payload)
 end
 ```
@@ -522,7 +522,7 @@ port.write_byte(0x01_u8, timeout: time_left.call)
 port.write_bytes(42_u16, format, timeout: time_left.call)
 length = port.read_bytes(UInt16, format, timeout: time_left.call)
 raise "Unexpected frame size: #{length}" if length > 4096
-payload = port.read_fully(length.to_i, timeout: time_left.call)
+payload = port.read_fully(length, timeout: time_left.call)
 ```
 
 This avoids starting another transfer after the budget expires. It is not a
