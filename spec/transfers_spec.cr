@@ -6,6 +6,7 @@ private class TransferPort < TestPort
   getter written = Array(UInt8).new
   getter timeouts = Array(Time::Span?).new
   getter allocated_buffer = Bytes.empty
+  property write_error : Exception?
 
   def initialize(@count : Int32)
     super()
@@ -25,6 +26,9 @@ private class TransferPort < TestPort
 
   def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
     timeouts << timeout
+    if error = write_error
+      raise error
+    end
     written.concat(data.to_slice[0, @count])
     @count
   end
@@ -199,5 +203,64 @@ describe SerialPort::Port do
 
   it "rejects nonempty read-only buffers" do
     expect_raises(ArgumentError) { TestPort.new.read_fully("abc".to_slice) }
+  end
+end
+
+describe SerialPort::Port, "#write_fully?" do
+  it "writes a full string or slice and reports success in bytes" do
+    data = "\0éA"
+    port = TransferPort.new(4)
+    port.write_fully?(data, 1.second).should be_true
+    port.write_fully?(data.to_slice).should be_true
+    port.written.should eq(data.bytes + data.bytes)
+    port.timeouts.should eq([1.second, nil])
+  end
+
+  it "returns false only on zero-progress finite timeout and does not retry" do
+    port = TransferPort.new(0)
+    port.write_fully?("A", 1.second).should be_false
+    error = expect_raises(SerialPort::TransferTimeoutError) { port.write_fully("A", 1.second) }
+    error.transferred.should eq(0)
+    error.expected.should eq(1)
+    error.partial.should be_nil
+    error = expect_raises(SerialPort::IncompleteTransferError) { port.write_fully?(Bytes[1]) }
+    error.transferred.should eq(0)
+    error.expected.should eq(1)
+    port.timeouts.should eq([1.second, 1.second, nil])
+    port.written.should be_empty
+  end
+
+  it "raises on partial progress for both finite and indefinite waits" do
+    port = TransferPort.new(1)
+    error = expect_raises(SerialPort::TransferTimeoutError) { port.write_fully?("é", 1.second) }
+    error.write?.should be_true
+    error.transferred.should eq(1)
+    error.expected.should eq(2)
+    error.partial.should be_nil
+    error = expect_raises(SerialPort::IncompleteTransferError) { port.write_fully?(Bytes[1, 2]) }
+    error.transferred.should eq(1)
+    error.expected.should eq(2)
+    port.timeouts.should eq([1.second, nil])
+    port.written.should eq([0xc3_u8, 1_u8])
+  end
+
+  it "reports empty writes as success without checking port state" do
+    port = TestPort.new
+    port.write_fully?("").should be_true
+    port.write_fully?(Bytes.empty, 1.second).should be_true
+    expect_raises(ArgumentError) { port.write_fully?("", Time::Span::ZERO) }
+    expect_raises(ArgumentError) { port.write_fully?(Bytes.empty, -1.nanosecond) }
+    expect_raises(ArgumentError) { port.write_fully?("", UInt32::MAX.milliseconds + 1.nanosecond) }
+    expect_raises(SerialPort::ClosedError) { port.write_fully?("A", 1.second) }
+  end
+
+  it "propagates native failures without retrying" do
+    port = TransferPort.new(1)
+    error = SerialPort::OSError.new("Disconnected", 5)
+    port.write_error = error
+    expect_raises(SerialPort::OSError) { port.write_fully?("A", 1.second) }.should be(error)
+    expect_raises(SerialPort::OSError) { port.write_fully("A", 1.second) }.should be(error)
+    port.timeouts.should eq([1.second, 1.second])
+    port.written.should be_empty
   end
 end

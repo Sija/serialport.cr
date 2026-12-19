@@ -43,10 +43,7 @@ module SerialPort
         raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
         buffer = raw.to_slice
         format.encode(value, buffer)
-        write_exactly(buffer, timeout) do |count|
-          return false if timeout && count.zero?
-        end
-        true
+        write_fully?(buffer, timeout)
       end
     {% end %}
 
