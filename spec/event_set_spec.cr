@@ -7,6 +7,20 @@ private class RegistrationSet < SerialPort::EventSet
 end
 
 describe SerialPort::EventSet do
+  it "inspects registration count and closed state without accessing ports" do
+    port = TestPort.new
+    port.open(:read_write)
+    RegistrationSet.open do |set|
+      set.inspect.should end_with(" registrations=0 closed=false>")
+      set.add(port, :rxready)
+      set.inspect.should end_with(" registrations=1 closed=false>")
+      port.finalize
+      set.inspect.should end_with(" registrations=1 closed=false>")
+      expect_raises(SerialPort::ClosedError) { set.wait(1.millisecond) }
+      set.inspect.should end_with(" registrations=0 closed=true>")
+    end
+  end
+
   it "rejects a retired port consistently across wait APIs" do
     port = TestPort.new
     port.finalize
