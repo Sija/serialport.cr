@@ -19,21 +19,34 @@ private class EnumerationPort < TestPort
 
   def initialize(port : LibSerialPort::Port*)
     super()
-    @name = "port-#{port.address}"
+    @name = String.new(port.as(UInt8*))
     @@copies += 1
   end
 
   private def self.native_list_ports : LibSerialPort::Port**
     # Fake handles are opaque and are never passed to native functions.
     list = Pointer(LibSerialPort::Port*).malloc(3)
-    list[0] = Pointer(LibSerialPort::Port).new(1_u64)
-    list[1] = Pointer(LibSerialPort::Port).new(2_u64)
+    ["port-1", "port-2"].each_with_index do |name, index|
+      bytes = Bytes.new(name.bytesize + 1)
+      bytes.copy_from(name.to_slice)
+      list[index] = bytes.to_unsafe.as(LibSerialPort::Port*)
+    end
     list[2] = Pointer(LibSerialPort::Port).null
     list
   end
 
   private def self.native_free_port_list(list : LibSerialPort::Port**) : Nil
+    # Invalidate borrowed names when their list is released.
+    i = 0
+    while port = list[i]
+      port.as(UInt8*).value = 0_u8
+      i += 1
+    end
     @@releases += 1
+  end
+
+  private def self.native_port_name(port : LibSerialPort::Port*) : UInt8*
+    port.as(UInt8*)
   end
 end
 
@@ -167,6 +180,23 @@ describe SerialPort::Port do
     EmptyEnumerationPort.size.should eq(0)
     EmptyEnumerationPort.empty?.should be_true
     EmptyEnumerationPort.releases.should eq(releases + 2)
+    EmptyEnumerationPort.copies.should eq(copies)
+  end
+
+  it "copies names in native list order without copying descriptors" do
+    releases = EnumerationPort.releases
+    copies = EnumerationPort.copies
+    names = EnumerationPort.names
+    EnumerationPort.releases.should eq(releases + 1)
+    EnumerationPort.copies.should eq(copies)
+    names.should eq(["port-1", "port-2"])
+  end
+
+  it "returns no names for an empty list" do
+    releases = EmptyEnumerationPort.releases
+    copies = EmptyEnumerationPort.copies
+    EmptyEnumerationPort.names.should be_empty
+    EmptyEnumerationPort.releases.should eq(releases + 1)
     EmptyEnumerationPort.copies.should eq(copies)
   end
 

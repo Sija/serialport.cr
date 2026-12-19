@@ -26,7 +26,21 @@ module SerialPort
 
     # Whether there are no available ports, without copying a native descriptor.
     def self.empty? : Bool
-      with_port_list { |list| list[0].null? }
+      with_port_list(&.[0].null?)
+    end
+
+    # Returns available device names in native list order, without copying
+    # their descriptors. The names remain valid after the native list is freed.
+    def self.names : Array(String)
+      with_port_list do |list|
+        names = [] of String
+        i = 0
+        while port = list[i]
+          names << String.new(native_port_name(port))
+          i += 1
+        end
+        names
+      end
     end
 
     private def self.with_port_list(&)
@@ -45,6 +59,10 @@ module SerialPort
 
     private def self.native_free_port_list(list : LibSerialPort::Port**) : Nil
       LibSerialPort.free_port_list(list)
+    end
+
+    private def self.native_port_name(port : LibSerialPort::Port*) : UInt8*
+      LibSerialPort.get_port_name(port)
     end
 
     # Copy the port identity, never the open handle.
