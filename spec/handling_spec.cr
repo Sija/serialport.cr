@@ -25,14 +25,18 @@ private class EnumerationPort < TestPort
   end
 
   private def self.native_list_ports : LibSerialPort::Port**
+    make_port_list(["port-1", "port-2"])
+  end
+
+  private def self.make_port_list(names : Array(String)) : LibSerialPort::Port**
     # Fake handles are opaque and are never passed to native functions.
-    list = Pointer(LibSerialPort::Port*).malloc(3)
-    ["port-1", "port-2"].each_with_index do |name, index|
+    list = Pointer(LibSerialPort::Port*).malloc(names.size + 1)
+    names.each_with_index do |name, index|
       bytes = Bytes.new(name.bytesize + 1)
       bytes.copy_from(name.to_slice)
       list[index] = bytes.to_unsafe.as(LibSerialPort::Port*)
     end
-    list[2] = Pointer(LibSerialPort::Port).null
+    list[names.size] = Pointer(LibSerialPort::Port).null
     list
   end
 
@@ -55,6 +59,12 @@ end
 private class EmptyEnumerationPort < EnumerationPort
   private def self.native_list_ports : LibSerialPort::Port**
     Pointer(LibSerialPort::Port*).malloc(1, Pointer(LibSerialPort::Port).null)
+  end
+end
+
+private class SingleEnumerationPort < EnumerationPort
+  private def self.native_list_ports : LibSerialPort::Port**
+    make_port_list(["port-1"])
   end
 end
 
@@ -214,6 +224,35 @@ describe SerialPort::Port do
     EmptyEnumerationPort.empty?.should be_true
     EmptyEnumerationPort.releases.should eq(releases + 2)
     EmptyEnumerationPort.copies.should eq(copies)
+  end
+
+  {% for port_type, count in [EmptyEnumerationPort, SingleEnumerationPort, EnumerationPort] %}
+    it "checks {{ count }} available ports without copying descriptors" do
+      releases = {{ port_type }}.releases
+      copies = {{ port_type }}.copies
+      {{ port_type }}.any?.should eq({{ count }} > 0)
+      {{ port_type }}.none?.should eq({{ count }} == 0)
+      {{ port_type }}.one?.should eq({{ count }} == 1)
+      {{ port_type }}.releases.should eq(releases + 3)
+      {{ port_type }}.copies.should eq(copies)
+    end
+  {% end %}
+
+  it "preserves block-based enumeration predicates" do
+    EnumerationPort.any? { |port| port.name == "missing" }.should be_false
+    EnumerationPort.none? { |port| port.name == "missing" }.should be_true
+    EnumerationPort.one? { |port| port.name == "port-2" }.should be_true
+  end
+
+  it "preserves pattern-based enumeration predicates" do
+    EnumerationPort.any?(SerialPort::Port).should be_true
+    EnumerationPort.none?(SerialPort::Port).should be_false
+    EnumerationPort.one?(SerialPort::Port).should be_false
+
+    SingleEnumerationPort.any?(String).should be_false
+    SingleEnumerationPort.none?(String).should be_true
+    SingleEnumerationPort.one?(String).should be_false
+    SingleEnumerationPort.one?(SerialPort::Port).should be_true
   end
 
   it "copies names in native list order without copying descriptors" do

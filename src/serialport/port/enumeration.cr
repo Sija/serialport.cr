@@ -19,6 +19,21 @@ module SerialPort
       with_port_list(&.[0].null?)
     end
 
+    # Whether at least one port is available, without copying native descriptors.
+    def self.any? : Bool
+      !empty?
+    end
+
+    # Whether no ports are available, without copying native descriptors.
+    def self.none? : Bool
+      empty?
+    end
+
+    # Whether exactly one port is available, without copying native descriptors.
+    def self.one? : Bool
+      with_port_list { |list| !list[0].null? && list[1].null? }
+    end
+
     # Yields available device names in native list order without copying
     # descriptors. The strings remain valid after the native list is freed.
     def self.each_name(& : String ->) : Nil
