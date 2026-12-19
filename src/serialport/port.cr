@@ -49,19 +49,31 @@ module SerialPort
     # USB bus and device address, or `nil` for non-USB ports or missing metadata.
     def usb_location : NamedTuple(bus: Int32, address: Int32)?
       return unless transport.usb?
-      rc = LibSerialPort.get_port_usb_bus_address(self, out usb_bus, out usb_address)
+      usb_bus = uninitialized Int32
+      usb_address = uninitialized Int32
+      rc = native_usb_location(pointerof(usb_bus), pointerof(usb_address))
       return if rc.err_supp?
       SerialPort.check! rc
       {bus: usb_bus, address: usb_address}
     end
 
+    private def native_usb_location(bus : Int32*, address : Int32*) : ReturnCode
+      LibSerialPort.get_port_usb_bus_address(self, bus, address)
+    end
+
     # USB vendor and product IDs, or `nil` for non-USB ports or missing metadata.
     def usb_ids : NamedTuple(vendor_id: Int32, product_id: Int32)?
       return unless transport.usb?
-      rc = LibSerialPort.get_port_usb_vid_pid(self, out usb_vid, out usb_pid)
+      usb_vid = uninitialized Int32
+      usb_pid = uninitialized Int32
+      rc = native_usb_ids(pointerof(usb_vid), pointerof(usb_pid))
       return if rc.err_supp?
       SerialPort.check! rc
       {vendor_id: usb_vid, product_id: usb_pid}
+    end
+
+    private def native_usb_ids(vendor_id : Int32*, product_id : Int32*) : ReturnCode
+      LibSerialPort.get_port_usb_vid_pid(self, vendor_id, product_id)
     end
 
     # USB manufacturer, if available.
