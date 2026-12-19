@@ -26,7 +26,7 @@ module SerialPort
     # Returns the lesser of the remaining budget and a positive per-operation
     # limit. Like `remaining`, raises `DeadlineExceededError` on expiration.
     def remaining(max : Time::Span) : Time::Span
-      raise ::ArgumentError.new("Deadline limit must be positive") unless max.positive?
+      check_limit!(max)
       Math.min(remaining, max)
     end
 
@@ -38,9 +38,20 @@ module SerialPort
       duration if duration.positive?
     end
 
+    # Returns the limited time left, or nil on expiration.
+    # For inspection only, like `remaining?` without a limit.
+    def remaining?(max : Time::Span) : Time::Span?
+      check_limit!(max)
+      remaining?.try { |left| Math.min(left, max) }
+    end
+
     # Whether the time budget has expired.
     def expired? : Bool
       remaining?.nil?
+    end
+
+    private def check_limit!(max : Time::Span) : Nil
+      raise ::ArgumentError.new("Deadline limit must be positive") unless max.positive?
     end
   end
 end
