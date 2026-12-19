@@ -11,8 +11,11 @@ module SerialPort
     getter operation : Operation
     getter transferred : Int32
     getter expected : Int32
+    # Bytes received by an allocating read. Nil for writes and reads into a
+    # caller-provided buffer. An empty slice indicates no bytes were received.
+    getter partial : Bytes?
 
-    def initialize(@operation : Operation, @transferred : Int32, @expected : Int32)
+    def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, @partial : Bytes? = nil)
       super("Timed out during #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
     end
   end

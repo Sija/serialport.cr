@@ -5,6 +5,7 @@ private class TransferPort < TestPort
   getter received : Bytes = Bytes[0x01, 0x02, 0x03, 0x04]
   getter written = Array(UInt8).new
   getter timeouts = Array(Time::Span?).new
+  getter allocated_buffer = Bytes.empty
 
   def initialize(@count : Int32)
     super()
@@ -15,6 +16,11 @@ private class TransferPort < TestPort
     timeouts << timeout
     buffer.copy_from(received[0, @count])
     @count
+  end
+
+  def read_up_to(count : Int32, timeout : Time::Span? = nil) : Bytes
+    @allocated_buffer = Bytes.new(count)
+    allocated_buffer[0, read_up_to(allocated_buffer, timeout)]
   end
 
   def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
@@ -28,9 +34,49 @@ describe SerialPort::Port do
   it "checks port state only for nonempty transfers" do
     port = TestPort.new
     port.read_fully(Bytes.empty).should eq(0)
+    port.read_fully(0).should be_empty
     port.write_fully("").should eq(0)
     expect_raises(SerialPort::ClosedError) { port.read_fully(Bytes.new(1), 1.nanosecond) }
+    expect_raises(SerialPort::ClosedError) { port.read_fully(1, 1.nanosecond) }
     expect_raises(SerialPort::ClosedError) { port.write_fully("A", 1.nanosecond) }
+  end
+
+  it "returns an allocated exact read without copying a complete result" do
+    port = TransferPort.new(4)
+    data = port.read_fully(4, 1.second)
+    data.should eq(port.received)
+    data.to_unsafe.should eq(port.allocated_buffer.to_unsafe)
+    port.timeouts.should eq([1.second])
+  end
+
+  it "retains an independent copy of the received prefix on an allocating read timeout" do
+    port = TransferPort.new(2)
+    error = expect_raises(SerialPort::TransferTimeoutError, "2 of 1024 bytes") do
+      port.read_fully(1024, 1.second)
+    end
+    error.operation.read?.should be_true
+    error.transferred.should eq(2)
+    error.expected.should eq(1024)
+    partial = error.partial.should_not be_nil
+    partial.should eq(Bytes[1, 2])
+    partial.to_unsafe.should_not eq(port.allocated_buffer.to_unsafe)
+    port.timeouts.should eq([1.second])
+  end
+
+  it "reports an empty partial result for an allocating read timeout before any bytes" do
+    port = TransferPort.new(0)
+    error = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully(4, 1.second) }
+    error.partial.should_not(be_nil).should be_empty
+    error.transferred.should eq(0)
+    error.expected.should eq(4)
+    port.timeouts.should eq([1.second])
+  end
+
+  it "does not report a timeout for a short indefinite allocating read" do
+    port = TransferPort.new(1)
+    error = expect_raises(IO::Error, "1 of 2 bytes") { port.read_fully(2) }
+    error.should_not be_a(IO::TimeoutError)
+    port.timeouts.should eq([nil])
   end
 
   it "reads a complete buffer with an indefinite timeout" do
@@ -59,6 +105,7 @@ describe SerialPort::Port do
     error.operation.read?.should be_true
     error.transferred.should eq(2)
     error.expected.should eq(4)
+    error.partial.should be_nil
     buffer.should eq(Bytes[1, 2, 255, 255])
     port.timeouts.should eq([1.second])
   end
@@ -71,6 +118,7 @@ describe SerialPort::Port do
     error.operation.write?.should be_true
     error.transferred.should eq(1)
     error.expected.should eq(4)
+    error.partial.should be_nil
     port.timeouts.should eq([100.milliseconds])
     port.written.should eq([0_u8])
   end
@@ -92,8 +140,15 @@ describe SerialPort::Port do
   it "validates the timeout even for an empty transfer" do
     port = TestPort.new
     expect_raises(ArgumentError) { port.read_fully(Bytes.empty, Time::Span::ZERO) }
+    expect_raises(ArgumentError) { port.read_fully(0, Time::Span::ZERO) }
+    expect_raises(ArgumentError) { port.read_fully(0, -1.nanosecond) }
+    expect_raises(ArgumentError) { port.read_fully(0, UInt32::MAX.milliseconds + 1.nanosecond) }
     expect_raises(ArgumentError) { port.write_fully("", -1.nanosecond) }
     expect_raises(ArgumentError) { port.write_fully("", UInt32::MAX.milliseconds + 1.nanosecond) }
+  end
+
+  it "rejects a negative allocating read count" do
+    expect_raises(ArgumentError, "Negative byte count") { TestPort.new.read_fully(-1) }
   end
 
   it "rejects nonempty read-only buffers" do

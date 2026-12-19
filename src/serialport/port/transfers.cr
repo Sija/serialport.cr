@@ -1,5 +1,14 @@
 module SerialPort
   class Port
+    # Blocks until *count* bytes are received or the timeout expires. A timeout
+    # raises `TransferTimeoutError` with the received bytes in its `partial`
+    # property.
+    def read_fully(count : Int32, timeout : Time::Span? = nil) : Bytes
+      data = read_up_to(count, timeout)
+      check_transfer(:read, data.size, count, timeout, data)
+      data
+    end
+
     # Blocks until *buffer* is full or the timeout expires. A timeout raises
     # `TransferTimeoutError`; bytes already received remain in *buffer*.
     def read_fully(buffer : Bytes, timeout : Time::Span? = nil) : Int32
@@ -13,9 +22,11 @@ module SerialPort
     end
 
     # A short blocking transfer already exhausted the native timeout.
-    private def check_transfer(operation : TransferTimeoutError::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?) : Int32
+    private def check_transfer(operation : TransferTimeoutError::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil) : Int32
       return transferred if transferred == expected
-      raise TransferTimeoutError.new(operation, transferred, expected) if timeout
+      # The received slice may refer to a much larger allocation. Retain only
+      # the bytes actually received when an allocating read fails.
+      raise TransferTimeoutError.new(operation, transferred, expected, partial.try(&.dup)) if timeout
       raise IO::Error.new("Incomplete #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
     end
   end

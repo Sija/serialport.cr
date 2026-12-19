@@ -155,12 +155,15 @@ buffer and return the number of bytes read.
 Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
 inspect the input and output queue sizes.
 
-For exact transfers, use `port.read_fully(buffer)` or `port.write_fully(data)`.
-Both make one blocking call and return the full byte count on success.
+For exact transfers, `port.read_fully(16)` returns 16 bytes, while
+`port.read_fully(buffer)` and `port.write_fully(data)` return the full byte
+count on success. Each makes at most one blocking call.
 A short transfer raises `SerialPort::TransferTimeoutError`, a subclass of
 `IO::TimeoutError`, without retrying. Its `operation`, `transferred` and
 `expected` getters report progress in bytes. Received bytes remain in the
-buffer, and writes may have partially succeeded.
+buffer, and writes may have partially succeeded. For allocating reads,
+`error.partial` holds just the received bytes, possibly an empty slice.
+For writes and reads into a caller-provided buffer, it is `nil`.
 
 Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`discard` drops queued data.** Explicitly select
