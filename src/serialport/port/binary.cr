@@ -1,6 +1,12 @@
 module SerialPort
   class Port
-    {% for type in [Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Int128, UInt128, Float32, Float64] %}
+    # :nodoc:
+    BINARY_TYPES = {
+      Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64,
+      Int128, UInt128, Float32, Float64,
+    }
+
+    {% for type in BINARY_TYPES %}
       # Reads one fixed-width number in the specified byte order. A short read
       # raises a transfer failure with the received prefix in `partial`.
       def read_bytes(type : {{ type }}.class, format : IO::ByteFormat, timeout : Time::Span? = nil) : {{ type }}

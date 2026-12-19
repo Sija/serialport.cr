@@ -48,6 +48,13 @@ private def check_interoperability(port : BinaryPort, value : T, format : IO::By
 end
 
 describe SerialPort::Port, "#read_bytes" do
+  it "supports exactly the fixed-width integer and floating-point types" do
+    SerialPort::Port::BINARY_TYPES.should eq({
+      Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64,
+      Int128, UInt128, Float32, Float64,
+    })
+  end
+
   it "decodes fixed-width integers and floats with explicit byte order" do
     port = BinaryPort.new
     port.input = Bytes[0x34, 0x12]
