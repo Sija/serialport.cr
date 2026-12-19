@@ -75,11 +75,15 @@ module SerialPort
         assign_settings(temporary, settings, flow_control)
       end
 
+      with_restored_config(generation, original, temporary) { yield self }
+    end
+
+    private def with_restored_config(generation : UInt64, original : Config, temporary : Config?, &)
       cleanup = -> { apply_config(original) if same_connection?(generation); nil }
       # Applying can fail after modifying the device, so include it in the scope.
       with_cleanup("restore configuration on", nil, cleanup) do
         apply_edited_config(temporary, generation) if temporary
-        yield self
+        yield
       end
     end
 
