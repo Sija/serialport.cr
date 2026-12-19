@@ -81,15 +81,22 @@ module SerialPort
     # by the block are not visited; closing the set stops iteration.
     # Do not close or reopen registered ports while iterating.
     def each_registration(& : Port, Event ->) : Nil
-      return if closed?
+      return if closed? || @registrations.empty?
+
+      # Reject a stale set before yielding anything. Bound the traversal to
+      # the initial size so a callback can add ports without extending it.
       validate_registrations!
       @registrations.size.times do |index|
-        break if closed?
         registration = @registrations[index]
-        validate_registration!(registration)
+        # Only a preceding callback could have invalidated this connection.
+        validate_registration!(registration) unless index.zero?
         yield registration.port, registration.events
+        return if closed?
       end
-      validate_registrations! unless closed?
+
+      # On normal completion, catch changes to earlier or newly added ports.
+      # Do not mask an exception or a non-local exit from the block.
+      validate_registrations!
     end
 
     # Releases the registrations and their port references without closing ports.

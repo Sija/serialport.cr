@@ -169,6 +169,26 @@ describe SerialPort::EventSet do
     first.close
   end
 
+  it "detects a previously visited port reopened by the last callback" do
+    first, last = TestPort.new, TestPort.new
+    first.open
+    last.open
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready).add(last, :tx_ready)
+      expect_raises(SerialPort::ClosedError) do
+        set.each_registration do |port, _|
+          if port.same?(last)
+            first.close
+            first.open
+          end
+        end
+      end
+      set.closed?.should be_true
+    end
+    first.close
+    last.close
+  end
+
   it "checks registrations again after the last callback returns" do
     port = TestPort.new
     port.open
