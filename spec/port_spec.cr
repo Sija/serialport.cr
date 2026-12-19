@@ -80,26 +80,6 @@ end
       end
     end
 
-    it "rejects empty and unknown flags" do
-      with_pty do |name|
-        port = SerialPort::Port.new(name)
-        expect_raises(ArgumentError) { port.open(:none) }
-        expect_raises(ArgumentError) { port.open(LibSerialPort::Mode.new(5)) }
-        expect_raises(ArgumentError) { port.flush(:none) }
-        expect_raises(ArgumentError) { port.flush(LibSerialPort::Buffer.new(5)) }
-      end
-    end
-
-    it "validates events and timeout before waiting on a closed port" do
-      with_pty do |name|
-        port = SerialPort::Port.new(name)
-        expect_raises(ArgumentError) { port.wait(:none) }
-        expect_raises(ArgumentError) { port.wait(LibSerialPort::Event.new(8)) }
-        expect_raises(ArgumentError) { port.wait(:rxready, -1.second) }
-        expect_raises(SerialPort::ArgumentError) { port.wait(:rxready, 1.millisecond) }
-      end
-    end
-
     it "handles missing metadata and closing an unopened port" do
       with_pty do |name|
         port = SerialPort::Port.new(name)
@@ -108,29 +88,6 @@ end
         port.usb_manufacturer.should be_nil
         port.bluetooth_address.should be_nil
         port.close.should be_false
-      end
-    end
-
-    it "accepts empty buffers and rejects read-only destinations for every read" do
-      with_pty do |name|
-        port = SerialPort::Port.new(name)
-        {% for method in %w(blocking_read blocking_read_next nonblocking_read) %}
-          port.{{method.id}}(0).should be_empty
-          port.{{method.id}}(Bytes.empty).should eq(0)
-          port.{{method.id}}("".to_slice).should eq(0)
-          expect_raises(ArgumentError) { port.{{method.id}}(-1) }
-          expect_raises(ArgumentError) { port.{{method.id}}("abc".to_slice) }
-        {% end %}
-        [Time::Span::ZERO, 1.nanosecond, 65535.milliseconds, 65536.milliseconds, 2.minutes].each do |timeout|
-          port.blocking_read_next(0, timeout).should be_empty
-        end
-        port.blocking_write("", timeout: 2.minutes).should eq(0)
-        port.nonblocking_write(Bytes.empty).should eq(0)
-        {% for method in %w(blocking_read blocking_read_next) %}
-          expect_raises(ArgumentError, "Negative timeout") { port.{{method.id}}(count: -1, timeout: -1.nanosecond) }
-          expect_raises(ArgumentError, "Negative timeout") { port.{{method.id}}(buffer: Bytes.empty, timeout: -1.nanosecond) }
-        {% end %}
-        expect_raises(ArgumentError) { port.blocking_write("", -1.nanosecond) }
       end
     end
 
@@ -171,6 +128,43 @@ end
 {% end %}
 
 describe SerialPort::Port do
+  it "rejects empty and unknown flags" do
+    port = TestPort.new
+    expect_raises(ArgumentError) { port.open(:none) }
+    expect_raises(ArgumentError) { port.open(LibSerialPort::Mode.new(5)) }
+    expect_raises(ArgumentError) { port.flush(:none) }
+    expect_raises(ArgumentError) { port.flush(LibSerialPort::Buffer.new(5)) }
+  end
+
+  it "validates events and timeout before waiting on a closed port" do
+    port = TestPort.new
+    expect_raises(ArgumentError) { port.wait(:none) }
+    expect_raises(ArgumentError) { port.wait(LibSerialPort::Event.new(8)) }
+    expect_raises(ArgumentError) { port.wait(:rxready, -1.second) }
+    expect_raises(SerialPort::ArgumentError) { port.wait(:rxready, 1.millisecond) }
+  end
+
+  it "accepts empty buffers and rejects read-only destinations for every read" do
+    port = TestPort.new
+    {% for method in %w(blocking_read blocking_read_next nonblocking_read) %}
+      port.{{method.id}}(0).should be_empty
+      port.{{method.id}}(Bytes.empty).should eq(0)
+      port.{{method.id}}("".to_slice).should eq(0)
+      expect_raises(ArgumentError) { port.{{method.id}}(-1) }
+      expect_raises(ArgumentError) { port.{{method.id}}("abc".to_slice) }
+    {% end %}
+    [Time::Span::ZERO, 1.nanosecond, 65535.milliseconds, 65536.milliseconds, 2.minutes].each do |timeout|
+      port.blocking_read_next(0, timeout).should be_empty
+    end
+    port.blocking_write("", timeout: 2.minutes).should eq(0)
+    port.nonblocking_write(Bytes.empty).should eq(0)
+    {% for method in %w(blocking_read blocking_read_next) %}
+      expect_raises(ArgumentError, "Negative timeout") { port.{{method.id}}(count: -1, timeout: -1.nanosecond) }
+      expect_raises(ArgumentError, "Negative timeout") { port.{{method.id}}(buffer: Bytes.empty, timeout: -1.nanosecond) }
+    {% end %}
+    expect_raises(ArgumentError) { port.blocking_write("", -1.nanosecond) }
+  end
+
   it "rejects snapshot reads on closed and retired ports" do
     port = TestPort.new
     expect_raises(SerialPort::ArgumentError) { port.config }
