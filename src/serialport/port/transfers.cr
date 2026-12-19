@@ -12,7 +12,7 @@ module SerialPort
     # Blocks until *buffer* is full or the timeout expires. A timeout raises
     # `TransferTimeoutError`; bytes already received remain in *buffer*.
     def read_fully(buffer : Bytes, timeout : Time::Span? = nil) : Int32
-      check_transfer(:read, read_up_to(buffer, timeout), buffer.size, timeout)
+      read_exactly_into(buffer, timeout, retain_partial: false)
     end
 
     # Blocks until all bytes are accepted or the timeout expires. A timeout
@@ -27,8 +27,7 @@ module SerialPort
       def read_bytes(type : {{ type }}.class, format : IO::ByteFormat, timeout : Time::Span? = nil) : {{ type }}
         raw = uninitialized UInt8[sizeof({{ type }})]
         buffer = raw.to_slice
-        count = read_up_to(buffer, timeout)
-        check_transfer(:read, count, buffer.size, timeout, buffer[0, count])
+        read_exactly_into(buffer, timeout, retain_partial: true)
         format.decode(type, buffer)
       end
 
@@ -44,8 +43,7 @@ module SerialPort
     # Reads one byte, raising `TransferTimeoutError` on timeout.
     def read_byte(timeout : Time::Span? = nil) : UInt8
       buffer = StaticArray[0_u8]
-      count = read_up_to(buffer.to_slice, timeout)
-      check_transfer(:read, count, 1, timeout, buffer.to_slice[0, count])
+      read_exactly_into(buffer.to_slice, timeout, retain_partial: true)
       buffer[0]
     end
 
@@ -75,6 +73,14 @@ module SerialPort
       count = Math.min(count, max) if max
       return Bytes.empty if count.zero?
       read_nonblock(count)
+    end
+
+    # Retain the received prefix only when the caller does not own the buffer.
+    private def read_exactly_into(buffer : Bytes, timeout : Time::Span?, *, retain_partial : Bool) : Int32
+      count = read_up_to(buffer, timeout)
+      return count if count == buffer.size
+      partial = buffer[0, count] if retain_partial
+      check_transfer(:read, count, buffer.size, timeout, partial)
     end
 
     # Never retry a short exact transfer; only a finite wait can time out.
