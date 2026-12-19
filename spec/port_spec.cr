@@ -291,6 +291,8 @@ describe SerialPort::Port, "configuration" do
     port = ConfigurationRecorder.new
     expect_raises(SerialPort::ClosedError) { port.update_config(baud_rate: 9600) }
     port.open
+    port.update_config(xon_xoff: :disabled)
+    port.applied.should_not(be_nil).xon_xoff.should eq(SerialPort::XonXoff::Disabled)
     port.update_config(baud_rate: 115200, data_bits: nil, parity: :even)
     changes = port.applied.should_not be_nil
     changes.baud_rate.should eq(115200)

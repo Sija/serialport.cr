@@ -59,7 +59,11 @@ module SerialPort
         {% end %}
       ) : Nil
         check_config_write!
-        return unless {{ Config::FIELDS.keys.map(&.id).join(" || ").id }}
+        return if {
+          {% for field in Config::FIELDS.keys %}
+            {{ field.id }},
+          {% end %}
+        }.all?(&.nil?)
         write_config(Config.new(
           {% for field in Config::FIELDS.keys %}
             {{ field.id }}: {{ field.id }},
