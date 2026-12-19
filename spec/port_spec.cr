@@ -271,6 +271,27 @@ private class ConfigurationRecorder < TestPort
 end
 
 describe SerialPort::Port, "configuration" do
+  it "guards only the connection whose snapshot is being edited" do
+    port = ConfigurationRecorder.new
+    port.open
+    expect_raises(SerialPort::ClosedError) do
+      port.configure do |old|
+        old.baud_rate = 9600
+        port.close
+        port.open
+        port.update_config(baud_rate: 19200)
+        port.applied.should_not(be_nil).baud_rate.should eq(19200)
+        port.configure do |current|
+          current.baud_rate = 115200
+          expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(data_bits: 8) }
+        end
+      end
+    end
+    port.applied.should_not(be_nil).baud_rate.should eq(115200)
+    port.update_config(data_bits: 7)
+    port.applied.should_not(be_nil).data_bits.should eq(7)
+  end
+
   it "skips empty partial configurations only after validating the connection" do
     port = ConfigurationRecorder.new
     empty = SerialPort::Port::Config.new

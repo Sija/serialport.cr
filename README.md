@@ -94,10 +94,11 @@ Crystal auto-casts symbol literals such as `config.parity = :even`. For a
 runtime symbol, use `config.parity = SerialPort::Parity.parse(value.to_s)`.
 
 Inside `configure`, edit the yielded snapshot. Direct port setters, `apply_config`,
-and nested `configure` or `update_config` calls on that port raise
+and nested `configure` or `update_config` calls on that connection raise
 `SerialPort::ConfigurationConflictError` before writing. Otherwise the
 outer snapshot could silently overwrite the intervening change. This guard
-only applies while editing a full snapshot. Independent partial updates may
+only applies to the original connection. A replacement connection can be
+configured independently. Independent partial updates may
 nest, and the last update wins for fields assigned by both updates.
 
 For independent settings, use `update_config` with keywords or a block.

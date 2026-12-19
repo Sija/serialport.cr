@@ -2,7 +2,7 @@ require "./config"
 
 module SerialPort
   class Port
-    @editing_snapshot = false
+    @editing_generation : UInt64?
 
     # A fresh snapshot. Changes take effect only when explicitly applied.
     def read_config : Config
@@ -31,11 +31,11 @@ module SerialPort
       check_config_write!
       generation = open_generation
       settings = read_config
-      @editing_snapshot = true
+      @editing_generation = generation
       begin
         yield settings
       ensure
-        @editing_snapshot = false
+        @editing_generation = nil if @editing_generation == generation
       end
       apply_edited_config(settings, generation)
     end
@@ -81,7 +81,7 @@ module SerialPort
 
     private def check_config_write!
       check_open!
-      if @editing_snapshot
+      if @editing_generation == open_generation
         raise ConfigurationConflictError.new("Edit the snapshot yielded by configure instead of writing to the port")
       end
     end
