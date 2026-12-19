@@ -89,7 +89,7 @@ module SerialPort
       end
 
       # Discards queued data in the selected buffers without transmitting it.
-      def discard(buffers : Buffer = :both) : Nil
+      def discard(buffers : Buffer) : Nil
         SerialPort.validate_flags!(buffers, "Invalid buffer selection")
         check_open!
         SerialPort.check! LibSerialPort.flush(self, buffers)

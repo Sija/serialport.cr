@@ -122,7 +122,7 @@ end
 describe SerialPort::Port do
   it "rejects operations requiring an open port before native calls" do
     port = TestPort.new
-    expect_raises(SerialPort::ClosedError) { port.discard }
+    expect_raises(SerialPort::ClosedError) { port.discard(:both) }
     expect_raises(SerialPort::ClosedError) { port.write_up_to("hello") }
     {% for method in %w[read_up_to read_some read_nonblock] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(Bytes.new(1)) }

@@ -139,8 +139,8 @@ A short transfer raises `SerialPort::TransferTimeoutError`, a subclass of
 buffer, and writes may have partially succeeded.
 
 Call `port.drain` to wait for physical transmission. It has no timeout and
-does not confirm receipt. **`port.discard` drops queued data** from both
-buffers by default. Pass `:input` or `:output` to select just one.
+does not confirm receipt. **`discard` drops queued data.** Explicitly select
+`port.discard(:input)`, `port.discard(:output)` or `port.discard(:both)`.
 
 Zero-length operations return immediately. Blocking reads and writes take
 a `Time::Span?` timeout. Omitting it or passing `nil` waits indefinitely.

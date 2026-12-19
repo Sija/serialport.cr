@@ -12,7 +12,7 @@ private def prepare_transfer(port : SerialPort::Port)
     config.stop_bits = 1
     config.flow_control = :none
   end
-  port.discard
+  port.discard(:both)
 end
 
 # On Windows, an error can wake an RX wait before any bytes arrive.
