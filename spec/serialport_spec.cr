@@ -90,6 +90,19 @@ describe SerialPort::Port::Config do
     port.close
   end
 
+  it "preserves configured values after rejected assignments" do
+    config = SerialPort::Port::Config.new
+    config.baud_rate = 115200
+    config.parity = :even
+
+    expect_raises(ArgumentError) { config.baud_rate = -1 }
+    config.baud_rate.should eq(115200)
+    expect_raises(ArgumentError) { config.parity = :invalid }
+    config.parity.should eq(SerialPort::Parity::Even)
+    expect_raises(ArgumentError) { config.parity = SerialPort::Parity.new(99) }
+    config.parity.should eq(SerialPort::Parity::Even)
+  end
+
   it "rejects an undefined flow-control preset before touching the port or config" do
     config = SerialPort::Port::Config.new
     config.flow_control = :rts_cts
