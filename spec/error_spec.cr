@@ -11,13 +11,11 @@ describe SerialPort::Failure do
       caught.should be(error)
     end
     {ArgumentError.new, IO::Error.new, IO::TimeoutError.new}.each do |error|
-      begin
-        raise error
-      rescue SerialPort::Failure
-        fail "Unexpectedly rescued #{error.class}"
-      rescue ex
-        ex.should be(error)
-      end
+      raise error
+    rescue SerialPort::Failure
+      fail "Unexpectedly rescued #{error.class}"
+    rescue ex
+      ex.should be(error)
     end
   end
 end

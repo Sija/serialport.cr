@@ -277,7 +277,7 @@ describe SerialPort::Port, "configuration" do
     expect_raises(SerialPort::ClosedError) { port.apply_config(empty) }
     port.open
     port.apply_config(empty)
-    port.update_config { |changes| changes.parity = nil }
+    port.update_config(&.parity=(nil))
     port.applied.should be_nil
     port.configure do
       expect_raises(SerialPort::ConfigurationConflictError) { port.apply_config(empty) }
