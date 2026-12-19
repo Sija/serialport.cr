@@ -81,7 +81,7 @@ module SerialPort
       if flow_control && (rts || cts || dtr || dsr || xon_xoff)
         raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
       end
-      return if flow_control.nil? && settings.values.all?(&.nil?)
+      return if flow_control.nil? && settings.values.all?(Nil)
       edit_snapshot do |snapshot|
         {% for field in Config::FIELDS.keys %}
           if value = settings[:{{ field.id }}]
@@ -95,7 +95,7 @@ module SerialPort
     # Applies only the specified settings without reading a snapshot.
     # An empty or all-nil update checks the port but performs no native write.
     def_config_update :update_config do |settings|
-      return if settings.values.all?(&.nil?)
+      return if settings.values.all?(Nil)
       write_config(Config.new(**settings))
     end
 
