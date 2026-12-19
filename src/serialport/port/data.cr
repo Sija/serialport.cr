@@ -53,12 +53,13 @@ module SerialPort
       end
     {% end %}
 
-    {% for method in [:read_up_to, :read_some, :read_nonblock] %}
+    {% for method in [:read_up_to, :read_some, :read_nonblock, :read_available] %}
+      {% timed = method == :read_up_to || method == :read_some %}
       # Reads into *buffer* and yields the received prefix only when nonempty.
       # The slice aliases the caller's buffer; duplicate it before reusing the
       # buffer if the received bytes must be retained. Returns the byte count.
-      def {{ method.id }}(buffer : Bytes, {% unless method == :read_nonblock %}timeout : Time::Span? = nil, {% end %}& : Bytes ->) : Int32
-        count = {{ method.id }}(buffer{% unless method == :read_nonblock %}, timeout{% end %})
+      def {{ method.id }}(buffer : Bytes, {% if timed %}timeout : Time::Span? = nil, {% end %}& : Bytes ->) : Int32
+        count = {{ method.id }}(buffer{% if timed %}, timeout{% end %})
         yield buffer[0, count] if count.positive?
         count
       end
@@ -103,10 +104,25 @@ module SerialPort
         return Bytes.empty if max.zero?
       end
 
-      available = bytes_available
-      count = max ? Math.min(available, max) : available
+      count = available_read_size(max)
       return Bytes.empty if count.zero?
       read_nonblock(count)
+    end
+
+    # Reads currently queued input into a writable *buffer* without waiting.
+    # Reads at most the observed queue size or buffer capacity, whichever is
+    # smaller, and returns the actual number of bytes read. An empty buffer skips I/O.
+    def read_available(buffer : Bytes) : Int32
+      return 0 if buffer.empty?
+      raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
+      count = available_read_size(buffer.size)
+      return 0 if count.zero?
+      read_nonblock(buffer[0, count])
+    end
+
+    private def available_read_size(max : Int32?) : Int32
+      available = bytes_available
+      max ? Math.min(available, max) : available
     end
 
     # Number of bytes queued for reading.

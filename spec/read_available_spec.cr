@@ -20,6 +20,12 @@ private class QueuedInputPort < TestPort
     read_counts << count
     received[0, Math.min(count, received.size)]
   end
+
+  def read_nonblock(buffer : Bytes) : Int32
+    data = read_nonblock(buffer.size)
+    buffer.copy_from(data)
+    data.size
+  end
 end
 
 describe SerialPort::Port, "#read_available" do
@@ -61,6 +67,80 @@ describe SerialPort::Port, "#read_available" do
     expect_raises(ArgumentError, "Negative") { port.read_available(max: -1) }
     port.queue_queries.should eq(0)
     port.read_counts.should be_empty
+  end
+
+  it "reads into a caller buffer bounded by the queue and capacity" do
+    port = QueuedInputPort.new
+    port.received = Bytes[1, 2, 3, 4]
+    buffer = Bytes.new(2)
+    port.read_available(buffer).should eq(2)
+    buffer.should eq(Bytes[1, 2])
+    port.read_counts.should eq([2])
+
+    port.queued = 1
+    buffer.fill(0xff_u8)
+    port.read_available(buffer).should eq(1)
+    buffer.should eq(Bytes[1, 255])
+    port.queue_queries.should eq(2)
+    port.read_counts.should eq([2, 1])
+  end
+
+  it "yields the received prefix of a writable buffer and returns its count" do
+    port = QueuedInputPort.new
+    buffer = Bytes.new(8, 0xff_u8)
+    yielded = 0
+    count = port.read_available(buffer) do |bytes|
+      yielded += 1
+      bytes.should eq(Bytes[1, 2])
+      bytes.to_unsafe.should eq(buffer.to_unsafe)
+      bytes[1] = 3
+      :ignored_result
+    end
+    yielded.should eq(1)
+    count.should eq(2)
+    buffer.should eq(Bytes[1, 3, 255, 255, 255, 255, 255, 255])
+    port.queue_queries.should eq(1)
+    port.read_counts.should eq([4])
+  end
+
+  it "does not yield on an empty queue or an empty result from a read" do
+    port = QueuedInputPort.new
+    buffer = Bytes.new(4)
+    port.queued = 0
+    port.read_available(buffer) { fail "Unexpected yield" }.should eq(0)
+    port.read_counts.should be_empty
+    port.queued = 4
+    port.received = Bytes.empty
+    port.read_available(buffer) { fail "Unexpected yield" }.should eq(0)
+    port.queue_queries.should eq(2)
+    port.read_counts.should eq([4])
+  end
+
+  it "does not query the queue for zero capacity or a read-only buffer" do
+    port = QueuedInputPort.new
+    port.read_available(Bytes.empty) { fail "Unexpected yield" }.should eq(0)
+    expect_raises(ArgumentError, "Read-only buffer") do
+      port.read_available("abc".to_slice) { fail "Unexpected yield" }
+    end
+    port.queue_queries.should eq(0)
+    port.read_counts.should be_empty
+  end
+
+  it "preserves buffer validation when the port is closed" do
+    port = TestPort.new
+    port.read_available(Bytes.empty).should eq(0)
+    port.read_available("".to_slice) { fail "Unexpected yield" }.should eq(0)
+    expect_raises(ArgumentError, "Read-only buffer") { port.read_available("abc".to_slice) }
+    expect_raises(SerialPort::ClosedError) { port.read_available(Bytes.new(4)) }
+  end
+
+  it "propagates callback failures without repeating the read" do
+    port = QueuedInputPort.new
+    expect_raises(Exception, "Callback failed") do
+      port.read_available(Bytes.new(4)) { raise "Callback failed" }
+    end
+    port.queue_queries.should eq(1)
+    port.read_counts.should eq([4])
   end
 
   it "requires an open port except for a zero limit" do
