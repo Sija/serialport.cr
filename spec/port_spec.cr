@@ -223,7 +223,7 @@ end
 
 # Exercise the configuration block with real native snapshots and no device.
 private class ConfigurationRecorder < TestPort
-  property? fail_apply = false
+  property? fail_on_apply = false
 
   getter applied : SerialPort::Port::Config?
 
@@ -235,7 +235,7 @@ private class ConfigurationRecorder < TestPort
   end
 
   private def native_apply_config(config : SerialPort::Port::Config)
-    raise SerialPort::OSError.new("save failed", 5) if fail_apply?
+    raise SerialPort::OSError.new("save failed", 5) if fail_on_apply?
     @applied = config
     SerialPort::ReturnCode::Ok
   end
@@ -271,7 +271,7 @@ describe SerialPort::Port::Configuration do
     it "propagates save errors after {{ method.id }} completes" do
       port = ConfigurationRecorder.new
       port.open(:read_write)
-      port.fail_apply = true
+      port.fail_on_apply = true
       expect_raises(SerialPort::OSError, "save failed") do
         port.{{ method.id }} { |changes| changes.data_bits = 8 }
       end
@@ -341,9 +341,9 @@ describe SerialPort::Port::Configuration do
   it "releases the snapshot guard after a failed save" do
     port = ConfigurationRecorder.new
     port.open(:read_write)
-    port.fail_apply = true
+    port.fail_on_apply = true
     expect_raises(SerialPort::OSError) { port.configure(&.data_bits=(8)) }
-    port.fail_apply = false
+    port.fail_on_apply = false
     port.update_config(&.data_bits=(7))
     port.applied.should_not(be_nil).data_bits.should eq(7)
   end
