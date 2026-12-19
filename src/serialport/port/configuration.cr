@@ -54,30 +54,10 @@ module SerialPort
       apply_edited_config(changes, generation)
     end
 
-    # Keep typed keyword arguments for symbol auto-casting, then forward the
-    # settings as one named tuple without constructing a native config.
-    private macro def_config_update(name, *, flow_control = false, &block)
-      def {{ name.id }}(*,
-        {% for field, definition in Config::FIELDS %}
-          {{ field.id }} : {{ definition[:type] }}? = nil,
-        {% end %}
-        {% if flow_control %}
-          flow_control : FlowControl? = nil,
-        {% end %}
-      ) : Nil
-        check_config_write!
-        {{ block.args.first }} = {
-          {% for field in Config::FIELDS.keys %}
-            {{ field.id }}: {{ field.id }},
-          {% end %}
-        }
-        {{ block.body }}
-      end
-    end
-
     # Applies non-nil settings to a fresh snapshot. A flow-control preset cannot
     # be combined with individual handshake settings. Empty updates skip I/O.
-    def_config_update :configure, flow_control: true do |settings|
+    def_config_keywords :configure, Nil, flow_control: true do |settings|
+      check_config_write!
       if flow_control && (rts || cts || dtr || dsr || xon_xoff)
         raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
       end
@@ -103,7 +83,8 @@ module SerialPort
 
     # Applies only the specified settings without reading a snapshot.
     # An empty or all-nil update checks the port but performs no native write.
-    def_config_update :update_config do |settings|
+    def_config_keywords :update_config, Nil do |settings|
+      check_config_write!
       return if settings.values.all?(Nil)
       write_config(Config.new(**settings))
     end

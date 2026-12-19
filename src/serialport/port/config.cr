@@ -1,7 +1,35 @@
 module SerialPort
   class Port
+    # Generate typed keywords so symbol literals auto-cast to the field enums.
+    # A block parameter receives the field values as a named tuple.
+    private module ConfigKeywords
+      private macro def_config_keywords(name, result, *, preserve = false, flow_control = false, &block)
+        def {{ name.id }}(*,
+          {% for field, definition in Port::Config::FIELDS %}
+            {{ field.id }} : {{ definition[:type] }}? = {% if preserve %} self.{{ field.id }} {% else %} nil {% end %},
+          {% end %}
+          {% if flow_control %}
+            flow_control : FlowControl? = nil,
+          {% end %}
+        ) : {{ result }}
+          {% unless block.args.empty? %}
+            {{ block.args.first }} = {
+              {% for field in Port::Config::FIELDS.keys %}
+                {{ field.id }}: {{ field.id }},
+              {% end %}
+            }
+          {% end %}
+          {{ block.body }}
+        end
+      end
+    end
+
+    include ConfigKeywords
+
     # An independent configuration. Only specified settings are applied to a port.
     class Config
+      include ConfigKeywords
+
       @ptr : LibSerialPort::PortConfig*
 
       # :nodoc:
@@ -18,30 +46,24 @@ module SerialPort
         xon_xoff: {type: XonXoff, unset: XonXoff::Invalid, initialize_unset: true},
       }
 
-      {% begin %}
-        # Creates a configuration from the supplied settings. Omitted fields
-        # and explicit `nil` values leave the corresponding settings unchanged.
-        def initialize(*,
+      # Creates a configuration from the supplied settings. Omitted fields
+      # and explicit `nil` values leave the corresponding settings unchanged.
+      def_config_keywords :initialize, Nil do
+        SerialPort.check! LibSerialPort.new_config(out ptr)
+        @ptr = ptr
+        begin
           {% for field, definition in FIELDS %}
-            {{ field.id }} : {{ definition[:type] }}? = nil,
-          {% end %}
-        )
-          SerialPort.check! LibSerialPort.new_config(out ptr)
-          @ptr = ptr
-          begin
-            {% for field, definition in FIELDS %}
-              {% if definition[:initialize_unset] %}
-                self.{{ field.id }} = {{ field.id }}
-              {% else %}
-                self.{{ field.id }} = {{ field.id }} if {{ field.id }}
-              {% end %}
+            {% if definition[:initialize_unset] %}
+              self.{{ field.id }} = {{ field.id }}
+            {% else %}
+              self.{{ field.id }} = {{ field.id }} if {{ field.id }}
             {% end %}
-          rescue ex
-            finalize
-            raise ex
-          end
+          {% end %}
+        rescue ex
+          finalize
+          raise ex
         end
-      {% end %}
+      end
 
       protected def self.validate!(field : Symbol, value : Int32) : Nil
         raise ::ArgumentError.new("Negative #{field}: #{value}") if value.negative?
@@ -73,24 +95,18 @@ module SerialPort
         true
       end
 
-      {% begin %}
-        # Compares only non-nil expectations without allocating a second config.
-        def matches?(*,
-          {% for field, definition in FIELDS %}
-            {{ field.id }} : {{ definition[:type] }}? = nil,
-          {% end %}
-        ) : Bool
-          check_usable!
-          matches = true
-          {% for field in FIELDS.keys %}
-            if value = {{ field.id }}
-              Config.validate!(:{{ field.id }}, value)
-              matches &&= self.{{ field.id }} == value
-            end
-          {% end %}
-          matches
-        end
-      {% end %}
+      # Compares only non-nil expectations without allocating a second config.
+      def_config_keywords :matches?, Bool do
+        check_usable!
+        matches = true
+        {% for field in FIELDS.keys %}
+          if value = {{ field.id }}
+            Config.validate!(:{{ field.id }}, value)
+            matches &&= self.{{ field.id }} == value
+          end
+        {% end %}
+        matches
+      end
 
       # Returns an independent value snapshot, including nil for unspecified fields.
       def to_named_tuple
@@ -108,22 +124,12 @@ module SerialPort
         self.with
       end
 
-      {% begin %}
-        # Returns an independent copy. Omitted fields keep their current values;
-        # passing nil explicitly clears a setting in the copy.
-        def with(*,
-          {% for field, definition in FIELDS %}
-            {{ field.id }} : {{ definition[:type] }}? = self.{{ field.id }},
-          {% end %}
-        ) : self
-          check_usable!
-          self.class.new(
-            {% for field in FIELDS.keys %}
-              {{ field.id }}: {{ field.id }},
-            {% end %}
-          )
-        end
-      {% end %}
+      # Returns an independent copy. Omitted fields keep their current values;
+      # passing nil explicitly clears a setting in the copy.
+      def_config_keywords :with, self, preserve: true do |settings|
+        check_usable!
+        self.class.new(**settings)
+      end
 
       # Returns an independent copy with specified settings from *other* taking precedence.
       def merge(other : Config) : self
