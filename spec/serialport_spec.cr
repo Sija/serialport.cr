@@ -495,6 +495,22 @@ describe SerialPort::Port::Config do
     current.baud_rate.should eq(9600)
   end
 
+  it "validates non-conflicting fields before committing resolved settings" do
+    current = SerialPort::Port::Config.new(baud_rate: 9600)
+    current.write_trace = writes = [] of Symbol
+    incoming = SerialPort::Port::Config.new(baud_rate: 4800)
+    incoming.parity_override = SerialPort::Parity.new(99)
+
+    expect_raises(ArgumentError, "Invalid parity") do
+      current.merge!(incoming) { |_, _, right| right }
+    end
+    writes.should be_empty
+
+    current.parity = :odd
+    current.merge!(incoming) { |_, left, _| left }
+    current.parity.should eq(SerialPort::Parity::Odd)
+  end
+
   it "merges in place and preserves settings omitted by the other config" do
     config = SerialPort::Port::Config.new(baud_rate: 9600)
     overrides = SerialPort::Port::Config.new(data_bits: 8)
