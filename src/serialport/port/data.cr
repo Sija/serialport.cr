@@ -62,8 +62,7 @@ module SerialPort
         SerialPort.check_count! LibSerialPort.output_waiting(self)
       end
 
-      def flush(buffers : Symbol | LibSerialPort::Buffer = :both) : Void
-        buffers = LibSerialPort::Buffer.parse(buffers.to_s) if buffers.is_a?(Symbol)
+      def flush(buffers : LibSerialPort::Buffer = :both) : Void
         SerialPort.check! LibSerialPort.flush(self, buffers)
       end
 

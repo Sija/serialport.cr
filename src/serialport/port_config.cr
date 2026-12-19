@@ -1,7 +1,5 @@
 module SerialPort
   class PortConfig
-    include ConfigurationSymbols
-
     @ptr : LibSerialPort::PortConfig*
 
     def initialize

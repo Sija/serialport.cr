@@ -32,7 +32,7 @@ describe SerialPort do
 end
 
 describe SerialPort::PortConfig do
-  it "round trips settings and accepts symbols and enums" do
+  it "round trips settings and accepts symbol literals and enums" do
     config = SerialPort::PortConfig.new
     [9600, 115200, 230400].each do |rate|
       config.baudrate = rate

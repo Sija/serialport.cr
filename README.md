@@ -69,6 +69,10 @@ other fibers need to run on that thread.
 
 ## Migration
 
+- Pass enum values or symbol literals such as `port.open(:read_write)`,
+  `port.flush(:both)` and `config.parity = :even`. Crystal auto-casts literals.
+  For a runtime `Symbol`, convert it explicitly with the corresponding enum,
+  for example `config.parity = LibSerialPort::Parity.parse(value.to_s)`.
 - Replace `port.config.baudrate = rate` followed by `port.save` with
   `port.configure { |config| config.baudrate = rate }`. Each `port.config`
   returns a new snapshot. To apply one explicitly, pass it to

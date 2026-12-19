@@ -1,6 +1,6 @@
 module SerialPort
   class Port
-    def self.open(name : String, mode : Symbol | LibSerialPort::Mode = :read_write, &)
+    def self.open(name : String, mode : LibSerialPort::Mode = :read_write, &)
       port = new(name)
       port.open(mode)
       begin
@@ -23,9 +23,8 @@ module SerialPort
         !opened?
       end
 
-      def open(mode : Symbol | LibSerialPort::Mode) : Bool
+      def open(mode : LibSerialPort::Mode) : Bool
         return false if opened?
-        mode = LibSerialPort::Mode.parse(mode.to_s) if mode.is_a?(Symbol)
         SerialPort.check! LibSerialPort.open(self, mode)
         @opened = true
       end

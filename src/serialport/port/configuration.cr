@@ -1,8 +1,6 @@
 module SerialPort
   class Port
     module Configuration
-      include ConfigurationSymbols
-
       # A fresh snapshot. Changes take effect only when explicitly saved.
       def config : PortConfig
         config = PortConfig.new
