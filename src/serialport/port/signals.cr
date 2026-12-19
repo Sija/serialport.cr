@@ -47,17 +47,13 @@ module SerialPort
         raise InvalidStateError.new("A break is already active")
       end
       start_break
-      generation = open_generation
       @break_state = BreakState::Scoped
       cleanup = -> do
-        if same_connection?(generation)
-          # Release scoped ownership first so a failed native end can be retried.
-          @break_state = BreakState::Manual
-          end_break
-        end
-        nil
+        # Release scoped ownership first so a failed native end can be retried.
+        @break_state = BreakState::Manual
+        end_break
       end
-      with_cleanup("end break on", nil, cleanup) { yield self }
+      with_connection_cleanup(open_generation, "end break on", cleanup) { yield self }
     end
 
     # Asserts a break for a positive duration, then releases it.

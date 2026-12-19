@@ -100,12 +100,10 @@ module SerialPort
 
     protected def with_open(mode : Mode, label : String?, &)
       raise InvalidStateError.new("Port is already open") unless open(mode)
-      generation = open_generation
-      cleanup = -> { close if same_connection?(generation); nil }
-      with_cleanup("close", label, cleanup) { yield self }
+      with_connection_cleanup(open_generation, "close", -> { close; nil }, label) { yield self }
     end
 
-    private def with_cleanup(action : String, label : String?, cleanup : ->, &)
+    private def with_connection_cleanup(generation : UInt64, action : String, cleanup : ->, label : String? = nil, &)
       failed = false
       begin
         yield
@@ -114,7 +112,7 @@ module SerialPort
         raise ex
       ensure
         begin
-          cleanup.call
+          cleanup.call if same_connection?(generation)
         rescue error
           raise error unless failed
           log_cleanup_failure(action, label, error)
