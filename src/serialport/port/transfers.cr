@@ -21,6 +21,18 @@ module SerialPort
       check_transfer(:write, write_up_to(data, timeout), data.bytesize, timeout)
     end
 
+    {% for type in [Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Int128, UInt128, Float32, Float64] %}
+      # Reads one fixed-width number in the specified byte order. A short read
+      # raises a transfer failure with the received prefix in `partial`.
+      def read_bytes(type : {{ type }}.class, format : IO::ByteFormat, timeout : Time::Span? = nil) : {{ type }}
+        raw = uninitialized UInt8[sizeof({{ type }})]
+        buffer = raw.to_slice
+        count = read_up_to(buffer, timeout)
+        check_transfer(:read, count, buffer.size, timeout, buffer[0, count])
+        format.decode(type, buffer)
+      end
+    {% end %}
+
     # Reads one byte, raising `TransferTimeoutError` on timeout.
     def read_byte(timeout : Time::Span? = nil) : UInt8
       buffer = StaticArray[0_u8]
