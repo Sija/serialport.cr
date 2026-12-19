@@ -4,6 +4,11 @@ module SerialPort
   class Port
     @ptr : LibSerialPort::Port*
 
+    # Shows local lifecycle state without querying the device.
+    def inspect(io : IO) : Nil
+      io << "#<" << self.class << " state=" << @state << '>'
+    end
+
     def to_unsafe : LibSerialPort::Port*
       check_usable!
       @ptr

@@ -14,6 +14,15 @@ private class NamedTestPort < TestPort
 end
 
 describe SerialPort::Port do
+  it "inspects the port state without consulting a native descriptor" do
+    port = TestPort.new
+    port.inspect.should eq("#<TestPort state=Closed>")
+    port.open
+    port.inspect.should eq("#<TestPort state=Open>")
+    port.finalize
+    port.inspect.should eq("#<TestPort state=Finalized>")
+  end
+
   it "opens with or without a block and defaults to read/write mode" do
     port = NamedTestPort.open("test")
     port.open?.should be_true

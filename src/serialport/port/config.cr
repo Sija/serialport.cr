@@ -36,6 +36,11 @@ module SerialPort
         end
       end
 
+      # Shows whether the native allocation is still owned, without reading it.
+      def inspect(io : IO) : Nil
+        io << "#<" << self.class << " finalized=" << @ptr.null? << '>'
+      end
+
       def to_unsafe : LibSerialPort::PortConfig*
         raise ClosedError.new("Configuration has been finalized") if @ptr.null?
         @ptr

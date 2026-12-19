@@ -50,6 +50,13 @@ describe SerialPort do
 end
 
 describe SerialPort::Port::Config do
+  it "inspects configuration lifetime without accessing its settings" do
+    config = SerialPort::Port::Config.new
+    config.inspect.should eq("#<SerialPort::Port::Config finalized=false>")
+    config.finalize
+    config.inspect.should eq("#<SerialPort::Port::Config finalized=true>")
+  end
+
   it "initializes every unset field even across native allocation reuse" do
     64.times do
       config = SerialPort::Port::Config.new
