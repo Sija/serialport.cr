@@ -27,7 +27,7 @@ module SerialPort
 
     # The system device name, such as `/dev/ttyUSB0`.
     def name : String
-      String.new LibSerialPort.get_port_name(self)
+      self.class.port_name(to_unsafe)
     end
 
     private def optional_string(ptr : UInt8*) : String?

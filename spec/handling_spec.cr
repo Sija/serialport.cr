@@ -281,6 +281,7 @@ describe SerialPort::Port do
     expect_raises(SerialPort::ClosedError) { port.read_nonblock(1) }
     expect_raises(SerialPort::ClosedError) { port.write_up_to("hello") }
     expect_raises(SerialPort::ClosedError) { port.to_unsafe }
+    expect_raises(SerialPort::ClosedError) { port.name }
     expect_raises(SerialPort::ClosedError) { port.handle }
     expect_raises(SerialPort::ClosedError) { port.wait(:rx_ready, 1.millisecond) }
     port.finalize
