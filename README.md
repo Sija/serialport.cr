@@ -133,17 +133,17 @@ Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 Counts refer to calls made by the wrapper, excluding code in your block.
 The native library may read the device even for a partial write. Each
 nonempty configuration takes one write; restoration is a separate write.
-Empty configurations skip the write. With no non-nil keywords, `configure`
-also skips the read.
+Empty configurations skip the write. Without a block, `configure` also
+skips the read if all keywords are omitted or `nil`.
 
-Use `configure` to edit a fresh snapshot with keywords or a block. Keywords
-with `nil` values are ignored.
-Do not combine a `flow_control` preset with `rts`, `cts`, `dtr`, `dsr` or
-`xon_xoff` keywords. Use a block when assignment order matters:
+Use `configure` to edit a fresh snapshot with keywords, a block, or both.
+Non-nil keywords are applied to the snapshot before the block runs. The
+block can override them. Do not combine a `flow_control` preset with
+individual `rts`, `cts`, `dtr`, `dsr` or `xon_xoff` keywords. To set a line
+after switching presets, assign it in the block:
 
 ```crystal
-port.configure do |settings|
-  settings.flow_control = :none
+port.configure(baud_rate: 115200, flow_control: :none) do |settings|
   settings.rts = :on
 end
 ```
@@ -165,12 +165,18 @@ only applies to the original connection. A replacement connection can be
 configured independently. Independent partial updates may
 nest, and the last update wins for fields assigned by both updates.
 
-For independent settings, use `update_config` with keywords or a block.
+For independent settings, `update_config` starts with just the supplied
+keywords, not a device snapshot. Edit the partial configuration in the
+block before the single write:
 
 ```crystal
-port.update_config(baud_rate: 115200, data_bits: 8, parity: :none)
-port.update_config { |changes| changes.stop_bits = 1 }
+port.update_config(baud_rate: 115200, data_bits: 8, parity: :none) do |changes|
+  changes.stop_bits = 1
+end
 ```
+
+Assigning `nil` to a field removes it from the update. If the block clears
+all fields, nothing is written.
 
 To reuse settings across devices, start with defaults, override them for one
 connection, then read back the settings you asked the device to apply:
