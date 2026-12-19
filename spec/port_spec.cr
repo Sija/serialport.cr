@@ -200,7 +200,7 @@ end
 
 # Exercise the configuration block with real native snapshots and no device.
 private class ConfigurationRecorder < TestPort
-  property fail_save = false
+  property? fail_save = false
 
   getter saved : SerialPort::PortConfig?
 
@@ -212,7 +212,7 @@ private class ConfigurationRecorder < TestPort
   end
 
   private def native_save(config : SerialPort::PortConfig)
-    raise SerialPort::OSError.new("save failed", 5) if fail_save
+    raise SerialPort::OSError.new("save failed", 5) if fail_save?
     @saved = config
     LibSerialPort::Return::OK
   end
