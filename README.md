@@ -64,8 +64,9 @@ end
 | Verify requested settings | `Config#matches?` |
 | Read immediately into a buffer or collect queued input | `read_nonblock`, `read_available` |
 | Wait for any input or collect up to a requested size | `read_some`, `read_up_to` |
-| Exchange a single byte | `read_byte`, `read_byte?`, `read_byte_nonblock`, `write_byte` |
-| Exchange fixed-width numbers with explicit byte order | `read_bytes`, `read_bytes?`, `write_bytes` |
+| Exchange a single byte | `read_byte`, `read_byte?`, `write_byte`, `write_byte?` |
+| Try a single byte immediately | `read_byte_nonblock`, `write_byte_nonblock` |
+| Exchange fixed-width numbers with explicit byte order | `read_bytes`, `read_bytes?`, `write_bytes`, `write_bytes?` |
 | Require an exact transfer | `read_fully`, `write_fully` |
 | Accept a partial write | `write_up_to`, `write_nonblock` |
 | Wait for transmission or discard queued bytes | `drain`, `discard` |
@@ -422,12 +423,32 @@ while the fiber sleeps.
 ### Reading and writing
 
 For one-byte commands, `port.write_byte(0x06_u8, timeout: 1.second)` and
-`port.read_byte(timeout: 1.second)` require an exact transfer. The read
-returns a `UInt8`. Use `port.read_byte?(timeout: 1.second)` to get `nil`
-instead of an exception on timeout, or `port.read_byte_nonblock` to get
-`nil` immediately if nothing is available. A zero byte is valid data.
-Without a timeout, `read_byte?` waits indefinitely like `read_byte`.
-Neither method suppresses native errors.
+`port.read_byte(timeout: 1.second)` require an exact transfer. To try once
+without waiting, use `read_byte_nonblock` (`nil` if no byte is available)
+or `write_byte_nonblock` (`false` if the byte was not accepted). A zero
+byte is valid data.
+
+The optional methods below wait for a complete value. A finite timeout
+returns `nil` or `false` **only if no bytes were transferred**.
+
+| Method | Success | Timeout without progress | Partial timeout |
+| --- | --- | --- | --- |
+| `read_byte?` | `UInt8` | `nil` | Not applicable |
+| `read_bytes?` | Decoded number | `nil` | Raises with received prefix |
+| `write_byte?` | `true` | `false` | Not applicable |
+| `write_bytes?` | `true` | `false` | Raises with accepted count |
+
+A partial timeout raises `SerialPort::TransferTimeoutError`. Without a
+timeout these methods wait indefinitely and raise
+`SerialPort::IncompleteTransferError` on a short transfer. Native errors
+always propagate. A successful write means acceptance, not transmission.
+
+```crystal
+format = IO::ByteFormat::LittleEndian
+unless port.write_bytes?(42_u16, format, timeout: 100.milliseconds)
+  Log.warn { "No bytes of the record ID were accepted" }
+end
+```
 
 `port.read_available(max: 4096)` takes a snapshot of the input queue size,
 then reads at most that many bytes without waiting, capped at 4096 bytes.
@@ -457,8 +478,6 @@ finish and what happens if only part of the input arrives:
 | `read_nonblock` | Immediately | No timeout | Returns available bytes or count |
 | `read_some` | First available data | Empty slice or zero | Returns bytes or count immediately |
 | `read_up_to` | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |
-| `read_byte?` | One byte or timeout | `nil` | Not applicable |
-| `read_bytes?` | Complete number or timeout | `nil` | Raises with received prefix |
 | `read_bytes` | Complete number or timeout | Raises | Raises with received prefix |
 | `read_fully` | Full request or timeout | Raises | Raises with progress |
 
