@@ -243,6 +243,75 @@ describe SerialPort::EventSet do
     second.close
   end
 
+  it "iterates ports in registration order and yields nothing on closed or empty sets" do
+    first, second = TestPort.new, TestPort.new
+    first.open
+    second.open
+    RegistrationSet.open do |set|
+      visited = [] of SerialPort::Port
+      set.each_port { |port| visited << port }
+      visited.should be_empty
+      set.add(first, :rx_ready).add(second, :tx_ready)
+      set.each_port { |port| visited << port }
+      visited.should eq([first, second])
+      set.close
+      set.each_port { fail "Unexpected yield" }
+    end
+    first.close
+    second.close
+  end
+
+  it "does not visit ports added during iteration and stops when the set closes" do
+    first, second = TestPort.new, TestPort.new
+    first.open
+    second.open
+    RegistrationSet.open do |set|
+      visited = [] of SerialPort::Port
+      set.add(first, :rx_ready)
+      set.each_port do |port|
+        visited << port
+        set.add(second, :tx_ready)
+      end
+      visited.should eq([first])
+      visited.clear
+      set.each_port do |port|
+        visited << port
+        set.close
+      end
+      visited.should eq([first])
+    end
+    first.close
+    second.close
+  end
+
+  it "checks all connections before yielding ports" do
+    first, stale = TestPort.new, TestPort.new
+    first.open
+    stale.open
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready).add(stale, :tx_ready)
+      stale.close
+      expect_raises(SerialPort::ClosedError) { set.each_port { fail "Unexpected yield" } }
+      set.closed?.should be_true
+    end
+    first.close
+  end
+
+  it "does not close the set or mask block errors when port iteration exits early" do
+    port = TestPort.new
+    port.open
+    RegistrationSet.open do |set|
+      set.add(port, :rx_ready)
+      set.each_port { break }
+      set.includes?(port).should be_true
+      expect_raises(Exception, "cancel") do
+        set.each_port { raise "cancel" }
+      end
+      set.includes?(port).should be_true
+    end
+    port.close
+  end
+
   it "checks all registrations before yielding any port" do
     first, second = TestPort.new, TestPort.new
     first.open

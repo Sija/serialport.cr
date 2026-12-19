@@ -123,6 +123,12 @@ module SerialPort
       validate_registrations!
     end
 
+    # Yields registered ports in insertion order, not actual readiness results.
+    # Follows the connection validation and iteration rules of `each_registration`.
+    def each_port(& : Port ->) : Nil
+      each_registration { |port, _| yield port }
+    end
+
     # Releases the registrations and their port references without closing ports.
     # Closing an already closed set has no effect.
     def close : Nil
