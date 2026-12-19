@@ -81,7 +81,7 @@ describe "serial loopback" do
       port.baudrate = 115200
       snapshot.baudrate.should eq(9600)
       port.config.baudrate.should eq(115200)
-      port.update_config { |changes| changes.baudrate = 9600 }
+      port.update_config(&.baudrate=(9600))
       current = port.config
       current.baudrate.should eq(9600)
       current.xon_xoff.should eq(LibSerialPort::XonXoff::INOUT)

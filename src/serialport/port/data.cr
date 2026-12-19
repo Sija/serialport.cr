@@ -17,16 +17,16 @@ module SerialPort
 
       {% for arg, type in {count: Int32, buffer: Bytes} %}
         {% for method, conversion in {blocking_read: :milliseconds, blocking_read_next: :wait_milliseconds} %}
-          def {{method.id}}({{arg.id}} : {{type}}, timeout : Time::Span = Time::Span::ZERO)
-            ms = Timeout.{{conversion.id}}(timeout)
-            read_bytes({{arg.id}}) do |dest|
-              LibSerialPort.{{method.id}}(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+          def {{ method.id }}({{ arg.id }} : {{ type }}, timeout : Time::Span = Time::Span::ZERO)
+            ms = Timeout.{{ conversion.id }}(timeout)
+            read_bytes({{ arg.id }}) do |dest|
+              LibSerialPort.{{ method.id }}(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
             end
           end
         {% end %}
 
-        def nonblocking_read({{arg.id}} : {{type}})
-          read_bytes({{arg.id}}) do |dest|
+        def nonblocking_read({{ arg.id }} : {{ type }})
+          read_bytes({{ arg.id }}) do |dest|
             LibSerialPort.nonblocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size))
           end
         end

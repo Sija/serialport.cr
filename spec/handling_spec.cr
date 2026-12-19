@@ -31,13 +31,13 @@ describe SerialPort::Port do
 
   it "rejects allocating reads on closed and retired ports before allocation" do
     port = TestPort.new
-    {% for method in %w(blocking_read blocking_read_next nonblocking_read) %}
-      expect_raises(SerialPort::ArgumentError) { port.{{method.id}}(1) }
+    {% for method in %w[blocking_read blocking_read_next nonblocking_read] %}
+      expect_raises(SerialPort::ArgumentError) { port.{{ method.id }}(1) }
     {% end %}
     port.finalize
-    {% for method in %w(blocking_read blocking_read_next nonblocking_read) %}
-      expect_raises(SerialPort::ClosedError) { port.{{method.id}}(1) }
-      port.{{method.id}}(0).should be_empty
+    {% for method in %w[blocking_read blocking_read_next nonblocking_read] %}
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(1) }
+      port.{{ method.id }}(0).should be_empty
     {% end %}
   end
 

@@ -30,7 +30,7 @@ module SerialPort
     def dup : self
       self.class.new.tap do |copy|
         {% for field in FIELDS.keys %}
-          copy.{{field.id}} = {{field.id}}
+          copy.{{ field.id }} = {{ field.id }}
         {% end %}
       end
     end
@@ -48,13 +48,13 @@ module SerialPort
     end
 
     {% for field, type in FIELDS %}
-      def {{field.id}} : {{type}}
-        SerialPort.check! LibSerialPort.get_config_{{field.id}}(self, out value)
+      def {{ field.id }} : {{ type }}
+        SerialPort.check! LibSerialPort.get_config_{{ field.id }}(self, out value)
         value
       end
 
-      def {{field.id}}=({{field.id}} : {{type}}) : Void
-        SerialPort.check! LibSerialPort.set_config_{{field.id}}(self, {{field.id}})
+      def {{ field.id }}=({{ field.id }} : {{ type }}) : Void
+        SerialPort.check! LibSerialPort.set_config_{{ field.id }}(self, {{ field.id }})
       end
     {% end %}
 

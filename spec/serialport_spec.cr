@@ -50,8 +50,8 @@ describe SerialPort::PortConfig do
       config.baudrate.should eq(-1)
       config.bits.should eq(-1)
       config.stopbits.should eq(-1)
-      {% for field in %w(parity rts cts dtr dsr xon_xoff) %}
-        config.{{field.id}}.value.should eq(-1)
+      {% for field in %w[parity rts cts dtr dsr xon_xoff] %}
+        config.{{ field.id }}.value.should eq(-1)
       {% end %}
       config.xon_xoff = :inout
     end
@@ -79,8 +79,8 @@ describe SerialPort::PortConfig do
     original.xon_xoff = :inout
     copy = original.dup
     copy.to_unsafe.should_not eq(original.to_unsafe)
-    {% for field in %w(baudrate bits parity stopbits rts cts dtr dsr xon_xoff) %}
-      copy.{{field.id}}.should eq(original.{{field.id}})
+    {% for field in %w[baudrate bits parity stopbits rts cts dtr dsr xon_xoff] %}
+      copy.{{ field.id }}.should eq(original.{{ field.id }})
     {% end %}
     copy.baudrate = 115200
     original.baudrate.should eq(9600)

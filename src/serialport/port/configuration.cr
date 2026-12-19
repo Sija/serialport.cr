@@ -57,9 +57,9 @@ module SerialPort
       end
 
       {% for field, type in PortConfig::FIELDS %}
-        def {{field.id}}=({{field.id}} : {{type}}) : Void
+        def {{ field.id }}=({{ field.id }} : {{ type }}) : Void
           check_config_write!
-          SerialPort.check! LibSerialPort.set_{{field.id}}(self, {{field.id}})
+          SerialPort.check! LibSerialPort.set_{{ field.id }}(self, {{ field.id }})
         end
       {% end %}
 

@@ -96,8 +96,8 @@ end
     it "reports native argument errors for operations on a closed port" do
       with_pty do |name|
         port = SerialPort::Port.new(name)
-        {% for method in %w(config handle signals start_break end_break drain input_waiting output_waiting) %}
-          expect_raises(SerialPort::ArgumentError) { port.{{method.id}} }
+        {% for method in %w[config handle signals start_break end_break drain input_waiting output_waiting] %}
+          expect_raises(SerialPort::ArgumentError) { port.{{ method.id }} }
         {% end %}
         expect_raises(SerialPort::ArgumentError) { port.nonblocking_write("hello") }
         expect_raises(SerialPort::ArgumentError) { port.blocking_read_next(1, timeout: 2.minutes) }
@@ -155,21 +155,21 @@ describe SerialPort::Port do
 
   it "accepts empty buffers and rejects read-only destinations for every read" do
     port = TestPort.new
-    {% for method in %w(blocking_read blocking_read_next nonblocking_read) %}
-      port.{{method.id}}(0).should be_empty
-      port.{{method.id}}(Bytes.empty).should eq(0)
-      port.{{method.id}}("".to_slice).should eq(0)
-      expect_raises(ArgumentError) { port.{{method.id}}(-1) }
-      expect_raises(ArgumentError) { port.{{method.id}}("abc".to_slice) }
+    {% for method in %w[blocking_read blocking_read_next nonblocking_read] %}
+      port.{{ method.id }}(0).should be_empty
+      port.{{ method.id }}(Bytes.empty).should eq(0)
+      port.{{ method.id }}("".to_slice).should eq(0)
+      expect_raises(ArgumentError) { port.{{ method.id }}(-1) }
+      expect_raises(ArgumentError) { port.{{ method.id }}("abc".to_slice) }
     {% end %}
     [Time::Span::ZERO, 1.nanosecond, 65535.milliseconds, 65536.milliseconds, 2.minutes].each do |timeout|
       port.blocking_read_next(0, timeout).should be_empty
     end
     port.blocking_write("", timeout: 2.minutes).should eq(0)
     port.nonblocking_write(Bytes.empty).should eq(0)
-    {% for method in %w(blocking_read blocking_read_next) %}
-      expect_raises(ArgumentError, "Negative timeout") { port.{{method.id}}(count: -1, timeout: -1.nanosecond) }
-      expect_raises(ArgumentError, "Negative timeout") { port.{{method.id}}(buffer: Bytes.empty, timeout: -1.nanosecond) }
+    {% for method in %w[blocking_read blocking_read_next] %}
+      expect_raises(ArgumentError, "Negative timeout") { port.{{ method.id }}(count: -1, timeout: -1.nanosecond) }
+      expect_raises(ArgumentError, "Negative timeout") { port.{{ method.id }}(buffer: Bytes.empty, timeout: -1.nanosecond) }
     {% end %}
     expect_raises(ArgumentError) { port.blocking_write("", -1.nanosecond) }
   end
@@ -219,23 +219,23 @@ private class ConfigurationRecorder < TestPort
 end
 
 describe SerialPort::Port::Configuration do
-  {% for method in %w(configure update_config) %}
-    it "rejects closed and retired ports before yielding to {{method.id}}" do
+  {% for method in %w[configure update_config] %}
+    it "rejects closed and retired ports before yielding to {{ method.id }}" do
       port = ConfigurationRecorder.new
       yielded = false
-      expect_raises(SerialPort::ArgumentError) { port.{{method.id}} { yielded = true } }
+      expect_raises(SerialPort::ArgumentError) { port.{{ method.id }} { yielded = true } }
       port.finalize
-      expect_raises(SerialPort::ClosedError) { port.{{method.id}} { yielded = true } }
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }} { yielded = true } }
       yielded.should be_false
       port.reads.should eq(0)
     end
 
-    it "does not save {{method.id}} changes across a close or reopen" do
+    it "does not save {{ method.id }} changes across a close or reopen" do
       [false, true].each do |reopen|
         port = ConfigurationRecorder.new
         port.open(:read_write)
         expect_raises(SerialPort::ClosedError) do
-          port.{{method.id}} do |changes|
+          port.{{ method.id }} do |changes|
             changes.baudrate = 19200
             port.close
             port.open(:read_write) if reopen
@@ -245,26 +245,26 @@ describe SerialPort::Port::Configuration do
       end
     end
 
-    it "propagates save errors after {{method.id}} completes" do
+    it "propagates save errors after {{ method.id }} completes" do
       port = ConfigurationRecorder.new
       port.open(:read_write)
       port.fail_save = true
       expect_raises(SerialPort::OSError, "save failed") do
-        port.{{method.id}} { |changes| changes.bits = 8 }
+        port.{{ method.id }} { |changes| changes.bits = 8 }
       end
       port.saved.should be_nil
     end
   {% end %}
 
-  {% for method in %w(configure update_config) %}
-    it "rejects nested {{method.id}} before yielding inside a snapshot" do
+  {% for method in %w[configure update_config] %}
+    it "rejects nested {{ method.id }} before yielding inside a snapshot" do
       port = ConfigurationRecorder.new
       port.open(:read_write)
       yielded = false
       expect_raises(SerialPort::ConfigurationConflictError) do
         port.configure do |outer|
           outer.bits = 8
-          port.{{method.id}} { yielded = true }
+          port.{{ method.id }} { yielded = true }
         end
       end
       yielded.should be_false
@@ -291,7 +291,7 @@ describe SerialPort::Port::Configuration do
     port.open(:read_write)
     port.update_config do |outer|
       outer.bits = 8
-      port.update_config { |inner| inner.baudrate = 115200 }
+      port.update_config(&.baudrate=(115200))
       port.saved.not_nil!.baudrate.should eq(115200)
     end
     port.saved.not_nil!.bits.should eq(8)
@@ -302,16 +302,16 @@ describe SerialPort::Port::Configuration do
     port = ConfigurationRecorder.new
     port.open(:read_write)
     port.fail_save = true
-    expect_raises(SerialPort::OSError) { port.configure { |settings| settings.bits = 8 } }
+    expect_raises(SerialPort::OSError) { port.configure(&.bits=(8)) }
     port.fail_save = false
-    port.update_config { |settings| settings.bits = 7 }
+    port.update_config(&.bits=(7))
     port.saved.not_nil!.bits.should eq(7)
   end
 
   it "saves only assigned fields without fetching a separate snapshot" do
     recorder = ConfigurationRecorder.new
     recorder.open(:read_write)
-    recorder.update_config { |changes| changes.baudrate = 115200 }
+    recorder.update_config(&.baudrate=(115200))
     changes = recorder.saved.not_nil!
     changes.baudrate.should eq(115200)
     changes.bits.should eq(-1)
@@ -330,7 +330,7 @@ describe SerialPort::Port::Configuration do
   it "applies a fresh snapshot only on normal block completion" do
     recorder = ConfigurationRecorder.new
     recorder.open(:read_write)
-    recorder.configure { |config| config.baudrate = 115200 }
+    recorder.configure(&.baudrate=(115200))
     expect_raises(Exception, "cancel") do
       recorder.configure do |config|
         config.baudrate = 9600
