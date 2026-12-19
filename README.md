@@ -562,8 +562,7 @@ SerialPort::EventSet.open do |events|
   buffer = Bytes.new(1024)
   10.times do
     events.wait(100.milliseconds)
-    events.each_registration do |device, mask|
-      next unless mask.rx_ready?
+    events.each_port(:rx_ready) do |device|
       device.read_nonblock(buffer) { |bytes| STDOUT.write(bytes) }
     end
   end
@@ -576,13 +575,18 @@ registrations, not readiness. Use `events.includes?(port, :rx_ready)` to check a
 specific flag. A combined mask matches only if all requested flags are
 registered. A closed set reports no registrations.
 `events[port]?` returns the registered mask or `nil`; `events[port]` raises
-`KeyError` if the port is absent. Use `events.fetch(port) { SerialPort::Event::None }`
-for a fallback when the port is absent or the set is closed. A stale
-registration raises `SerialPort::ClosedError` without running the block.
+`KeyError` if the port is absent. Use `events.fetch(port, :none)` for a
+default mask or `events.fetch(port) { |missing| ... }` to compute a fallback
+only when the port is absent or the set is closed. A stale registration
+raises `SerialPort::ClosedError` instead of using either fallback.
 
 Each registration query, including `size` and `empty?`, checks every registered
-connection (O(n)). Use `each_registration` to visit all masks in one linear
-traversal instead of looking up each port separately.
+connection (O(n)). Use `each_registration` to visit ports and masks together,
+or `each_port` for just the ports. Both visit registrations in insertion order.
+`each_port(:rx_ready)` selects ports **registered** for input, not necessarily
+ports with data ready. A combined filter requires all requested flags.
+Ports added inside the block are not visited until the next iteration.
+Closing the set stops iteration.
 
 With multiple ports, check each one after the wait. Serialize access to
 the set and coordinate with every registered port. Close the set before
