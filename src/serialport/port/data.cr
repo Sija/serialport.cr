@@ -55,7 +55,7 @@ module SerialPort
         if events.none? || !LibSerialPort::Event::All.includes?(events)
           raise ::ArgumentError.new("Invalid event selection")
         end
-        ms = Timeout.milliseconds(timeout)
+        ms = Timeout.wait_milliseconds(timeout)
         check_usable!
         raise ArgumentError.new if closed?
         SerialPort.check! LibSerialPort.new_event_set(out set)

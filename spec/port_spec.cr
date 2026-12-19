@@ -1,6 +1,19 @@
 require "./spec_helper"
 
 describe SerialPort::Timeout do
+  it "rejects waits that round up to the Windows infinite sentinel" do
+    max = UInt32::MAX.milliseconds
+    SerialPort::Timeout.wait_milliseconds(Time::Span::ZERO).should eq(0_u32)
+    SerialPort::Timeout.wait_milliseconds(max - 1.millisecond).should eq(UInt32::MAX - 1)
+    {% if flag?(:win32) %}
+      expect_raises(ArgumentError) { SerialPort::Timeout.wait_milliseconds(max - 1.nanosecond) }
+      expect_raises(ArgumentError) { SerialPort::Timeout.wait_milliseconds(max) }
+    {% else %}
+      SerialPort::Timeout.wait_milliseconds(max).should eq(UInt32::MAX)
+    {% end %}
+    SerialPort::Timeout.milliseconds(max).should eq(UInt32::MAX)
+  end
+
   it "reserves zero for infinite waits and rounds fractional milliseconds up" do
     SerialPort::Timeout.milliseconds(Time::Span::ZERO).should eq(0_u32)
     SerialPort::Timeout.milliseconds(1.nanosecond).should eq(1_u32)
