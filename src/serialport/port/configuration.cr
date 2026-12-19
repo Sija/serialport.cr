@@ -13,7 +13,7 @@ module SerialPort
         config
       end
 
-      def save(config : PortConfig) : Void
+      def save(config : PortConfig) : Nil
         check_config_write!
         SerialPort.check! native_save(config)
       end
@@ -22,18 +22,18 @@ module SerialPort
         LibSerialPort.set_config(self, config)
       end
 
-      def configure(& : PortConfig ->) : Void
+      def configure(& : PortConfig ->) : Nil
         edit_config(snapshot: true) { |settings| yield settings }
       end
 
       # Only explicitly assigned fields are applied. Unset fields have
       # libserialport's ignore values. Use `configure` for flow-control presets
       # because switching modes depends on the existing RTS and DTR settings.
-      def update_config(& : PortConfig ->) : Void
+      def update_config(& : PortConfig ->) : Nil
         edit_config(snapshot: false) { |changes| yield changes }
       end
 
-      private def edit_config(*, snapshot : Bool, & : PortConfig ->) : Void
+      private def edit_config(*, snapshot : Bool, & : PortConfig ->) : Nil
         check_config_write!
         generation = open_generation
         settings = snapshot ? config : PortConfig.new
@@ -57,13 +57,13 @@ module SerialPort
       end
 
       {% for field, type in PortConfig::FIELDS %}
-        def {{ field.id }}=({{ field.id }} : {{ type }}) : Void
+        def {{ field.id }}=({{ field.id }} : {{ type }}) : Nil
           check_config_write!
           SerialPort.check! LibSerialPort.set_{{ field.id }}(self, {{ field.id }})
         end
       {% end %}
 
-      def flowcontrol=(fc : LibSerialPort::FlowControl) : Void
+      def flowcontrol=(fc : LibSerialPort::FlowControl) : Nil
         check_config_write!
         SerialPort.check! LibSerialPort.set_flowcontrol(self, fc)
       end

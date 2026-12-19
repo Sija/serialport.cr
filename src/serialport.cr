@@ -16,7 +16,7 @@ module SerialPort
   end
 
   # :nodoc:
-  def self.check!(rc : LibSerialPort::Return) : Void
+  def self.check!(rc : LibSerialPort::Return) : Nil
     return if rc.ok?
     if rc.err_fail?
       code = LibSerialPort.last_error_code

@@ -53,14 +53,14 @@ module SerialPort
         value
       end
 
-      def {{ field.id }}=({{ field.id }} : {{ type }}) : Void
+      def {{ field.id }}=({{ field.id }} : {{ type }}) : Nil
         SerialPort.check! LibSerialPort.set_config_{{ field.id }}(self, {{ field.id }})
       end
     {% end %}
 
     # Apply a preset using this configuration's current line settings.
     # Start with a port snapshot to disable a previous hardware handshake.
-    def flowcontrol=(flowcontrol : LibSerialPort::FlowControl) : Void
+    def flowcontrol=(flowcontrol : LibSerialPort::FlowControl) : Nil
       SerialPort.check! LibSerialPort.set_config_flowcontrol(self, flowcontrol)
     end
   end

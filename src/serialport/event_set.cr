@@ -38,13 +38,13 @@ module SerialPort
     end
 
     # :nodoc:
-    def self.validate_events!(events : LibSerialPort::Event) : Void
+    def self.validate_events!(events : LibSerialPort::Event) : Nil
       if events.none? || !LibSerialPort::Event::All.includes?(events)
         raise ::ArgumentError.new("Invalid event selection")
       end
     end
 
-    def add(port : Port, events : LibSerialPort::Event) : Void
+    def add(port : Port, events : LibSerialPort::Event) : Nil
       check_open!(port)
       EventSet.validate_events!(events)
       port.check_open!
@@ -60,7 +60,7 @@ module SerialPort
     end
 
     # Both readiness and timeout return normally. Follow with nonblocking I/O.
-    def wait(timeout : Time::Span = Time::Span::ZERO) : Void
+    def wait(timeout : Time::Span = Time::Span::ZERO) : Nil
       check_open!
       raise ::ArgumentError.new("Empty event set") if @ports.empty?
       SerialPort.check! LibSerialPort.wait(@ptr, Timeout.wait_milliseconds(timeout))
