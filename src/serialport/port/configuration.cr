@@ -18,6 +18,14 @@ module SerialPort
         save(snapshot)
       end
 
+      # Only explicitly assigned fields are applied. Unset fields have
+      # libserialport's sentinel values, not the current port settings.
+      def update_config(& : PortConfig ->) : Void
+        changes = PortConfig.new
+        yield changes
+        save(changes)
+      end
+
       def baudrate=(rate : LibC::Int)
         SerialPort.check! LibSerialPort.set_baudrate(self, rate)
       end

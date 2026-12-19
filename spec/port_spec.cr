@@ -160,7 +160,10 @@ private class ConfigurationRecorder
 
   getter saved : SerialPort::PortConfig?
 
+  getter reads = 0
+
   def config : SerialPort::PortConfig
+    @reads += 1
     SerialPort::PortConfig.new
   end
 
@@ -170,6 +173,23 @@ private class ConfigurationRecorder
 end
 
 describe SerialPort::Port::Configuration do
+  it "saves only assigned fields without reading the device" do
+    recorder = ConfigurationRecorder.new
+    recorder.update_config { |changes| changes.baudrate = 115200 }
+    changes = recorder.saved.not_nil!
+    changes.baudrate.should eq(115200)
+    changes.bits.should eq(-1)
+    changes.parity.should eq(LibSerialPort::Parity::INVALID)
+    expect_raises(Exception, "cancel") do
+      recorder.update_config do |config|
+        config.bits = 7
+        raise "cancel"
+      end
+    end
+    recorder.saved.should be(changes)
+    recorder.reads.should eq(0)
+  end
+
   it "applies a fresh snapshot only on normal block completion" do
     recorder = ConfigurationRecorder.new
     recorder.configure { |config| config.baudrate = 115200 }

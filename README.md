@@ -58,7 +58,13 @@ end
 The block closes the port even if an exception escapes. Direct setters such as
 `port.baudrate = 9600` take effect immediately. Use `configure` for several
 changes. It reads a fresh snapshot and applies it once if the block completes
-normally. Edit only the snapshot inside the block.
+normally. Edit only the snapshot inside the block. Reuse a single snapshot
+when inspecting several settings to avoid repeated device reads.
+
+Use `port.update_config { |changes| changes.baudrate = 115200 }` to apply
+only the settings you assign, without reading the device first. Unassigned
+fields in the block contain libserialport’s ignore values, such as `-1` for
+baud rate. Both block APIs skip the save if the block raises.
 
 Read methods accept a byte count and return `Bytes`, or accept a writable
 `Bytes` buffer and return the number of bytes filled. Writes return the number
