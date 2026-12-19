@@ -88,7 +88,12 @@ fresh snapshot before deciding how to recover.
 
 Read methods accept a byte count and return `Bytes`, or accept a writable
 `Bytes` buffer and return the number of bytes filled. Writes return the number
-of bytes sent. Check for partial transfers. Zero-length operations return
+of bytes the operating system accepted for transmission. Check for partial
+transfers. If physical transmission matters, call `port.drain` after the OS
+accepts all the bytes. The write timeout does not limit how long `drain`
+can block, and draining does not confirm receipt by the remote device.
+
+Zero-length operations return
 immediately. Blocking reads and writes take a `Time::Span` timeout. Omitting it
 or passing `Time::Span::ZERO` waits indefinitely for nonempty operations.
 Positive durations round up to whole milliseconds. Negative durations and
