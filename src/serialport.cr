@@ -16,7 +16,7 @@ module SerialPort
 
   # :nodoc:
   def self.check!(count : Int32) : Int32
-    check!(ReturnCode.new(count)) if count < 0
+    check!(ReturnCode.new(count)) if count.negative?
     count
   end
 
