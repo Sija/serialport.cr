@@ -109,22 +109,14 @@ module SerialPort
       # Compares all fields, including unspecified values. Unlike `matches?`,
       # neither configuration acts as a partial expectation.
       def same_settings?(other : Config) : Bool
-        {% for field in FIELDS.keys %}
-          return false unless self.{{ field.id }} == other.{{ field.id }}
-        {% end %}
-        true
+        settings_match?(other, exact: true)
       end
 
       # Whether every setting specified in *expected* equals this configuration's
       # corresponding value. An empty expectation matches any usable configuration.
       def matches?(expected : Config) : Bool
         check_usable!
-        {% for field in FIELDS.keys %}
-          if value = expected.{{ field.id }}
-            return false unless self.{{ field.id }} == value
-          end
-        {% end %}
-        true
+        settings_match?(expected, exact: false)
       end
 
       # Compares only non-nil expectations without allocating a second config.
@@ -132,8 +124,13 @@ module SerialPort
       def_config_keywords :matches?, Bool do |settings|
         check_usable!
         Config.validate_settings!(settings)
+        settings_match?(settings, exact: false)
+      end
+
+      private def settings_match?(expected : Config | NamedTuple, *, exact : Bool) : Bool
         {% for field in FIELDS.keys %}
-          if value = {{ field.id }}
+          value = expected.is_a?(Config) ? expected.{{ field.id }} : expected[:{{ field.id }}]
+          if exact || !value.nil?
             return false unless self.{{ field.id }} == value
           end
         {% end %}
