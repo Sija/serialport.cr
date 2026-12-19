@@ -19,6 +19,34 @@ private class BinaryPort < TestPort
   end
 end
 
+# Compare floating-point representations rather than numeric equality so
+# signed zero and NaN payloads are preserved.
+private def wire_bits(value : Float32) : UInt32
+  value.unsafe_as(UInt32)
+end
+
+private def wire_bits(value : Float64) : UInt64
+  value.unsafe_as(UInt64)
+end
+
+private def wire_bits(value : Int)
+  value
+end
+
+private def check_interoperability(port : BinaryPort, value : T, format : IO::ByteFormat) forall T
+  port.write_bytes(value, format)
+  port.output.size.should eq(sizeof(T))
+
+  encoded_by_port = IO::Memory.new(port.output)
+  wire_bits(encoded_by_port.read_bytes(T, format)).should eq(wire_bits(value))
+
+  encoded_by_crystal = IO::Memory.new
+  encoded_by_crystal.write_bytes(value, format)
+  port.output.should eq(encoded_by_crystal.to_slice)
+  port.input = encoded_by_crystal.to_slice
+  wire_bits(port.read_bytes(T, format)).should eq(wire_bits(value))
+end
+
 describe SerialPort::Port, "#read_bytes" do
   it "decodes fixed-width integers and floats with explicit byte order" do
     port = BinaryPort.new
@@ -66,17 +94,36 @@ describe SerialPort::Port, "#write_bytes" do
     port.timeouts.should eq([1.second, nil, nil])
   end
 
-  it "round-trips every supported width in both byte orders" do
+  it "interoperates with Crystal integer encoding at every supported width in both byte orders" do
     port = BinaryPort.new
-    {% for type in [Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Int128, UInt128, Float32, Float64] %}
+    {% for type in [Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Int128, UInt128] %}
       {IO::ByteFormat::LittleEndian, IO::ByteFormat::BigEndian}.each do |format|
-        value = {{ type }}.new(42)
-        port.write_bytes(value, format)
-        port.output.size.should eq(sizeof({{ type }}))
-        port.input = port.output
-        port.read_bytes({{ type }}, format).should eq(value)
+        { {{ type }}::MIN, {{ type }}.new(42), {{ type }}::MAX }.each do |value|
+          check_interoperability(port, value, format)
+        end
       end
     {% end %}
+  end
+
+  it "interoperates with Crystal floating-point encoding without changing bit patterns" do
+    port = BinaryPort.new
+    {IO::ByteFormat::LittleEndian, IO::ByteFormat::BigEndian}.each do |format|
+      {
+        42.0_f32, 1.25_f32, 0.0_f32, -0.0_f32,
+        Float32::INFINITY, -Float32::INFINITY,
+        0x7fc12345_u32.unsafe_as(Float32), 0xffc54321_u32.unsafe_as(Float32),
+      }.each do |value|
+        check_interoperability(port, value, format)
+      end
+
+      {
+        42.0, 1.25, 0.0, -0.0,
+        Float64::INFINITY, -Float64::INFINITY,
+        0x7ff8123456789abc_u64.unsafe_as(Float64), 0xfff8abcdef012345_u64.unsafe_as(Float64),
+      }.each do |value|
+        check_interoperability(port, value, format)
+      end
+    end
   end
 
   it "reports accepted bytes and never retries a short write" do
