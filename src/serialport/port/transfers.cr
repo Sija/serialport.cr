@@ -80,8 +80,8 @@ module SerialPort
     # Never retry a short exact transfer; only a finite wait can time out.
     private def check_transfer(operation : TransferFailure::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil) : Int32
       return transferred if transferred == expected
-      raise TransferTimeoutError.new(operation, transferred, expected, partial) if timeout
-      raise IncompleteTransferError.new(operation, transferred, expected, partial)
+      raise TransferTimeoutError.new(operation: operation, transferred: transferred, expected: expected, partial: partial) if timeout
+      raise IncompleteTransferError.new(operation: operation, transferred: transferred, expected: expected, partial: partial)
     end
   end
 end
