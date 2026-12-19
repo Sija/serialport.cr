@@ -83,7 +83,7 @@ module SerialPort
       end
 
       # Number of bytes queued for transmission.
-      def bytes_pending : Int32
+      def bytes_to_write : Int32
         check_open!
         SerialPort.check_count! LibSerialPort.output_waiting(self)
       end

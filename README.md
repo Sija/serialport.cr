@@ -116,7 +116,7 @@ buffer and return the number of bytes read.
 
 `write_up_to` waits for the OS to accept all bytes or a timeout.
 `write_nonblock` returns immediately. Both return the accepted byte count.
-Check for partial transfers. Use `bytes_available` and `bytes_pending` to
+Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
 inspect the input and output queue sizes.
 
 For exact transfers, use `port.read_fully(buffer)` or `port.write_fully(data)`.

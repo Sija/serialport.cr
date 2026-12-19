@@ -127,7 +127,7 @@ describe SerialPort::Port do
     {% for method in %w[read_up_to read_some read_nonblock] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(Bytes.new(1)) }
     {% end %}
-    {% for method in %w[config handle signals start_break end_break drain bytes_available bytes_pending] %}
+    {% for method in %w[config handle signals start_break end_break drain bytes_available bytes_to_write] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }} }
     {% end %}
     expect_raises(SerialPort::ClosedError) { port.write_nonblock("hello") }
