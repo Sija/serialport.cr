@@ -23,8 +23,7 @@ module SerialPort
     # Access mode of the current open connection, or nil when closed or retired.
     getter mode : Mode?
 
-    # :nodoc:
-    getter open_generation = 0_u64
+    protected getter open_generation = 0_u64
 
     # Whether this port currently owns an open connection.
     def open? : Bool
@@ -36,14 +35,12 @@ module SerialPort
       @state.close_failed? || @state.finalized?
     end
 
-    # :nodoc:
-    def check_open! : Nil
+    protected def check_open! : Nil
       check_usable!
       raise ClosedError.new("Port is closed") if closed?
     end
 
-    # :nodoc:
-    def same_connection?(generation : UInt64) : Bool
+    protected def same_connection?(generation : UInt64) : Bool
       open? && open_generation == generation
     end
 
