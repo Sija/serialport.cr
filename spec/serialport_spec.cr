@@ -344,6 +344,25 @@ describe SerialPort::Port::Config do
     full.merge(full).to_named_tuple.should eq(full.to_named_tuple)
   end
 
+  it "skips receiver reads for empty in-place overrides but copies for merge" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600)
+    empty = SerialPort::Port::Config.new
+    reads = [] of Symbol
+    settings.read_trace = reads
+    settings.merge!(empty) { fail "unexpected conflict" }.should be(settings)
+    reads.should be_empty
+    copy = settings.merge(empty) { fail "unexpected conflict" }
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    copy.to_unsafe.should_not eq(settings.to_unsafe)
+    copy.baud_rate.should eq(9600)
+
+    settings.finalize
+    expect_raises(SerialPort::ClosedError) { settings.merge!(empty) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { settings.merge(empty) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { empty.merge!(settings) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { empty.merge(settings) { fail "yielded" } }
+  end
+
   it "snapshots only incoming fields on the receiver before in-place resolution" do
     settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
     overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even)

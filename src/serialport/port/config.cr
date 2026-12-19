@@ -190,6 +190,7 @@ module SerialPort
       def merge(other : Config, &) : self
         incoming = other.to_named_tuple
         current = same?(other) ? incoming : to_named_tuple
+        return self.class.new(**current) if Config.empty_update?(incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
         self.class.new(**resolved)
       end
@@ -240,6 +241,7 @@ module SerialPort
       def merge!(other : Config, &) : self
         check_usable!
         incoming = other.to_named_tuple
+        return self if Config.empty_update?(incoming)
         current = same?(other) ? incoming : snapshot_settings(only: incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
         {% for field in FIELDS.keys %}
