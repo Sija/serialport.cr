@@ -18,7 +18,8 @@ module SerialPort
     {% for arg, type in {count: Int32, buffer: Bytes} %}
       {% result = type == Int32 ? Bytes : Int32 %}
 
-      # Blocks until the requested size is read or the timeout expires.
+      # Waits for the full request, unlike `read_some`. On timeout returns
+      # the partial result rather than raising like `read_fully`.
       # Returns the bytes read, or their count when given a writable buffer.
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.milliseconds(timeout)
@@ -27,7 +28,8 @@ module SerialPort
         end
       end
 
-      # Blocks only until at least one byte is available or the timeout expires.
+      # Returns as soon as at least one byte is available, without waiting
+      # for the full request. On timeout returns an empty slice or zero.
       # Returns the bytes read, or their count when given a writable buffer.
       def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.readiness_timeout_ms(timeout)

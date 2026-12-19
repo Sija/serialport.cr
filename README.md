@@ -57,7 +57,8 @@ end
 
 `Port.open` closes the port when the block exits, even on an exception.
 Without a block, it returns an open port that you must close. `Port.new`
-returns a closed port. Use `port.open?` to check its state.
+returns a closed port. Use `port.open?` to check its state. `port.mode` reports
+the current access mode, not readiness, and is `nil` when closed.
 
 `Port.each` yields independent, closed ports. Use `Port.to_a` for an array,
 `Port.map(&.name)` for names or `Port.find(&.transport.usb?)` to stop at the
@@ -111,6 +112,10 @@ settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :even)
 port.apply_config(settings)
 ```
 
+Use `settings.to_named_tuple` to compare values or pass them to
+`port.update_config(**values)`. A keyword update with no non-nil values
+still checks the port but skips the native write.
+
 Unassigned fields return `nil`. Set a field to `nil` to
 leave it unchanged. Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
@@ -148,8 +153,9 @@ puts "Ringing" if signals.ri?
 
 Use `port.send_break(100.milliseconds)` for a timed break. The duration
 must be positive. To control the interval yourself, use
-`port.with_break { sleep 100.milliseconds }`. Both release the break even
-when the block raises, but never touch a replacement connection.
+`port.with_break { sleep 100.milliseconds }`. The block receives the port
+and returns its result to the caller. Both forms release the break on
+exceptions without touching a replacement connection.
 
 Do not nest scoped breaks or manually start or end one inside a scoped
 break. Serialize access to the port while the scope is active, including
@@ -160,9 +166,14 @@ while the fiber sleeps.
 Reads accept a byte count and return `Bytes`, or fill a writable `Bytes`
 buffer and return the number of bytes read.
 
-- `read_some` waits for at least one byte.
-- `read_up_to` waits for the requested byte count or a timeout.
-- `read_nonblock` returns immediately with whatever is available.
+For a nonempty request, choose by when the read should finish:
+
+| Method | When it returns | If the timeout expires |
+| --- | --- | --- |
+| `read_nonblock` | Immediately, even with no data | No timeout |
+| `read_some` | As soon as at least one byte is available | Empty slice or zero |
+| `read_up_to` | Once the requested size is filled | Bytes received so far or their count |
+| `read_fully` | Once the requested size is filled | Raises `TransferTimeoutError` |
 
 `write_up_to` waits for the OS to accept all bytes or a timeout.
 `write_nonblock` returns immediately. Both return the accepted byte count.
@@ -173,8 +184,8 @@ For exact transfers, `port.read_fully(16)` returns 16 bytes, while
 `port.read_fully(buffer)` and `port.write_fully(data)` return the full byte
 count on success. Each makes at most one blocking call.
 A short transfer raises `SerialPort::TransferTimeoutError`, a subclass of
-`IO::TimeoutError`, without retrying. Its `operation`, `transferred` and
-`expected` getters report progress in bytes. Received bytes remain in the
+`IO::TimeoutError`, without retrying. Use `error.read?` or `error.write?` to identify
+the operation. `transferred`, `expected` and `remaining` count bytes, not characters. Received bytes remain in the
 buffer, and writes may have partially succeeded. For allocating reads,
 `error.partial` holds just the received bytes, possibly an empty slice.
 For writes and reads into a caller-provided buffer, it is `nil`.
@@ -212,8 +223,11 @@ SerialPort::EventSet.open do |events|
   buffer = Bytes.new(1024)
   10.times do
     events.wait(100.milliseconds)
-    count = port.read_nonblock(buffer)
-    STDOUT.write(buffer[0, count]) if count > 0
+    events.each_registration do |device, mask|
+      next unless mask.rx_ready?
+      count = device.read_nonblock(buffer)
+      STDOUT.write(buffer[0, count]) if count > 0
+    end
   end
 end
 ```
@@ -221,6 +235,8 @@ end
 Chain registrations with `events.add(sensor, :rx_ready).add(controller, :rx_ready)`.
 Use `size`, `empty?`, `includes?(port)` and `events_for(port)` to inspect
 registrations, not readiness. A closed set reports no registrations.
+`events[port]?` returns the registered mask or `nil`; `events[port]` raises
+`KeyError` if the port is absent.
 
 With multiple ports, check each one after the wait. Serialize access to
 the set and coordinate with every registered port. Close the set before
