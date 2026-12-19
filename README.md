@@ -246,8 +246,26 @@ A short transfer raises `SerialPort::TransferTimeoutError`, a subclass of
 the operation. `transferred`, `expected` and `remaining` count bytes, not characters. Received bytes remain in the
 buffer, and writes may have partially succeeded. For allocating reads,
 `error.partial` holds just the received bytes, possibly an empty slice.
-For writes and reads into a caller-provided buffer, it is `nil`.
-Use `error.progress?` to check whether any bytes were transferred in either direction.
+For writes, single-byte reads and reads into a caller-provided buffer, it is
+`nil`. Use `error.progress?` to check whether any bytes were transferred.
+
+Use a byte slice, not a character index, to identify the unaccepted suffix
+of a timed-out write. A timeout can occur in the middle of a UTF-8 character:
+
+```crystal
+payload = "café".to_slice
+begin
+  port.write_fully(payload, timeout: 1.second)
+rescue error : SerialPort::TransferTimeoutError
+  remaining = payload[error.transferred..]
+  Log.warn { "Accepted #{error.transferred} bytes; #{remaining.size} remain" }
+  raise error
+end
+```
+
+Accepted bytes may already have been transmitted. Resending the entire
+payload can duplicate data. Retry only if the protocol permits it, and
+choose a new timeout or use the time left before your original deadline.
 
 Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`discard` drops queued data.** Explicitly select
