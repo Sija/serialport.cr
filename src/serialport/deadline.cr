@@ -10,9 +10,9 @@ module SerialPort
       @start = Time.instant
     end
 
-    # Returns the positive time left, or raises `IO::TimeoutError` on expiration.
+    # Returns the positive time left, or raises `DeadlineExceededError` on expiration.
     def remaining : Time::Span
-      remaining? || raise IO::TimeoutError.new("Deadline exceeded")
+      remaining? || raise DeadlineExceededError.new("Deadline exceeded")
     end
 
     # Returns the time left, or nil on expiration.

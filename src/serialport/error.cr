@@ -1,5 +1,5 @@
 module SerialPort
-  # Rescue port errors and exact-transfer failures together, without catching
+  # Rescue port errors, exact-transfer failures and expired deadlines together, without catching
   # unrelated exceptions. A union alias would widen to their common base.
   module Failure; end
 
@@ -54,6 +54,11 @@ module SerialPort
         raise ::ArgumentError.new("Partial byte count must match transferred count") unless partial.size == transferred
       end
     end
+  end
+
+  # A shared deadline expired before another operation could begin.
+  class DeadlineExceededError < IO::TimeoutError
+    include Failure
   end
 
   # An exact transfer timed out.
