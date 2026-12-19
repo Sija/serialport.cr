@@ -190,6 +190,10 @@ device snapshot does not match a requested value. For a one-off check,
 `port.read_config.matches?(baud_rate: 115200, parity: :none)` skips creating
 a second configuration. Omitted or `nil` expectations are ignored.
 
+To compare two snapshots exactly, use `current.same_settings?(previous)`.
+Unlike `matches?`, this compares every field, including unspecified values
+on both sides.
+
 Inspecting a configuration shows its lifetime, not its settings. To debug
 the current device settings, read a snapshot explicitly:
 

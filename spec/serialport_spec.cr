@@ -103,6 +103,22 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { original.with(**copy.to_named_tuple) }
   end
 
+  it "compares every setting symmetrically, including unspecified values" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
+    copy = config.dup
+    config.same_settings?(copy).should be_true
+    copy.xon_xoff = :disabled
+    copy.matches?(config).should be_true
+    copy.same_settings?(config).should be_false
+    config.same_settings?(copy).should be_false
+    copy.xon_xoff = nil
+    copy.baud_rate = 0
+    config.same_settings?(copy).should be_false
+    copy.finalize
+    expect_raises(SerialPort::ClosedError) { config.same_settings?(copy) }
+    expect_raises(SerialPort::ClosedError) { copy.same_settings?(config) }
+  end
+
   it "matches partial configs and their keyword equivalents identically" do
     actual = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
     [actual, actual.with(baud_rate: nil), actual.with(parity: :even), actual.with(data_bits: 8)].each do |expected|

@@ -69,6 +69,15 @@ module SerialPort
         true
       end
 
+      # Compares all fields, including unspecified values. Unlike `matches?`,
+      # neither configuration acts as a partial expectation.
+      def same_settings?(other : Config) : Bool
+        {% for field in FIELDS.keys %}
+          return false unless self.{{ field.id }} == other.{{ field.id }}
+        {% end %}
+        true
+      end
+
       # Whether every setting specified in *expected* equals this configuration's
       # corresponding value. An empty expectation matches any usable configuration.
       def matches?(expected : Config) : Bool
