@@ -21,4 +21,12 @@ describe SerialPort do
     error = expect_raises(SerialPort::ArgumentError) { SerialPort.check!(rc) }
     error.rc.should eq(rc)
   end
+
+  it "distinguishes counts from error codes" do
+    SerialPort.check_count!(123).should eq(123)
+    expect_raises(SerialPort::MemoryAllocationError) { SerialPort.check_count!(-3) }
+    expect_raises(SerialPort::NotSupportedError) { SerialPort.check_count!(-4) }
+    error = expect_raises(SerialPort::Error) { SerialPort.check_count!(-99) }
+    error.rc.value.should eq(-99)
+  end
 end
