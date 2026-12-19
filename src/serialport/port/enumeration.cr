@@ -4,24 +4,14 @@ module SerialPort
 
     # Yields independent, closed ports. The native list is released on early exit.
     def self.each(& : Port ->) : Nil
-      with_port_list do |list|
-        i = 0
-        while port = list[i]
-          yield copy_from(port)
-          i += 1
-        end
-      end
+      each_native_port { |port| yield copy_from(port) }
     end
 
     # Counts available ports without copying their native descriptors.
     def self.size : Int32
-      with_port_list do |list|
-        count = 0
-        until list[count].null?
-          count += 1
-        end
-        count
-      end
+      count = 0
+      each_native_port { count += 1 }
+      count
     end
 
     # Whether there are no available ports, without copying a native descriptor.
@@ -32,14 +22,18 @@ module SerialPort
     # Returns available device names in native list order, without copying
     # their descriptors. The names remain valid after the native list is freed.
     def self.names : Array(String)
+      names = [] of String
+      each_native_port { |port| names << String.new(native_port_name(port)) }
+      names
+    end
+
+    private def self.each_native_port(& : LibSerialPort::Port* ->) : Nil
       with_port_list do |list|
-        names = [] of String
         i = 0
         while port = list[i]
-          names << String.new(native_port_name(port))
+          yield port
           i += 1
         end
-        names
       end
     end
 
