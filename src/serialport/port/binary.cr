@@ -10,10 +10,8 @@ module SerialPort
       # Reads one fixed-width number in the specified byte order. A short read
       # raises a transfer failure with the received prefix in `partial`.
       def read_bytes(type : {{ type }}.class, format : IO::ByteFormat, timeout : Time::Span? = nil) : {{ type }}
-        raw = uninitialized UInt8[sizeof({{ type }})]
-        buffer = raw.to_slice
-        read_exactly_into(buffer, timeout) { |count| buffer[0, count] }
-        format.decode(type, buffer)
+        read_bytes?(type, format, timeout) ||
+          raise_transfer_failure(:read, 0, sizeof({{ type }}), timeout, Bytes.empty)
       end
 
       # Reads one fixed-width number, returning nil if a finite timeout expires
