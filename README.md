@@ -284,6 +284,9 @@ read. Copy just the received bytes if you need to keep them independently.
 
 ### Errors
 
+Rescue `SerialPort::Failure` to handle both `SerialPort::Error` and
+`SerialPort::TransferTimeoutError` without catching unrelated I/O or argument errors.
+
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
   timeout, a read-only destination or an empty event mask.
 - Exact transfers raise `SerialPort::TransferTimeoutError` on timeout or `IO::Error` if an

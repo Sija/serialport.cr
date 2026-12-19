@@ -1,5 +1,27 @@
 require "./spec_helper"
 
+describe SerialPort::Failure do
+  it "rescues serial errors and exact transfer timeouts without catching unrelated errors" do
+    {SerialPort::ClosedError.new, SerialPort::TransferTimeoutError.new(:read, 0, 4)}.each do |error|
+      caught = begin
+        raise error
+      rescue ex : SerialPort::Failure
+        ex
+      end
+      caught.should be(error)
+    end
+    {ArgumentError.new, IO::Error.new, IO::TimeoutError.new}.each do |error|
+      begin
+        raise error
+      rescue SerialPort::Failure
+        fail "Unexpectedly rescued #{error.class}"
+      rescue ex
+        ex.should be(error)
+      end
+    end
+  end
+end
+
 describe SerialPort::NativeError do
   it "preserves the concrete exception type, return code and message" do
     {

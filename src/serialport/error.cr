@@ -1,8 +1,16 @@
 module SerialPort
-  class Error < ::Exception; end
+  # Rescue port errors and exact-transfer timeouts together, without catching
+  # unrelated exceptions. A union alias would widen to their common base.
+  module Failure; end
+
+  class Error < ::Exception
+    include Failure
+  end
 
   # An exact transfer timed out. Counts are in bytes, including for strings.
   class TransferTimeoutError < IO::TimeoutError
+    include Failure
+
     enum Operation
       Read
       Write
