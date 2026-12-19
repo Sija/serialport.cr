@@ -85,6 +85,29 @@ The native wait blocks the calling thread and returns on either an event or
 a timeout. Always check the subsequent operation’s result. A zero timeout
 waits indefinitely.
 
+### Ownership and concurrency
+
+Each port owns its native descriptor. `port.dup` creates an independent closed
+port for the same device. `config.dup` copies all settings. Keep the owner
+alive while using a borrowed pointer or handle. Close ports explicitly or
+use block-scoped `Port.open`. If both the operation and cleanup fail, the
+operation exception propagates and the close failure is logged.
+
+Separate ports may be used concurrently. A shared port permits one reader
+and one writer at the same time. The wrapper does no locking. Coordinate
+access across threads and fibers, including across yields in a block.
+
+- Reads include input queue checks, input-only flushes and RX-only waits.
+- Writes include output queue checks, output-only flushes, drain and TX-only waits.
+- Serialize all other operations with respect to both sides, including open,
+  close, configuration, signals, combined waits and flushing both buffers.
+  Wait for active I/O to finish before closing. Use finite timeouts if a
+  worker needs to stop on request.
+
+For repeated reads, reuse a writable buffer. An allocating read returns a
+slice that can retain the entire requested allocation even after a short
+read. Copy just the received bytes if you need to keep them independently.
+
 ## Migration
 
 - Replace integer timeouts such as `timeout_ms: 500` with `timeout: 500.milliseconds`.
