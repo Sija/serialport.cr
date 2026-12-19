@@ -64,6 +64,33 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { config.empty? }
   end
 
+  it "merges specified settings without sharing or modifying either input" do
+    defaults = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    overrides = SerialPort::Port::Config.new(baud_rate: 115200, parity: :none, xon_xoff: :disabled)
+    merged = defaults.merge(overrides)
+    merged.baud_rate.should eq(115200)
+    merged.parity.should eq(SerialPort::Parity::None)
+    merged.data_bits.should eq(8)
+    merged.xon_xoff.should eq(SerialPort::XonXoff::Disabled)
+    merged.baud_rate = nil
+    defaults.baud_rate.should eq(9600)
+    overrides.baud_rate.should eq(115200)
+    overrides.data_bits.should be_nil
+  end
+
+  it "merges in place and preserves settings omitted by the other config" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600)
+    overrides = SerialPort::Port::Config.new(data_bits: 8)
+    config.merge!(overrides).should be(config)
+    config.baud_rate.should eq(9600)
+    config.data_bits.should eq(8)
+    before = config.to_named_tuple
+    config.merge!(config).merge!(SerialPort::Port::Config.new)
+    config.to_named_tuple.should eq(before)
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.merge!(SerialPort::Port::Config.new) }
+  end
+
   it "round-trips an independent named tuple including unspecified settings" do
     config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :even)
     settings = config.to_named_tuple

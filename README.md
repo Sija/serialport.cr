@@ -117,6 +117,10 @@ Use `settings.to_named_tuple` to compare values or pass them to
 `settings.empty?` is true. Both `apply_config` and `update_config` still
 validate the connection but skip the native write.
 
+Use `defaults.merge(overrides)` to build an independent configuration or
+`defaults.merge!(overrides)` to update and return `defaults` in place.
+Only specified settings in `overrides` replace existing values.
+
 Unassigned fields return `nil`. Set a field to `nil` to
 leave it unchanged. Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific

@@ -79,6 +79,22 @@ module SerialPort
         self.class.new(**to_named_tuple)
       end
 
+      # Returns an independent copy with specified settings from *other* taking precedence.
+      def merge(other : Config) : self
+        dup.merge!(other)
+      end
+
+      # Overwrites only settings specified by *other* and returns this configuration.
+      def merge!(other : Config) : self
+        to_unsafe # Reject a finalized receiver even when the other config is empty.
+        {% for field in FIELDS.keys %}
+          if value = other.{{ field.id }}
+            self.{{ field.id }} = value
+          end
+        {% end %}
+        self
+      end
+
       # Shows whether the native allocation is still owned, without reading it.
       def inspect(io : IO) : Nil
         io << "#<" << self.class << " finalized=" << @ptr.null? << '>'
