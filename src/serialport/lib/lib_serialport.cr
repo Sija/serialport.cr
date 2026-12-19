@@ -1,4 +1,4 @@
-@[Link("serialport")]
+@[Link("serialport", pkg_config: "libserialport")]
 lib LibSerialPort
   enum Return
     OK       =  0
