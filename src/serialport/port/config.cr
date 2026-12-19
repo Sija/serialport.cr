@@ -201,6 +201,7 @@ module SerialPort
       # Yields the field name and both values when both inputs specify a field.
       # Return a value of that field's type or nil to clear it in the new copy.
       def merge(other : Config, &) : self
+        check_usable!
         incoming = other.to_named_tuple
         current = same?(other) ? incoming : to_named_tuple
         return self.class.new(**current) if Config.empty_update?(incoming)

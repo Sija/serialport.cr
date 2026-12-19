@@ -359,7 +359,9 @@ describe SerialPort::Port::Config do
     retired = settings.dup
     retired.finalize
     expect_raises(SerialPort::ClosedError) { settings.merge(retired) { fail "yielded" } }
+    settings.read_trace = reads = [] of Symbol
     expect_raises(SerialPort::ClosedError) { retired.merge(settings) { fail "yielded" } }
+    reads.should be_empty
   end
 
   it "checks both merge inputs even when every field is overridden" do
