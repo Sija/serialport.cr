@@ -55,15 +55,20 @@ module SerialPort
         end
       end
 
-      # Copies all settings into an independent native allocation.
-      def dup : self
+      # Returns an independent value snapshot, including nil for unspecified fields.
+      def to_named_tuple
         {% begin %}
-          self.class.new(
+          {
             {% for field in FIELDS.keys %}
               {{ field.id }}: {{ field.id }},
             {% end %}
-          )
+          }
         {% end %}
+      end
+
+      # Copies all settings into an independent native allocation.
+      def dup : self
+        self.class.new(**to_named_tuple)
       end
 
       # Shows whether the native allocation is still owned, without reading it.

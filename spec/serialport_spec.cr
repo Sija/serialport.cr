@@ -50,6 +50,16 @@ describe SerialPort do
 end
 
 describe SerialPort::Port::Config do
+  it "round-trips an independent named tuple including unspecified settings" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :even)
+    settings = config.to_named_tuple
+    config.baud_rate = 115200
+    settings[:baud_rate].should eq(9600)
+    settings[:parity].should eq(SerialPort::Parity::Even)
+    settings[:xon_xoff].should be_nil
+    SerialPort::Port::Config.new(**settings).to_named_tuple.should eq(settings)
+  end
+
   it "constructs an independent partial configuration from typed keywords" do
     config = SerialPort::Port::Config.new(
       baud_rate: 115200, data_bits: 8, stop_bits: 1, parity: :none,
