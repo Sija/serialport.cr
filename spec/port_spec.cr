@@ -253,7 +253,7 @@ private class ConfigurationRecorder < TestPort
   end
 end
 
-describe SerialPort::Port::Configuration do
+describe SerialPort::Port, "configuration" do
   it "applies keyword settings without reading a snapshot" do
     port = ConfigurationRecorder.new
     expect_raises(SerialPort::ClosedError) { port.update_config(baud_rate: 9600) }

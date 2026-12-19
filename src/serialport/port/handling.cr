@@ -10,124 +10,122 @@ module SerialPort
       new(name).with_open(mode, name) { |port| yield port }
     end
 
-    module Handling
-      private enum State
-        Closed
-        Open
-        CloseFailed
-        Finalized
-      end
+    private enum State
+      Closed
+      Open
+      CloseFailed
+      Finalized
+    end
 
-      @state = State::Closed
+    @state = State::Closed
 
-      # :nodoc:
-      getter open_generation = 0_u64
+    # :nodoc:
+    getter open_generation = 0_u64
 
-      # Whether this port currently owns an open connection.
-      def open? : Bool
-        @state.open?
-      end
+    # Whether this port currently owns an open connection.
+    def open? : Bool
+      @state.open?
+    end
 
-      # A retired port can never be reopened.
-      def retired? : Bool
-        @state.close_failed? || @state.finalized?
-      end
+    # A retired port can never be reopened.
+    def retired? : Bool
+      @state.close_failed? || @state.finalized?
+    end
 
-      # :nodoc:
-      def check_open! : Nil
-        check_usable!
-        raise ClosedError.new("Port is closed") if closed?
-      end
+    # :nodoc:
+    def check_open! : Nil
+      check_usable!
+      raise ClosedError.new("Port is closed") if closed?
+    end
 
-      # :nodoc:
-      def same_connection?(generation : UInt64) : Bool
-        open? && open_generation == generation
-      end
+    # :nodoc:
+    def same_connection?(generation : UInt64) : Bool
+      open? && open_generation == generation
+    end
 
-      private def check_usable!
-        raise ClosedError.new("Port has been finalized") if @state.finalized?
-        raise ClosedError.new("Close failed, create a new port") if @state.close_failed?
-      end
+    private def check_usable!
+      raise ClosedError.new("Port has been finalized") if @state.finalized?
+      raise ClosedError.new("Close failed, create a new port") if @state.close_failed?
+    end
 
-      private def native_open(mode)
-        LibSerialPort.open(@ptr, mode)
-      end
+    private def native_open(mode)
+      LibSerialPort.open(@ptr, mode)
+    end
 
-      private def native_close
-        LibSerialPort.close(@ptr)
-      end
+    private def native_close
+      LibSerialPort.close(@ptr)
+    end
 
-      # :nodoc:
-      def finalize
-        return if @state.finalized?
-        was_open = open?
-        @state = State::Finalized
-        native_close if was_open
-        LibSerialPort.free_port(@ptr) unless @ptr.null?
-        @ptr = Pointer(LibSerialPort::Port).null
-      end
+    # :nodoc:
+    def finalize
+      return if @state.finalized?
+      was_open = open?
+      @state = State::Finalized
+      native_close if was_open
+      LibSerialPort.free_port(@ptr) unless @ptr.null?
+      @ptr = Pointer(LibSerialPort::Port).null
+    end
 
-      # True for unopened, closed and retired ports.
-      def closed? : Bool
-        !open?
-      end
+    # True for unopened, closed and retired ports.
+    def closed? : Bool
+      !open?
+    end
 
-      # Opens the device synchronously. Returns `false` if already open.
-      def open(mode : Mode = :read_write) : Bool
-        SerialPort.validate_flags!(mode, "Invalid port mode")
-        return false if open?
-        check_usable!
-        SerialPort.check! native_open(mode)
-        @state = State::Open
-        @open_generation &+= 1
-        true
-      end
+    # Opens the device synchronously. Returns `false` if already open.
+    def open(mode : Mode = :read_write) : Bool
+      SerialPort.validate_flags!(mode, "Invalid port mode")
+      return false if open?
+      check_usable!
+      SerialPort.check! native_open(mode)
+      @state = State::Open
+      @open_generation &+= 1
+      true
+    end
 
-      # Opens a new connection for the block, returning the block result.
-      # An already-open port is rejected. Cleanup only closes this connection.
-      def open(mode : Mode = :read_write, &)
-        with_open(mode, nil) { |port| yield port }
-      end
+    # Opens a new connection for the block, returning the block result.
+    # An already-open port is rejected. Cleanup only closes this connection.
+    def open(mode : Mode = :read_write, &)
+      with_open(mode, nil) { |port| yield port }
+    end
 
-      protected def with_open(mode : Mode, label : String?, &)
-        raise UnsupportedOperationError.new("Port is already open") unless open(mode)
-        generation = open_generation
-        cleanup = -> { close if same_connection?(generation); nil }
-        with_cleanup("close", label, cleanup) { yield self }
-      end
+    protected def with_open(mode : Mode, label : String?, &)
+      raise UnsupportedOperationError.new("Port is already open") unless open(mode)
+      generation = open_generation
+      cleanup = -> { close if same_connection?(generation); nil }
+      with_cleanup("close", label, cleanup) { yield self }
+    end
 
-      private def with_cleanup(action : String, label : String?, cleanup : ->, &)
-        failed = false
+    private def with_cleanup(action : String, label : String?, cleanup : ->, &)
+      failed = false
+      begin
+        yield
+      rescue ex
+        failed = true
+        raise ex
+      ensure
         begin
-          yield
-        rescue ex
-          failed = true
-          raise ex
-        ensure
-          begin
-            cleanup.call
-          rescue error
-            raise error unless failed
-            log_cleanup_failure(action, label, error)
-          end
+          cleanup.call
+        rescue error
+          raise error unless failed
+          log_cleanup_failure(action, label, error)
         end
       end
+    end
 
-      private def log_cleanup_failure(action : String, label : String?, error : ::Exception) : Nil
-        Log.warn(exception: error) { "Failed to #{action} #{label || inspect} while handling another error" }
-      rescue
-        # Preserve the operation's exception even if the logging backend fails.
-      end
+    private def log_cleanup_failure(action : String, label : String?, error : ::Exception) : Nil
+      Log.warn(exception: error) { "Failed to #{action} #{label || inspect} while handling another error" }
+    rescue
+      # Preserve the operation's exception even if the logging backend fails.
+    end
 
-      # Closes the connection synchronously. Returns `false` if already closed.
-      def close : Bool
-        return false if closed?
-        # A failed close may have released the descriptor. Never retry it.
-        @state = State::CloseFailed
-        SerialPort.check! native_close
-        @state = State::Closed
-        true
-      end
+    # Closes the connection synchronously. Returns `false` if already closed.
+    def close : Bool
+      return false if closed?
+      # A failed close may have released the descriptor. Never retry it.
+      @state = State::CloseFailed
+      SerialPort.check! native_close
+      @state = State::Closed
+      true
     end
   end
 end

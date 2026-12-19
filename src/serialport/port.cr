@@ -22,11 +22,6 @@ module SerialPort
       alias Handle = LibC::Int
     {% end %}
 
-    include Handling
-    include Configuration
-    include Signals
-    include Data
-
     # The system device name, such as `/dev/ttyUSB0`.
     def name : String
       String.new LibSerialPort.get_port_name(self)
