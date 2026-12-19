@@ -81,3 +81,137 @@ describe SerialPort::Port do
     port.close_attempts.should eq(1)
   end
 end
+
+private class ScopedBreakPort < TestPort
+  getter starts = 0
+  getter ends = 0
+  property? fail_to_end = false
+  property? fail_to_start = false
+
+  private def native_start_break
+    @starts += 1
+    raise SerialPort::OSError.new("Unable to start break", 5) if fail_to_start?
+    SerialPort::ReturnCode::Ok
+  end
+
+  private def native_end_break
+    @ends += 1
+    raise SerialPort::OSError.new("Unable to end break", 5) if fail_to_end?
+    SerialPort::ReturnCode::Ok
+  end
+end
+
+describe SerialPort::Port do
+  it "releases the break when a scoped block completes or exits early" do
+    port = ScopedBreakPort.new
+    port.open
+    port.with_break { 42 }.should eq(42)
+    result = port.with_break { break "done" }
+    result.should eq("done")
+    port.starts.should eq(2)
+    port.ends.should eq(2)
+    port.close
+  end
+
+  it "does not allow a scoped break to take over an active manual break" do
+    port = ScopedBreakPort.new
+    port.open
+    port.start_break
+    expect_raises(SerialPort::UnsupportedOperationError) { port.with_break { fail "Unexpected yield" } }
+    port.starts.should eq(1)
+    port.ends.should eq(0)
+    port.end_break
+    port.close
+  end
+
+  it "guards an active scoped break against nested or manual modification" do
+    port = ScopedBreakPort.new
+    port.open
+    port.with_break do
+      expect_raises(SerialPort::UnsupportedOperationError) { port.with_break { fail "Unexpected yield" } }
+      expect_raises(SerialPort::UnsupportedOperationError) { port.start_break }
+      expect_raises(SerialPort::UnsupportedOperationError) { port.end_break }
+    end
+    port.starts.should eq(1)
+    port.ends.should eq(1)
+    port.close
+  end
+
+  it "does not release a break on a replacement connection" do
+    port = ScopedBreakPort.new
+    port.open
+    port.with_break do
+      port.close
+      port.open
+      port.start_break
+    end
+    port.starts.should eq(2)
+    port.ends.should eq(0)
+    port.end_break
+    port.close
+  end
+
+  it "permits a scoped break after reopening within a previous scope" do
+    port = ScopedBreakPort.new
+    port.open
+    port.with_break do
+      port.close
+      port.open
+      port.with_break { nil }
+    end
+    port.starts.should eq(2)
+    port.ends.should eq(1)
+    port.close
+  end
+
+  it "preserves the original error when break cleanup fails" do
+    port = ScopedBreakPort.new
+    port.open
+    port.fail_to_end = true
+    original = Exception.new("primary")
+    failure = expect_raises(Exception) { port.with_break { raise original } }
+    failure.should be(original)
+    port.ends.should eq(1)
+    port.fail_to_end = false
+    port.end_break
+    port.close
+  end
+
+  it "propagates a break cleanup failure after successful completion" do
+    port = ScopedBreakPort.new
+    port.open
+    port.fail_to_end = true
+    expect_raises(SerialPort::OSError, "Unable to end break") { port.with_break { 42 } }
+    port.ends.should eq(1)
+    port.fail_to_end = false
+    port.end_break
+    port.close
+  end
+
+  it "does not yield or attempt cleanup if asserting a break fails" do
+    port = ScopedBreakPort.new
+    port.open
+    port.fail_to_start = true
+    expect_raises(SerialPort::OSError, "Unable to start break") do
+      port.with_break { fail "Unexpected yield" }
+    end
+    port.starts.should eq(1)
+    port.ends.should eq(0)
+    port.fail_to_start = false
+    port.with_break { nil }
+    port.ends.should eq(1)
+    port.close
+  end
+
+  it "checks the break duration before asserting the break" do
+    port = ScopedBreakPort.new
+    port.open
+    expect_raises(ArgumentError) { port.send_break(-1.nanosecond) }
+    expect_raises(ArgumentError) { port.send_break(Time::Span::ZERO) }
+    port.starts.should eq(0)
+    port.send_break(1.nanosecond)
+    port.starts.should eq(1)
+    port.ends.should eq(1)
+    port.close
+  end
+end

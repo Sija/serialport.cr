@@ -130,6 +130,17 @@ if the block raises. Closing or reopening the port during a block raises
 leave some settings applied. Read a fresh snapshot before deciding how to
 recover.
 
+### Break conditions
+
+Use `port.send_break(100.milliseconds)` for a timed break. The duration
+must be positive. To control the interval yourself, use
+`port.with_break { sleep 100.milliseconds }`. Both release the break even
+when the block raises, but never touch a replacement connection.
+
+Do not nest scoped breaks or manually start or end one inside a scoped
+break. Serialize access to the port while the scope is active, including
+while the fiber sleeps.
+
 ### Reading and writing
 
 Reads accept a byte count and return `Bytes`, or fill a writable `Bytes`
