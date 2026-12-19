@@ -6,6 +6,11 @@ private class RegistrationSet < SerialPort::EventSet
   end
 end
 
+private class EqualRegistrationPort < TestPort
+  getter label = "same device"
+  def_equals_and_hash label
+end
+
 describe SerialPort::EventSet do
   it "returns the scoped subclass and honors early block exits" do
     set = RegistrationSet.open { |events| events }
@@ -324,6 +329,56 @@ describe SerialPort::EventSet do
       first.close
       stale.close
     end
+  end
+
+  it "copies registration mappings in order and preserves object identity despite value equality" do
+    first, second, missing = EqualRegistrationPort.new, EqualRegistrationPort.new, EqualRegistrationPort.new
+    [first, second, missing].each(&.open)
+    first.should eq(second)
+    first.same?(second).should be_false
+    RegistrationSet.open do |set|
+      set.to_h.should be_empty
+      set.add(first, :rx_ready).add(second, :tx_ready)
+      snapshot = set.to_h
+      snapshot.compare_by_identity?.should be_true
+      snapshot.size.should eq(2)
+      snapshot.keys[0].should be(first)
+      snapshot.keys[1].should be(second)
+      snapshot[first].should eq(SerialPort::Event::RxReady)
+      snapshot[second].should eq(SerialPort::Event::TxReady)
+      snapshot[missing]?.should be_nil
+
+      snapshot.delete(first)
+      snapshot[second] = SerialPort::Event::Error
+      set[first].should eq(SerialPort::Event::RxReady)
+      set[second].should eq(SerialPort::Event::TxReady)
+
+      snapshot = set.to_h
+      set.add(missing, :error)
+      snapshot.size.should eq(2)
+      snapshot[missing]?.should be_nil
+      set.close
+      set.to_h.should be_empty
+      snapshot[first].should eq(SerialPort::Event::RxReady)
+      snapshot[second].should eq(SerialPort::Event::TxReady)
+    end
+    [first, second, missing].each(&.close)
+  end
+
+  it "rejects a stale set before returning a registration mapping" do
+    first, stale = TestPort.new, TestPort.new
+    first.open
+    stale.open
+    RegistrationSet.open do |set|
+      set.add(first, :rx_ready).add(stale, :tx_ready)
+      stale.close
+      stale.open
+      expect_raises(SerialPort::ClosedError) { set.to_h }
+      set.closed?.should be_true
+      set.to_h.should be_empty
+    end
+    first.close
+    stale.close
   end
 
   it "does not visit ports added during iteration and stops when the set closes" do

@@ -6,8 +6,9 @@ module SerialPort
   # coordinate port ownership for the duration of a wait.
   #
   # Registration queries (`size`, `empty?`, `includes?`, `events_for`, `[]`,
-  # `[]?` and `fetch`) take O(n) time: any stale connection closes the set and raises
-  # `ClosedError`. Prefer `each_registration` to repeated lookups for all ports.
+  # `[]?`, `fetch`, `ports` and `to_h`) take O(n) time: any stale connection
+  # closes the set and raises `ClosedError`. Prefer `each_registration` to
+  # repeated lookups for all ports.
   class EventSet
     private record Registration, port : Port, generation : UInt64, events : Event
 
@@ -154,6 +155,16 @@ module SerialPort
     def ports(events : Event) : Array(Port)
       result = [] of Port
       each_port(events) { |port| result << port }
+      result
+    end
+
+    # Returns an independent, insertion-ordered mapping of registered port
+    # objects to their event masks. Keys are compared by object identity, as in
+    # registration lookup. The mapping retains the same port objects.
+    # A closed set returns an empty hash; stale registrations raise `ClosedError`.
+    def to_h : Hash(Port, Event)
+      result = Hash(Port, Event).new(initial_capacity: @registrations.size).compare_by_identity
+      each_registration { |port, events| result[port] = events }
       result
     end
 
