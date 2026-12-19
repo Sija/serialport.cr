@@ -24,6 +24,19 @@ describe SerialPort::Deadline do
     deadline.expired?.should be_false
   end
 
+  it "reports the original budget and monotonic elapsed time" do
+    duration = 1.hour
+    before = Time.instant
+    deadline = SerialPort::Deadline.new(duration)
+    first = deadline.elapsed
+    second = deadline.elapsed
+
+    deadline.duration.should eq(duration)
+    first.should be >= Time::Span::ZERO
+    second.should be >= first
+    second.should be <= before.elapsed
+  end
+
   it "supports the largest positive span without overflowing an absolute timestamp" do
     duration = Time::Span::MAX
     before = Time.instant
@@ -39,11 +52,13 @@ describe SerialPort::Deadline do
     after = Time.instant
     # Observe the monotonic clock independently rather than depending on an
     # arbitrary sleep duration or the deadline's own expiration calculation.
-    while after.elapsed < duration
+    while after.elapsed <= duration
       Fiber.yield
     end
 
     deadline.expired?.should be_true
+    deadline.duration.should eq(duration)
+    deadline.elapsed.should be > duration
     deadline.remaining?.should be_nil
     error = expect_raises(SerialPort::DeadlineExceededError, "Deadline exceeded") { deadline.remaining }
     error.should be_a(IO::TimeoutError)

@@ -3,11 +3,19 @@ module SerialPort
   # Use `remaining` before each operation to avoid restarting the full timeout.
   # Individual transfers still enforce their native timeout range.
   struct Deadline
+    # The original time budget.
+    getter duration : Time::Span
+
     def initialize(@duration : Time::Span)
       raise ::ArgumentError.new("Deadline duration must be positive") unless @duration.positive?
       # Keep the start and duration separate so large spans cannot overflow
       # when added to a monotonic timestamp.
       @start = Time.instant
+    end
+
+    # Time elapsed since creation, even after the time budget has expired.
+    def elapsed : Time::Span
+      @start.elapsed
     end
 
     # Returns the positive time left, or raises `DeadlineExceededError` on expiration.
@@ -19,7 +27,7 @@ module SerialPort
     # For inspection only: use `remaining` when passing a timeout to a serial
     # operation, since a nil timeout means waiting indefinitely.
     def remaining? : Time::Span?
-      duration = @duration - @start.elapsed
+      duration = @duration - elapsed
       duration if duration.positive?
     end
 
