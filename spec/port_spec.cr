@@ -81,6 +81,17 @@ end
       end
     end
 
+    it "keeps a native descriptor copy usable after the original is released" do
+      with_pty do |name|
+        original = SerialPort::Port.new(name)
+        copy = SerialPort::Port.copy_from(original.to_unsafe)
+        copy.to_unsafe.should_not eq(original.to_unsafe)
+        original.finalize
+        copy.name.should eq(name)
+        copy.reopenable?.should be_true
+      end
+    end
+
     it "duplicates the port into an independently owned, closed descriptor" do
       with_pty do |name|
         port = SerialPort::Port.new(name)
@@ -205,6 +216,12 @@ describe SerialPort::Port do
     expect_raises(SerialPort::ClosedError) { port.read_config }
     port.finalize
     expect_raises(SerialPort::ClosedError) { port.read_config }
+  end
+
+  it "rejects a null borrowed descriptor before copying" do
+    expect_raises(ArgumentError, "Null") do
+      SerialPort::Port.copy_from(Pointer(LibSerialPort::Port).null)
+    end
   end
 
   it "rejects empty and NUL-containing port names before native lookup" do

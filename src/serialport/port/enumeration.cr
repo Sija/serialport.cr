@@ -8,7 +8,7 @@ module SerialPort
       begin
         i = 0
         while port = list[i]
-          yield new(port)
+          yield copy_from(port)
           i += 1
         end
       ensure
@@ -27,11 +27,17 @@ module SerialPort
 
     # Copy the port identity, never the open handle.
     def dup : self
-      self.class.new(to_unsafe)
+      self.class.copy_from(to_unsafe)
     end
 
-    # Copies a borrowed native port descriptor without opening the device.
-    def initialize(port : LibSerialPort::Port*)
+    # Returns an independent, closed copy of a borrowed native descriptor.
+    # The caller retains ownership of *port* and must keep it alive during the copy.
+    def self.copy_from(port : LibSerialPort::Port*) : self
+      raise ::ArgumentError.new("Null port descriptor") if port.null?
+      new(port)
+    end
+
+    private def initialize(port : LibSerialPort::Port*)
       SerialPort.check! LibSerialPort.copy_port(port, out ptr)
       @ptr = ptr
     end
