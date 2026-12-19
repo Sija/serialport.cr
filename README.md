@@ -6,7 +6,7 @@ Crystal bindings for [libserialport](http://sigrok.org/wiki/Libserialport): cros
 
 ### Prerequisites
 
-  * Crystal >= 0.18.7
+  * Crystal 1.x (tested with 1.22.1)
   * libserialport >= 0.1.1
 
 To install the latest libserialport, you can use `homebrew` or `apt-get`, depending on the platform:
@@ -14,14 +14,13 @@ To install the latest libserialport, you can use `homebrew` or `apt-get`, depend
 #### Mac OS X
 
 ```
-$ brew tap rene-dev/sigrok
-$ brew install --HEAD libserialport
+$ brew install libserialport
 ```
 
 #### Debian/Ubuntu
 
 ```
-$ apt-get install libserialport
+$ apt-get install libserialport-dev
 ```
 
 ### Shard
@@ -36,19 +35,57 @@ dependencies:
 
 ## Usage
 
-
 ```crystal
 require "serialport"
+
+SerialPort::Port.list.each { |port| puts port.name }
+
+SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
+  port.configure do |config|
+    config.baudrate = 115200
+    config.bits = 8
+    config.parity = :none
+    config.stopbits = 1
+    config.flowcontrol = :none
+  end
+
+  buffer = Bytes.new(1024)
+  count = port.blocking_read_next(buffer, timeout_ms: 500)
+  STDOUT.write(buffer[0, count])
+end
 ```
 
+The block closes the port even if an exception escapes. Direct setters such as
+`port.baudrate = 9600` take effect immediately. Use `configure` for several
+changes. It reads a fresh snapshot and applies it once if the block completes
+normally. Edit only the snapshot inside the block.
 
-TODO: Write usage instructions here
+Read methods accept a byte count and return `Bytes`, or accept a writable
+`Bytes` buffer and return the number of bytes filled. Writes return the number
+of bytes sent. Check for partial transfers. Zero-length operations return
+immediately. A zero timeout waits indefinitely for nonempty blocking operations.
+Blocking calls occupy the calling thread. Use the nonblocking methods when
+other fibers need to run on that thread.
+
+## Migration
+
+- Replace `port.config.baudrate = rate` followed by `port.save` with
+  `port.configure { |config| config.baudrate = rate }`. Each `port.config`
+  returns a new snapshot. To apply one explicitly, pass it to
+  `port.save(snapshot)`. Saving an older snapshot can overwrite newer settings.
+- Missing descriptions, USB strings and Bluetooth addresses return `nil`.
+- Set flow control with `flowcontrol=`. Read `rts`, `cts`, `dtr`, `dsr` and
+  `xon_xoff` individually because custom combinations have no single preset.
+- Native port and configuration structs are opaque. Use the public accessors
+  instead of `wrapped` or `ptr`. For FFI, `to_unsafe` returns a borrowed pointer.
+- Configure Crystal's `Log` source `serialport` instead of setting `DEBUG=1`.
 
 ## Development
 
-```
-crystal spec
-```
+Run `crystal spec`. The transfer test requires a dedicated serial port with
+TX connected to RX. It changes the port settings, flushes buffers and writes
+test bytes. To include it, run `SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec`.
+The macOS pseudo-terminal tests need no hardware.
 
 ## Contributing
 
