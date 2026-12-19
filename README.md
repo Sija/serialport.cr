@@ -83,7 +83,31 @@ to avoid repeatedly polling an idle port. You can also wait for `:txready` or
 combine flags such as `LibSerialPort::Event::RXREADY | LibSerialPort::Event::ERROR`.
 The native wait blocks the calling thread and returns on either an event or
 a timeout. Always check the subsequent operation’s result. A zero timeout
-waits indefinitely.
+waits indefinitely. Windows reserves the largest unsigned millisecond value
+for an infinite wait, so finite event waits there are limited to
+`(UInt32::MAX - 1).milliseconds` after rounding.
+
+For repeated waits, register one or more open ports once. The set retains
+each port until the set closes. Combine flags in one registration per port.
+
+```crystal
+SerialPort::EventSet.open do |events|
+  events.add(port, :rxready)
+  buffer = Bytes.new(1024)
+  10.times do
+    events.wait(100.milliseconds)
+    count = port.nonblocking_read(buffer)
+    STDOUT.write(buffer[0, count]) if count > 0
+  end
+end
+```
+
+With multiple ports, check each one after the wait. Serialize access to
+the set and coordinate with every registered port. Close the set before
+closing any port. A closed or reopened port invalidates the registration
+even if the OS reuses its handle. The next add or wait closes the stale set
+and raises `SerialPort::ClosedError`. A native registration failure also
+closes the set. Sets cannot be duplicated.
 
 ### Ownership and concurrency
 
@@ -91,7 +115,9 @@ Each port owns its native descriptor. `port.dup` creates an independent closed
 port for the same device. `config.dup` copies all settings. Keep the owner
 alive while using a borrowed pointer or handle. Close ports explicitly or
 use block-scoped `Port.open`. If both the operation and cleanup fail, the
-operation exception propagates and the close failure is logged.
+operation exception propagates and the library attempts to log the close
+failure. A failed close retires that port permanently because the OS may
+already have released its handle. Construct a fresh port to reconnect.
 
 Separate ports may be used concurrently. A shared port permits one reader
 and one writer at the same time. The wrapper does no locking. Coordinate
@@ -107,6 +133,17 @@ access across threads and fibers, including across yields in a block.
 For repeated reads, reuse a writable buffer. An allocating read returns a
 slice that can retain the entire requested allocation even after a short
 read. Copy just the received bytes if you need to keep them independently.
+
+### Errors
+
+- Rescue `::ArgumentError` for invalid wrapper inputs such as a negative
+  timeout, a read-only destination or an empty event mask.
+- Rescue `SerialPort::ArgumentError` for native argument errors, including
+  operations requiring an open device. It inherits from `SerialPort::Error`,
+  which exposes the native return code through `rc`. OS failures additionally
+  expose `SerialPort::OSError#code`.
+- Rescue `SerialPort::ClosedError` for retired handles and closed or stale
+  event sets. `SerialPort::Exception` covers both this and native errors.
 
 ## Migration
 
@@ -131,7 +168,7 @@ read. Copy just the received bytes if you need to keep them independently.
 Run `crystal spec`. The loopback tests require a dedicated serial port with
 TX connected to RX. They change the port settings, flush buffers and write
 test bytes. To include them, run `SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec`.
-The macOS pseudo-terminal tests need no hardware.
+The macOS pseudo-terminal tests and Unix pipe event tests need no hardware.
 
 ## Contributing
 
