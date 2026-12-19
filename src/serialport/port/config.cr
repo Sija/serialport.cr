@@ -183,23 +183,34 @@ module SerialPort
       # Yields the field name and both values when both inputs specify a field.
       # Return a value of that field's type or nil to clear it in the new copy.
       def merge(other : Config, &) : self
+        resolved = resolve_settings(other) { |field, left, right| yield field, left, right }
+        self.class.new(**resolved)
+      end
+
+      # Snapshot both inputs before invoking user code. Validate each result
+      # immediately, but do not write any settings until all conflicts resolve.
+      private def resolve_settings(other : Config, &)
         current = to_named_tuple
         incoming = other.to_named_tuple
-        merged = self.class.new
-        {% for field, definition in FIELDS %}
-          left = current[:{{ field.id }}]
-          right = incoming[:{{ field.id }}]
-          if left && right
-            value = yield :{{ field.id }}, left, right
-            unless value.is_a?({{ definition[:type] }}?)
-              raise ::ArgumentError.new("Invalid value for {{ field.id }}: expected {{ definition[:type] }} or nil")
-            end
-            merged.{{ field.id }} = value
-          elsif specified = right || left
-            merged.{{ field.id }} = specified
-          end
+        {% begin %}
+          {
+            {% for field in FIELDS.keys %}
+              {{ field.id }}: resolve_value(:{{ field.id }}, current[:{{ field.id }}], incoming[:{{ field.id }}]) do |field, left, right|
+                yield field, left, right
+              end,
+            {% end %}
+          }
         {% end %}
-        merged
+      end
+
+      private def resolve_value(field : Symbol, left : T?, right : T?, &) : T? forall T
+        return right || left unless left && right
+        value = yield field, left, right
+        unless value.is_a?(T?)
+          raise ::ArgumentError.new("Invalid value for #{field}: expected #{T} or nil")
+        end
+        Config.validate!(field, value) if value
+        value
       end
 
       # Overwrites only settings specified by *other* and returns this configuration.
