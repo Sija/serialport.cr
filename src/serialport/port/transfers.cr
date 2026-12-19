@@ -4,15 +4,33 @@ module SerialPort
     # raises `TransferTimeoutError` with the received bytes in its `partial`
     # property.
     def read_fully(count : Int32, timeout : Time::Span? = nil) : Bytes
+      read_fully?(count, timeout) || raise_transfer_failure(:read, 0, count, timeout, Bytes.empty)
+    end
+
+    # Reads exactly *count* bytes, returning nil only if a finite timeout
+    # expires without receiving any data. Returns an empty slice for a
+    # zero-length request. Partial reads raise `TransferTimeoutError`, and
+    # short indefinite reads raise `IncompleteTransferError`. Both retain
+    # the received prefix in `partial`.
+    def read_fully?(count : Int32, timeout : Time::Span? = nil) : Bytes?
       data = read_up_to(count, timeout)
-      raise_transfer_failure(:read, data.size, count, timeout, data) unless data.size == count
-      data
+      return data if data.size == count
+      return if timeout && data.empty?
+      raise_transfer_failure(:read, data.size, count, timeout, data)
     end
 
     # Blocks until *buffer* is full or the timeout expires. A timeout raises
     # `TransferTimeoutError`; bytes already received remain in *buffer*.
     def read_fully(buffer : Bytes, timeout : Time::Span? = nil) : Int32
-      read_exactly_into(buffer, timeout) { nil }
+      read_fully?(buffer, timeout) || raise_transfer_failure(:read, 0, buffer.size, timeout)
+    end
+
+    # Fills *buffer* and returns its size (including zero for an empty buffer).
+    # Returns nil only if a finite timeout expires without receiving any bytes.
+    # Partial reads raise `TransferTimeoutError`, and short indefinite reads
+    # raise `IncompleteTransferError`. Bytes already received remain in *buffer*.
+    def read_fully?(buffer : Bytes, timeout : Time::Span? = nil) : Int32?
+      read_exactly_into?(buffer, timeout) { nil }
     end
 
     # Blocks until all bytes are accepted or the timeout expires. A timeout
@@ -35,11 +53,12 @@ module SerialPort
       raise_transfer_failure(:write, count, data.bytesize, timeout)
     end
 
-    # On a short read, the block supplies the partial data (if not already owned
-    # by the caller). Do not build a partial slice on the success path.
-    private def read_exactly_into(buffer : Bytes, timeout : Time::Span?, & : Int32 -> Bytes?) : Int32
+    # On an incomplete read, the block supplies the partial data (if not
+    # already owned by the caller). Build the partial slice only on failure.
+    private def read_exactly_into?(buffer : Bytes, timeout : Time::Span?, & : Int32 -> Bytes?) : Int32?
       count = read_up_to(buffer, timeout)
       return count if count == buffer.size
+      return if timeout && count.zero?
       partial = yield count
       raise_transfer_failure(:read, count, buffer.size, timeout, partial)
     end

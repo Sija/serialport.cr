@@ -20,10 +20,7 @@ module SerialPort
       def read_bytes?(type : {{ type }}.class, format : IO::ByteFormat, timeout : Time::Span? = nil) : {{ type }}?
         raw = uninitialized UInt8[sizeof({{ type }})]
         buffer = raw.to_slice
-        read_exactly_into(buffer, timeout) do |count|
-          return if timeout && count.zero?
-          buffer[0, count]
-        end
+        return unless read_exactly_into?(buffer, timeout) { |count| buffer[0, count] }
         format.decode(type, buffer)
       end
 

@@ -6,6 +6,7 @@ private class TransferPort < TestPort
   getter written = Array(UInt8).new
   getter timeouts = Array(Time::Span?).new
   getter allocated_buffer = Bytes.empty
+  property read_error : Exception?
   property write_error : Exception?
 
   def initialize(@count : Int32)
@@ -15,6 +16,9 @@ private class TransferPort < TestPort
 
   def read_up_to(buffer : Bytes, timeout : Time::Span? = nil) : Int32
     timeouts << timeout
+    if error = read_error
+      raise error
+    end
     buffer.copy_from(received[0, @count])
     @count
   end
@@ -262,5 +266,92 @@ describe SerialPort::Port, "#write_fully?" do
     expect_raises(SerialPort::OSError) { port.write_fully("A", 1.second) }.should be(error)
     port.timeouts.should eq([1.second, 1.second])
     port.written.should be_empty
+  end
+end
+
+describe SerialPort::Port, "#read_fully?" do
+  it "returns complete data without copying an allocated result" do
+    port = TransferPort.new(4)
+    data = port.read_fully?(4, 1.second).should_not be_nil
+    data.should eq(port.received)
+    data.to_unsafe.should eq(port.allocated_buffer.to_unsafe)
+    buffer = Bytes.new(4)
+    port.read_fully?(buffer).should eq(4)
+    buffer.should eq(port.received)
+    port.timeouts.should eq([1.second, nil])
+  end
+
+  it "returns nil only on zero-progress finite timeout and does not retry" do
+    port = TransferPort.new(0)
+    buffer = Bytes.new(4, 0xff_u8)
+    port.read_fully?(4, 1.second).should be_nil
+    port.read_fully?(buffer, 1.second).should be_nil
+    buffer.should eq(Bytes[0xff, 0xff, 0xff, 0xff])
+    port.timeouts.should eq([1.second, 1.second])
+  end
+
+  it "raises on partial input after a finite wait and retains the received prefix" do
+    port = TransferPort.new(2)
+    allocated = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully?(1024, 1.second) }
+    allocated.read?.should be_true
+    allocated.transferred.should eq(2)
+    allocated.expected.should eq(1024)
+    partial = allocated.partial.should_not be_nil
+    partial.should eq(Bytes[1, 2])
+    partial.to_unsafe.should_not eq(port.allocated_buffer.to_unsafe)
+    port.allocated_buffer.fill(0_u8)
+    partial.should eq(Bytes[1, 2])
+    buffer = Bytes.new(4, 0xff_u8)
+    borrowed = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully?(buffer, 1.second) }
+    borrowed.read?.should be_true
+    borrowed.transferred.should eq(2)
+    borrowed.expected.should eq(4)
+    borrowed.partial.should be_nil
+    buffer.should eq(Bytes[1, 2, 0xff, 0xff])
+    port.timeouts.should eq([1.second, 1.second])
+  end
+
+  it "raises for both empty and partial indefinite reads" do
+    [0, 1].each do |count|
+      port = TransferPort.new(count)
+      allocated = expect_raises(SerialPort::IncompleteTransferError) { port.read_fully?(2) }
+      allocated.read?.should be_true
+      allocated.transferred.should eq(count)
+      allocated.expected.should eq(2)
+      allocated.partial.should eq(port.received[0, count])
+      buffer = Bytes.new(2, 0xff_u8)
+      borrowed = expect_raises(SerialPort::IncompleteTransferError) { port.read_fully?(buffer) }
+      borrowed.read?.should be_true
+      borrowed.transferred.should eq(count)
+      borrowed.expected.should eq(2)
+      borrowed.partial.should be_nil
+      buffer[0, count].should eq(allocated.partial)
+      buffer[count..].should eq(Bytes.new(2 - count, 0xff_u8))
+      port.timeouts.should eq([nil, nil])
+    end
+  end
+
+  it "reports an empty request as success without checking port state" do
+    port = TestPort.new
+    port.read_fully?(0, 1.second).should_not(be_nil).should be_empty
+    port.read_fully?(Bytes.empty, 1.second).should eq(0)
+    expect_raises(ArgumentError) { port.read_fully?(0, Time::Span::ZERO) }
+    expect_raises(ArgumentError) { port.read_fully?(Bytes.empty, -1.nanosecond) }
+    expect_raises(ArgumentError) { port.read_fully?(0, UInt32::MAX.milliseconds + 1.nanosecond) }
+    expect_raises(ArgumentError, "Negative byte count") { port.read_fully?(-1) }
+    expect_raises(ArgumentError, "Read-only buffer") { port.read_fully?("A".to_slice) }
+    expect_raises(SerialPort::ClosedError) { port.read_fully?(1, 1.second) }
+    expect_raises(SerialPort::ClosedError) { port.read_fully?(Bytes.new(1), 1.second) }
+  end
+
+  it "propagates native failures without retrying" do
+    port = TransferPort.new(0)
+    error = SerialPort::OSError.new("Disconnected", 5)
+    port.read_error = error
+    expect_raises(SerialPort::OSError) { port.read_fully?(1, 1.second) }.should be(error)
+    expect_raises(SerialPort::OSError) { port.read_fully?(Bytes.new(1), 1.second) }.should be(error)
+    expect_raises(SerialPort::OSError) { port.read_fully(1, 1.second) }.should be(error)
+    expect_raises(SerialPort::OSError) { port.read_fully(Bytes.new(1), 1.second) }.should be(error)
+    port.timeouts.should eq([1.second, 1.second, 1.second, 1.second])
   end
 end
