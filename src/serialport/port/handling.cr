@@ -14,13 +14,15 @@ module SerialPort
           port.close
         rescue close_error
           raise close_error unless failed
-          begin
-            Log.warn(exception: close_error) { "Failed to close #{name} while handling another error" }
-          rescue
-            # A failing log backend must not replace the operation's exception.
-          end
+          log_close_failure(name, close_error)
         end
       end
+    end
+
+    private def self.log_close_failure(name : String, error : ::Exception) : Nil
+      Log.warn(exception: error) { "Failed to close #{name} while handling another error" }
+    rescue
+      # Preserve the operation's exception even if the logging backend fails.
     end
 
     module Handling

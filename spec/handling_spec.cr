@@ -72,6 +72,24 @@ private class BrokenBackend < Log::Backend
 end
 
 describe SerialPort do
+  it "logs the secondary close failure without replacing the original exception" do
+    log = SerialPort::Log
+    backend, level = log.backend, log.level
+    output = IO::Memory.new
+    begin
+      log.backend = Log::IOBackend.new(output, dispatcher: :sync)
+      log.level = :warn
+      expect_raises(Exception, "read failed") do
+        DisconnectedPort.open("test") { raise "read failed" }
+      end
+      output.to_s.should contain("Failed to close test")
+      output.to_s.should contain("Disconnected")
+    ensure
+      log.backend = backend
+      log.level = level
+    end
+  end
+
   it "keeps native outcomes and the original operation error when logging fails" do
     log = SerialPort::Log
     backend, level = log.backend, log.level
