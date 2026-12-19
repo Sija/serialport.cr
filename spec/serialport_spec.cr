@@ -247,6 +247,42 @@ describe SerialPort::Port::Config do
     overrides.data_bits.should be_nil
   end
 
+  it "resolves only overlapping fields, including equal and zero-valued settings" do
+    defaults = SerialPort::Port::Config.new(baud_rate: 0, parity: :none, data_bits: 8, rts: :off)
+    overrides = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, stop_bits: 1, rts: :off)
+    conflicts = [] of Symbol
+    merged = defaults.merge(overrides) do |field, current, incoming|
+      conflicts << field
+      field == :baud_rate ? current : incoming
+    end
+    conflicts.should eq([:baud_rate, :parity, :rts])
+    merged.matches?(baud_rate: 0, parity: :odd, data_bits: 8, stop_bits: 1, rts: :off).should be_true
+    merged.parity = nil
+    defaults.parity.should eq(SerialPort::Parity::None)
+    overrides.parity.should eq(SerialPort::Parity::Odd)
+  end
+
+  it "accepts a computed value or nil and validates the resolved field" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    merged = settings.merge(settings) { |field, _, _| field == :baud_rate ? 115200 : nil }
+    merged.baud_rate.should eq(115200)
+    merged.parity.should be_nil
+    expect_raises(ArgumentError, "parity") { settings.merge(settings) { 9600 } }
+    expect_raises(ArgumentError, "baud_rate") { settings.merge(settings) { -1 } }
+    settings.matches?(baud_rate: 9600, parity: :odd).should be_true
+  end
+
+  it "checks both inputs before resolving and propagates block failures" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600)
+    error = Exception.new("conflict")
+    expect_raises(Exception) { settings.merge(settings) { raise error } }.should be(error)
+    settings.baud_rate.should eq(9600)
+    retired = settings.dup
+    retired.finalize
+    expect_raises(SerialPort::ClosedError) { settings.merge(retired) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { retired.merge(settings) { fail "yielded" } }
+  end
+
   it "checks both merge inputs even when every field is overridden" do
     full = SerialPort::Port::Config.new(
       baud_rate: 9600, data_bits: 8, stop_bits: 1, parity: :none,

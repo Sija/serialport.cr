@@ -180,6 +180,28 @@ module SerialPort
         {% end %}
       end
 
+      # Yields the field name and both values when both inputs specify a field.
+      # Return a value of that field's type or nil to clear it in the new copy.
+      def merge(other : Config, &) : self
+        current = to_named_tuple
+        incoming = other.to_named_tuple
+        merged = self.class.new
+        {% for field, definition in FIELDS %}
+          left = current[:{{ field.id }}]
+          right = incoming[:{{ field.id }}]
+          if left && right
+            value = yield :{{ field.id }}, left, right
+            unless value.is_a?({{ definition[:type] }}?)
+              raise ::ArgumentError.new("Invalid value for {{ field.id }}: expected {{ definition[:type] }} or nil")
+            end
+            merged.{{ field.id }} = value
+          elsif specified = right || left
+            merged.{{ field.id }} = specified
+          end
+        {% end %}
+        merged
+      end
+
       # Overwrites only settings specified by *other* and returns this configuration.
       def merge!(other : Config) : self
         check_usable!

@@ -232,6 +232,17 @@ Use `defaults.merge(overrides)` to build an independent configuration or
 `defaults.merge!(overrides)` to update and return `defaults` in place.
 Only specified settings in `overrides` replace existing values.
 
+Pass a block to `merge` to resolve fields specified by both inputs. Return a
+value of the field's type or `nil` to clear it. For example, keep the current
+baud rate but prefer the incoming value for other overlapping fields:
+
+```crystal
+overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even)
+merged = defaults.merge(overrides) do |field, current, incoming|
+  field == :baud_rate ? current : incoming
+end
+```
+
 An unspecified field reads as `nil`. Setting a field to `nil` removes it
 from the configuration; it does not reset that setting on the device.
 
