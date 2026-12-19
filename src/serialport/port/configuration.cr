@@ -15,6 +15,10 @@ module SerialPort
     # Apply all specified settings to the open port. Unspecified fields are unchanged.
     def apply_config(config : Config) : Nil
       check_config_write!
+      write_config(config)
+    end
+
+    private def write_config(config : Config) : Nil
       SerialPort.check! native_apply_config(config)
     end
 
@@ -56,7 +60,7 @@ module SerialPort
       ) : Nil
         check_config_write!
         return unless {{ Config::FIELDS.keys.map(&.id).join(" || ").id }}
-        apply_config(Config.new(
+        write_config(Config.new(
           {% for field in Config::FIELDS.keys %}
             {{ field.id }}: {{ field.id }},
           {% end %}
