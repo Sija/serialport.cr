@@ -4,6 +4,7 @@ module SerialPort
       private def read_bytes(count : Int32, & : Bytes -> Int32) : Bytes
         raise ::ArgumentError.new("Negative byte count") if count < 0
         return Bytes.empty if count.zero?
+        check_open!
         buffer = Bytes.new(count)
         buffer[0, SerialPort.check_count!(yield buffer)]
       end

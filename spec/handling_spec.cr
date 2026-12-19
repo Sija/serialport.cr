@@ -47,6 +47,18 @@ describe SerialPort::Port do
     port.closed?.should be_true
   end
 
+  it "rejects allocating reads on closed and retired ports before allocation" do
+    port = TestPort.new
+    {% for method in %w(blocking_read blocking_read_next nonblocking_read) %}
+      expect_raises(SerialPort::ArgumentError) { port.{{method.id}}(1) }
+    {% end %}
+    port.finalize
+    {% for method in %w(blocking_read blocking_read_next nonblocking_read) %}
+      expect_raises(SerialPort::ClosedError) { port.{{method.id}}(1) }
+      port.{{method.id}}(0).should be_empty
+    {% end %}
+  end
+
   it "reports a close failure after a successful operation" do
     expect_raises(SerialPort::OSError, "Disconnected") do
       DisconnectedPort.open("test") { 42 }
