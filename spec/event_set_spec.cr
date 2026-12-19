@@ -261,6 +261,71 @@ describe SerialPort::EventSet do
     second.close
   end
 
+  it "returns independent port snapshots in insertion order without copying descriptors" do
+    first, second, third = TestPort.new, TestPort.new, TestPort.new
+    [first, second, third].each(&.open)
+    RegistrationSet.open do |set|
+      set.ports.should be_empty
+      set.add(first, :rx_ready).add(second, :tx_ready)
+      snapshot = set.ports
+      snapshot[0].should be(first)
+      snapshot[1].should be(second)
+      snapshot.size.should eq(2)
+      snapshot.clear
+      set.ports.should eq([first, second])
+
+      snapshot = set.ports
+      set.add(third, :rx_ready)
+      set.ports.should eq([first, second, third])
+      snapshot.should eq([first, second])
+      set.close
+      set.ports.should be_empty
+      snapshot.should eq([first, second])
+    end
+    [first, second, third].each(&.close)
+  end
+
+  it "collects filtered port snapshots with the same semantics as iteration" do
+    first, second, third = TestPort.new, TestPort.new, TestPort.new
+    [first, second, third].each(&.open)
+    combined = SerialPort::Event.flags(RxReady, Error)
+    RegistrationSet.open do |set|
+      set.ports(:rx_ready).should be_empty
+      set.add(first, combined).add(second, :rx_ready).add(third, :tx_ready)
+      visited = [] of SerialPort::Port
+      set.each_port(combined) { |port| visited << port }
+      set.ports(combined).should eq(visited)
+      set.ports(combined).should eq([first])
+      set.ports(:rx_ready).should eq([first, second])
+      set.ports(:tx_ready).should eq([third])
+      expect_raises(ArgumentError) { set.ports(:none) }
+      set.close
+      set.ports(combined).should be_empty
+      expect_raises(ArgumentError) { set.ports(SerialPort::Event.new(8)) }
+    end
+    [first, second, third].each(&.close)
+  end
+
+  it "checks all registrations for stale connections before returning port snapshots" do
+    [true, false].each do |filtered|
+      first, stale = TestPort.new, TestPort.new
+      first.open
+      stale.open
+      RegistrationSet.open do |set|
+        set.add(first, :rx_ready).add(stale, :tx_ready)
+        stale.close
+        stale.open
+        expect_raises(SerialPort::ClosedError) do
+          filtered ? set.ports(:rx_ready) : set.ports
+        end
+        set.closed?.should be_true
+        set.ports.should be_empty
+      end
+      first.close
+      stale.close
+    end
+  end
+
   it "does not visit ports added during iteration and stops when the set closes" do
     first, second = TestPort.new, TestPort.new
     first.open

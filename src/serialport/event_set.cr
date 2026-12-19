@@ -139,6 +139,24 @@ module SerialPort
       end
     end
 
+    # Returns registered port objects in insertion order. The array is independent
+    # of later registration changes, but the port objects are not copied.
+    # A closed set returns an empty array; stale registrations raise `ClosedError`.
+    def ports : Array(Port)
+      result = Array(Port).new(@registrations.size)
+      each_port { |port| result << port }
+      result
+    end
+
+    # Returns registered ports matching all of *events*, not readiness results.
+    # Like `each_port`, rejects invalid filters and checks all registrations,
+    # including those excluded by the filter.
+    def ports(events : Event) : Array(Port)
+      result = [] of Port
+      each_port(events) { |port| result << port }
+      result
+    end
+
     # Releases the registrations and their port references without closing ports.
     # Closing an already closed set has no effect.
     def close : Nil
