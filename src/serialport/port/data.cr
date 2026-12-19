@@ -10,9 +10,13 @@ module SerialPort
 
     private def perform_read(buffer : Bytes, & : Bytes -> Int32) : Int32
       return 0 if buffer.empty?
-      raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
+      check_writable_buffer!(buffer)
       check_open!
       SerialPort.check!(yield buffer)
+    end
+
+    private def check_writable_buffer!(buffer : Bytes) : Nil
+      raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
     end
 
     private def perform_write(data : String | Bytes, & : UInt8*, LibC::SizeT -> Int32) : Int32
@@ -114,7 +118,7 @@ module SerialPort
     # smaller, and returns the actual number of bytes read. An empty buffer skips I/O.
     def read_available(buffer : Bytes) : Int32
       return 0 if buffer.empty?
-      raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
+      check_writable_buffer!(buffer)
       count = available_read_size(buffer.size)
       return 0 if count.zero?
       read_nonblock(buffer[0, count])
