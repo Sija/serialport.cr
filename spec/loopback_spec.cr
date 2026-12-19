@@ -122,8 +122,11 @@ describe "serial loopback" do
       port.read_up_to(buffer, 250.milliseconds).should eq(3)
       buffer[0, 3].should eq(Bytes[1, 0, 2])
       port.read_nonblock(buffer).should eq(0)
-      port.write_up_to("OK", 1.second).should eq(2)
+      port.write_fully("OK", 1.second).should eq(2)
       port.read_up_to(2, 1.second).should eq("OK".to_slice)
+      port.write_fully(Bytes[0, 255], 1.second).should eq(2)
+      port.read_fully(buffer[0, 2], 1.second).should eq(2)
+      buffer[0, 2].should eq(Bytes[0, 255])
     end
   end
 end

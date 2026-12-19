@@ -112,6 +112,12 @@ buffer and return the number of bytes read.
 Check for partial transfers. Use `bytes_available` and `bytes_pending` to
 inspect the input and output queue sizes.
 
+For exact transfers, use `port.read_fully(buffer)` or `port.write_fully(data)`.
+Both return the full byte count on success and share one timeout budget
+across retries. A timeout raises `IO::TimeoutError` with the transferred
+byte count. Received bytes remain in the buffer, and writes may have
+partially succeeded.
+
 Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`port.discard` drops queued data** from both
 buffers by default. Pass `:input` or `:output` to select just one.
