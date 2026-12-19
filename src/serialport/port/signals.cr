@@ -33,7 +33,7 @@ module SerialPort
       @break_state = BreakState::Inactive
     end
 
-    # Asserts a break, yields this port and returns the block's result.
+    # Asserts a break, yields `self` and returns the block's result.
     # Releases only the original connection's break, even if the block raises.
     def with_break(&)
       check_open!

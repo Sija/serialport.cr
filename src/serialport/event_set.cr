@@ -10,8 +10,8 @@ module SerialPort
     @ptr : LibSerialPort::EventSet*
     @registrations = [] of Registration
 
-    # Yields a new event set and closes it when the block exits.
-    # Returns the block's result.
+    # Yields a new instance of the receiving class and returns the block's
+    # result. Closes the set on normal return, early exit or exception.
     def self.open(&)
       set = new
       begin

@@ -5,7 +5,8 @@ module SerialPort
       new(name).tap(&.open(mode))
     end
 
-    # Returns the block result and closes the port even if the block raises.
+    # Yields a newly opened instance of the receiving class and returns the
+    # block's result. Closes the original connection even if the block raises.
     def self.open(name : String, mode : Mode = :read_write, &)
       new(name).with_open(mode, name) { |port| yield port }
     end
@@ -88,7 +89,7 @@ module SerialPort
       true
     end
 
-    # Opens a new connection for the block, returning the block result.
+    # Opens a new connection, yields `self` and returns the block's result.
     # An already-open port is rejected. Cleanup only closes this connection.
     def open(mode : Mode = :read_write, &)
       with_open(mode, nil) { |port| yield port }

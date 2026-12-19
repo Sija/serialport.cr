@@ -7,6 +7,14 @@ private class RegistrationSet < SerialPort::EventSet
 end
 
 describe SerialPort::EventSet do
+  it "returns the scoped subclass and honors early block exits" do
+    set = RegistrationSet.open { |events| events }
+    set.should be_a(RegistrationSet)
+    set.closed?.should be_true
+    result = RegistrationSet.open { break :done }
+    result.should eq(:done)
+  end
+
   it "exposes registered ports and event masks and supports chained additions" do
     first, second, missing = TestPort.new, TestPort.new, TestPort.new
     first.open

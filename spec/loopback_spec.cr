@@ -60,11 +60,10 @@ describe "serial loopback" do
     end
     port = opened.should_not be_nil
     port.closed?.should be_true
-    begin
-      port.open(:read_write).should be_true
-    ensure
-      port.close
-    end
+    copy = port.open(:read_write, &.dup)
+    copy.closed?.should be_true
+    copy.name.should eq(port.name)
+    port.closed?.should be_true
   end
 
   it "keeps snapshots independent and preserves settings across partial updates" do
