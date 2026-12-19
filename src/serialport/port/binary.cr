@@ -35,6 +35,20 @@ module SerialPort
         format.encode(value, buffer)
         write_fully(buffer, timeout)
       end
+
+      # Encodes and writes one fixed-width number. Returns false only if a finite
+      # timeout expires before any bytes are accepted. A partial write raises
+      # `TransferTimeoutError`, and a short indefinite write raises
+      # `IncompleteTransferError`. Use `drain` to wait for transmission.
+      def write_bytes?(value : {{ type }}, format : IO::ByteFormat, timeout : Time::Span? = nil) : Bool
+        raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
+        buffer = raw.to_slice
+        format.encode(value, buffer)
+        write_exactly(buffer, timeout) do |count|
+          return false if timeout && count.zero?
+        end
+        true
+      end
     {% end %}
 
     # Reads one byte, raising `TransferTimeoutError` on timeout.

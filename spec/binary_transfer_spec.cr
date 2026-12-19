@@ -3,13 +3,19 @@ require "./spec_helper"
 private class BinaryPort < TestPort
   getter timeouts = [] of Time::Span?
   getter read_requests = [] of Tuple(Int32, Time::Span?)
+  getter write_requests = [] of Tuple(Int32, Time::Span?)
   property input = Bytes.empty
   getter output = Bytes.empty
   property limit : Int32?
   property read_error : Exception?
+  property write_error : Exception?
 
   def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
     timeouts << timeout
+    write_requests << {data.bytesize, timeout}
+    if error = write_error
+      raise error
+    end
     @output = data.to_slice[0, limit || data.bytesize].dup
     output.size
   end
@@ -48,6 +54,8 @@ private def check_interoperability(port : BinaryPort, value : T, format : IO::By
 
   encoded_by_crystal = IO::Memory.new
   encoded_by_crystal.write_bytes(value, format)
+  port.output.should eq(encoded_by_crystal.to_slice)
+  port.write_bytes?(value, format, timeout: 1.second).should be_true
   port.output.should eq(encoded_by_crystal.to_slice)
   port.input = encoded_by_crystal.to_slice
   wire_bits(port.read_bytes(T, format)).should eq(wire_bits(value))
@@ -290,5 +298,93 @@ describe SerialPort::Port, "#write_bytes" do
       port.write_bytes(0x1234_u16, IO::ByteFormat::BigEndian)
     end
     port.timeouts.should eq([1.second, nil])
+  end
+end
+
+describe SerialPort::Port, "#write_bytes?" do
+  it "issues the same single write for either API at every supported width" do
+    format = IO::ByteFormat::BigEndian
+    timeout = 100.milliseconds
+
+    {% for type in SerialPort::Port::BINARY_TYPES %}
+      exact, optional = BinaryPort.new, BinaryPort.new
+      width = sizeof({{ type }})
+      value = {{ type }}.new(42)
+      exact.write_bytes(value, format, timeout).should be_nil
+      optional.write_bytes?(value, format, timeout).should be_true
+      optional.output.should eq(exact.output)
+
+      exact.limit = optional.limit = 0
+      error = expect_raises(SerialPort::TransferTimeoutError) do
+        exact.write_bytes(value, format, timeout)
+      end
+      error.write?.should be_true
+      error.transferred.should eq(0)
+      error.expected.should eq(width)
+      error.partial.should be_nil
+      optional.write_bytes?(value, format, timeout).should be_false
+      optional.output.should be_empty
+
+      error = expect_raises(SerialPort::IncompleteTransferError) do
+        exact.write_bytes(value, format)
+      end
+      error.transferred.should eq(0)
+      error.expected.should eq(width)
+      error = expect_raises(SerialPort::IncompleteTransferError) do
+        optional.write_bytes?(value, format)
+      end
+      error.write?.should be_true
+      error.transferred.should eq(0)
+      error.expected.should eq(width)
+      error.partial.should be_nil
+
+      exact.write_requests.should eq([{width, timeout}, {width, timeout}, {width, nil}])
+      optional.write_requests.should eq(exact.write_requests)
+    {% end %}
+  end
+
+  it "reports accepted bytes and never retries a partially accepted value" do
+    port = BinaryPort.new
+    port.limit = 1
+    format = IO::ByteFormat::LittleEndian
+    error = expect_raises(SerialPort::TransferTimeoutError) do
+      port.write_bytes?(0x1234_u16, format, 1.second)
+    end
+    error.write?.should be_true
+    error.transferred.should eq(1)
+    error.expected.should eq(2)
+    error.partial.should be_nil
+    port.output.should eq(Bytes[0x34])
+
+    error = expect_raises(SerialPort::IncompleteTransferError) do
+      port.write_bytes?(0x1234_u16, format)
+    end
+    error.write?.should be_true
+    error.transferred.should eq(1)
+    error.expected.should eq(2)
+    error.partial.should be_nil
+    port.write_requests.should eq([{2, 1.second}, {2, nil}])
+  end
+
+  it "propagates native failures without retrying in either write API" do
+    port = BinaryPort.new
+    error = SerialPort::OSError.new("Disconnected", 5)
+    port.write_error = error
+    expect_raises(SerialPort::OSError) do
+      port.write_bytes?(42_u16, IO::ByteFormat::BigEndian, timeout: 1.second)
+    end.should be(error)
+    expect_raises(SerialPort::OSError) do
+      port.write_bytes(42_u16, IO::ByteFormat::BigEndian, timeout: 1.second)
+    end.should be(error)
+    port.write_requests.should eq([{2, 1.second}, {2, 1.second}])
+  end
+
+  it "validates the timeout and port state" do
+    port = TestPort.new
+    format = IO::ByteFormat::BigEndian
+    expect_raises(ArgumentError) { port.write_bytes?(42_u16, format, Time::Span::ZERO) }
+    expect_raises(ArgumentError) { port.write_bytes?(42_u16, format, -1.millisecond) }
+    expect_raises(SerialPort::ClosedError) { port.write_bytes?(42_u16, format) }
+    expect_raises(SerialPort::ClosedError) { port.write_bytes?(42_u16, format, 1.second) }
   end
 end

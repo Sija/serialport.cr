@@ -18,9 +18,15 @@ module SerialPort
     # Blocks until all bytes are accepted or the timeout expires. A timeout
     # raises `TransferTimeoutError`. Use `drain` to wait for transmission.
     def write_fully(data : String | Bytes, timeout : Time::Span? = nil) : Int32
+      write_exactly(data, timeout) { }
+    end
+
+    # On a short write, let optional writes return early on zero progress.
+    private def write_exactly(data : String | Bytes, timeout : Time::Span?, & : Int32 ->) : Int32
       count = write_up_to(data, timeout)
-      raise_transfer_failure(:write, count, data.bytesize, timeout) unless count == data.bytesize
-      count
+      return count if count == data.bytesize
+      yield count
+      raise_transfer_failure(:write, count, data.bytesize, timeout)
     end
 
     # On a short read, the block supplies the partial data (if not already owned
