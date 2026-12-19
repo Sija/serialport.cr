@@ -89,32 +89,8 @@ lib LibSerialPort
     BLUETOOTH
   end
 
-  struct Port
-    name : LibC::Char*
-    description : LibC::Char*
-    sp_transport : Transport
-    usb_bus : LibC::Int
-    usb_address : LibC::Int
-    usb_vid : LibC::Int
-    usb_pid : LibC::Int
-    usb_manufacturer : LibC::Char*
-    usb_product : LibC::Char*
-    usb_serial : LibC::Char*
-    bluetooth_address : LibC::Char*
-    fd : LibC::Int
-  end
-
-  struct PortConfig
-    baudrate : LibC::Int
-    bits : LibC::Int
-    parity : Parity
-    stopbits : LibC::Int
-    rts : RTS
-    cts : CTS
-    dtr : DTR
-    dsr : DSR
-    xon_xoff : XonXoff
-  end
+  type Port = Void
+  type PortConfig = Void
 
   struct EventSet
     handles : Void*

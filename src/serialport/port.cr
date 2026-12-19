@@ -1,9 +1,12 @@
-require "./struct"
 require "./port/*"
 
 module SerialPort
   class Port
-    include SerialPort::Struct(LibSerialPort::Port)
+    @ptr : LibSerialPort::Port*
+
+    def to_unsafe
+      @ptr
+    end
 
     {% if flag?(:win32) %}
       alias Handle = Void*
@@ -11,7 +14,6 @@ module SerialPort
       alias Handle = LibC::Int
     {% end %}
 
-    include Enumeration
     include Handling
     include Configuration
     include Signals
