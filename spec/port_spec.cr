@@ -1,22 +1,13 @@
 require "./spec_helper"
 
-private struct TimeoutConverter
-  include SerialPort::Port::Data
-
-  def convert(timeout : Time::Span)
-    timeout_ms(timeout)
-  end
-end
-
-describe SerialPort::Port::Data do
+describe SerialPort::Timeout do
   it "reserves zero for infinite waits and rounds fractional milliseconds up" do
-    converter = TimeoutConverter.new
-    converter.convert(Time::Span::ZERO).should eq(0_u32)
-    converter.convert(1.nanosecond).should eq(1_u32)
-    converter.convert(1.second + 1.nanosecond).should eq(1001_u32)
-    converter.convert(UInt32::MAX.milliseconds).should eq(UInt32::MAX)
-    expect_raises(ArgumentError) { converter.convert(-1.nanosecond) }
-    expect_raises(ArgumentError) { converter.convert(UInt32::MAX.milliseconds + 1.nanosecond) }
+    SerialPort::Timeout.milliseconds(Time::Span::ZERO).should eq(0_u32)
+    SerialPort::Timeout.milliseconds(1.nanosecond).should eq(1_u32)
+    SerialPort::Timeout.milliseconds(1.second + 1.nanosecond).should eq(1001_u32)
+    SerialPort::Timeout.milliseconds(UInt32::MAX.milliseconds).should eq(UInt32::MAX)
+    expect_raises(ArgumentError) { SerialPort::Timeout.milliseconds(-1.nanosecond) }
+    expect_raises(ArgumentError) { SerialPort::Timeout.milliseconds(UInt32::MAX.milliseconds + 1.nanosecond) }
   end
 end
 
