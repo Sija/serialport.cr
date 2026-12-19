@@ -109,8 +109,8 @@ can block, and draining does not confirm receipt by the remote device.
 
 Zero-length operations return
 immediately. Blocking reads and writes take a `Time::Span` timeout. Omitting it
-or passing `Time::Span::ZERO` waits indefinitely for nonempty operations.
-Positive durations round up to whole milliseconds. Negative durations and
+or passing `nil` waits indefinitely for nonempty operations.
+Positive durations round up to whole milliseconds. Nonpositive durations and
 values above `UInt32::MAX.milliseconds` raise `ArgumentError`. On Windows,
 `blocking_read_next` and event waits accept at most
 `(UInt32::MAX - 1).milliseconds` after rounding. Full reads and writes
@@ -124,7 +124,7 @@ Use `port.wait(:rx_ready, timeout: 1.second)` before `port.nonblocking_read(buff
 to avoid repeatedly polling an idle port. You can also wait for `:tx_ready` or
 combine flags such as `SerialPort::Event::RxReady | SerialPort::Event::Error`.
 The native wait blocks the calling thread and returns on either an event or
-a timeout. Always check the subsequent operation’s result. A zero timeout
+a timeout. Always check the subsequent operation’s result. A `nil` timeout
 waits indefinitely. On Windows, receive and error events share a handle,
 so either event can wake a receive wait.
 
@@ -183,7 +183,7 @@ read. Copy just the received bytes if you need to keep them independently.
 
 ### Errors
 
-- Rescue `::ArgumentError` for invalid wrapper inputs such as a negative
+- Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
   timeout, a read-only destination or an empty event mask.
 - Rescue `SerialPort::Error` for all serial port errors, or a specific subclass:
   - `SerialPort::ClosedError` for operations requiring an open device or a

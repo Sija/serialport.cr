@@ -160,6 +160,7 @@ end
         begin
           set.add(port, :rx_ready)
           expect_raises(ArgumentError) { set.add(port, :tx_ready) }
+          expect_raises(ArgumentError) { set.wait(Time::Span::ZERO) }
           Time.measure { set.wait(20.milliseconds) }.should be >= 15.milliseconds
           writer.write_byte(1_u8)
           writer.flush

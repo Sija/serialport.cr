@@ -17,8 +17,8 @@ module SerialPort
       end
 
       {% for arg, type in {count: Int32, buffer: Bytes} %}
-        {% for method, conversion in {blocking_read: :milliseconds, blocking_read_next: :wait_milliseconds} %}
-          def {{ method.id }}({{ arg.id }} : {{ type }}, timeout : Time::Span = Time::Span::ZERO)
+        {% for method, conversion in {blocking_read: :milliseconds, blocking_read_next: :readiness_milliseconds} %}
+          def {{ method.id }}({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil)
             ms = Timeout.{{ conversion.id }}(timeout)
             read_bytes({{ arg.id }}) do |dest|
               LibSerialPort.{{ method.id }}(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
@@ -33,7 +33,7 @@ module SerialPort
         end
       {% end %}
 
-      def blocking_write(data : String | Bytes, timeout : Time::Span = Time::Span::ZERO) : Int32
+      def blocking_write(data : String | Bytes, timeout : Time::Span? = nil) : Int32
         ms = Timeout.milliseconds(timeout)
         return 0 if data.empty?
         check_open!
@@ -48,9 +48,9 @@ module SerialPort
 
       # Blocks until an event or timeout. Check readiness with a nonblocking
       # operation afterwards because the native API does not distinguish them.
-      def wait(events : Event, timeout : Time::Span = Time::Span::ZERO) : Nil
+      def wait(events : Event, timeout : Time::Span? = nil) : Nil
         EventSet.validate_events!(events)
-        ms = Timeout.wait_milliseconds(timeout)
+        ms = Timeout.readiness_milliseconds(timeout)
         check_open!
         SerialPort.check! LibSerialPort.new_event_set(out set)
         begin

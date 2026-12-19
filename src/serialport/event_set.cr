@@ -80,13 +80,13 @@ module SerialPort
       end
     end
 
-    # Blocks the calling thread until readiness or timeout (zero is indefinite).
+    # Blocks the calling thread until readiness or timeout (`nil` is indefinite).
     # Both return normally. Follow with nonblocking I/O.
     # A stale registration closes the set and raises `ClosedError`.
-    def wait(timeout : Time::Span = Time::Span::ZERO) : Nil
+    def wait(timeout : Time::Span? = nil) : Nil
       validate_registrations!
       raise ::ArgumentError.new("Empty event set") if @registrations.empty?
-      SerialPort.check! LibSerialPort.wait(@ptr, Timeout.wait_milliseconds(timeout))
+      SerialPort.check! LibSerialPort.wait(@ptr, Timeout.readiness_milliseconds(timeout))
     end
 
     private def native_add(port, events)

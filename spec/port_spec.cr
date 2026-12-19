@@ -1,15 +1,26 @@
 require "./spec_helper"
 
 describe SerialPort::Timeout do
+  it "rejects explicit zero even when there is nothing to transfer" do
+    port = TestPort.new
+    zero = Time::Span::ZERO
+    expect_raises(ArgumentError) { port.wait(:rx_ready, zero) }
+    expect_raises(ArgumentError) { port.blocking_write("", zero) }
+    {% for method in %w[blocking_read blocking_read_next] %}
+      expect_raises(ArgumentError) { port.{{ method.id }}(0, zero) }
+      expect_raises(ArgumentError) { port.{{ method.id }}(Bytes.empty, zero) }
+    {% end %}
+  end
+
   it "rejects waits that round up to the Windows infinite sentinel" do
     max = UInt32::MAX.milliseconds
-    SerialPort::Timeout.wait_milliseconds(Time::Span::ZERO).should eq(0_u32)
-    SerialPort::Timeout.wait_milliseconds(max - 1.millisecond).should eq(UInt32::MAX - 1)
+    SerialPort::Timeout.readiness_milliseconds(nil).should eq(0_u32)
+    SerialPort::Timeout.readiness_milliseconds(max - 1.millisecond).should eq(UInt32::MAX - 1)
     {% if flag?(:win32) %}
-      expect_raises(ArgumentError) { SerialPort::Timeout.wait_milliseconds(max - 1.nanosecond) }
-      expect_raises(ArgumentError) { SerialPort::Timeout.wait_milliseconds(max) }
+      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_milliseconds(max - 1.nanosecond) }
+      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_milliseconds(max) }
     {% else %}
-      SerialPort::Timeout.wait_milliseconds(max).should eq(UInt32::MAX)
+      SerialPort::Timeout.readiness_milliseconds(max).should eq(UInt32::MAX)
     {% end %}
     SerialPort::Timeout.milliseconds(max).should eq(UInt32::MAX)
   end
@@ -18,7 +29,7 @@ describe SerialPort::Timeout do
     port = TestPort.new
     max = UInt32::MAX.milliseconds
     port.blocking_read_next(0, max - 1.millisecond).should be_empty
-    port.blocking_read_next(Bytes.empty, Time::Span::ZERO).should eq(0)
+    port.blocking_read_next(Bytes.empty, nil).should eq(0)
     [max - 1.nanosecond, max].each do |timeout|
       {% if flag?(:win32) %}
         expect_raises(ArgumentError) { port.blocking_read_next(0, timeout) }
@@ -32,8 +43,8 @@ describe SerialPort::Timeout do
     end
   end
 
-  it "reserves zero for infinite waits and rounds fractional milliseconds up" do
-    SerialPort::Timeout.milliseconds(Time::Span::ZERO).should eq(0_u32)
+  it "reserves nil for infinite waits and rounds fractional milliseconds up" do
+    SerialPort::Timeout.milliseconds(nil).should eq(0_u32)
     SerialPort::Timeout.milliseconds(1.nanosecond).should eq(1_u32)
     SerialPort::Timeout.milliseconds(1.second + 1.nanosecond).should eq(1001_u32)
     SerialPort::Timeout.milliseconds(UInt32::MAX.milliseconds).should eq(UInt32::MAX)
@@ -165,7 +176,7 @@ describe SerialPort::Port do
       expect_raises(ArgumentError) { port.{{ method.id }}(-1) }
       expect_raises(ArgumentError) { port.{{ method.id }}("abc".to_slice) }
     {% end %}
-    [Time::Span::ZERO, 1.nanosecond, 65535.milliseconds, 65536.milliseconds, 2.minutes].each do |timeout|
+    [nil, 1.nanosecond, 65535.milliseconds, 65536.milliseconds, 2.minutes].each do |timeout|
       port.blocking_read_next(0, timeout).should be_empty
     end
     port.blocking_write("", timeout: 2.minutes).should eq(0)
