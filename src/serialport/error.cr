@@ -37,6 +37,16 @@ module SerialPort
     end
 
     def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, partial : Bytes? = nil)
+      raise ::ArgumentError.new("Invalid transfer operation") unless Operation.valid?(operation)
+      raise ::ArgumentError.new("Expected byte count must be positive") unless expected.positive?
+      if transferred.negative? || transferred >= expected
+        raise ::ArgumentError.new("Transferred byte count must be nonnegative and less than expected")
+      end
+      if partial
+        raise ::ArgumentError.new("Write failures cannot include partial read data") if operation.write?
+        raise ::ArgumentError.new("Partial byte count must match transferred count") unless partial.size == transferred
+      end
+
       # A received prefix can alias a much larger or reusable buffer.
       @partial = partial.try(&.dup)
       super("#{failure_prefix} #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")

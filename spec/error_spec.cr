@@ -28,6 +28,26 @@ describe SerialPort::TransferFailure do
     error.partial.should eq(Bytes[1, 2])
   end
 
+  it "rejects inconsistent progress metadata in both transfer failures" do
+    {% for type in [SerialPort::TransferTimeoutError, SerialPort::IncompleteTransferError] %}
+      expect_raises(ArgumentError) { {{ type }}.new(:read, 0, 0) }
+      expect_raises(ArgumentError) { {{ type }}.new(:read, 0, -1) }
+      expect_raises(ArgumentError) { {{ type }}.new(:read, -1, 2) }
+      expect_raises(ArgumentError) { {{ type }}.new(:write, 2, 2) }
+      expect_raises(ArgumentError) { {{ type }}.new(:write, 3, 2) }
+      expect_raises(ArgumentError) { {{ type }}.new(:write, 1, 2, Bytes[1]) }
+      expect_raises(ArgumentError) { {{ type }}.new(:write, 0, 2, Bytes.empty) }
+      expect_raises(ArgumentError) { {{ type }}.new(:read, 1, 2, Bytes.empty) }
+      expect_raises(ArgumentError) { {{ type }}.new(:read, 0, 2, Bytes[1]) }
+      expect_raises(ArgumentError) { {{ type }}.new(SerialPort::TransferFailure::Operation.new(99), 0, 2) }
+
+      {{ type }}.new(:read, 0, 2, Bytes.empty).partial.should eq(Bytes.empty)
+      {{ type }}.new(:read, 1, 2, Bytes[1]).partial.should eq(Bytes[1])
+      {{ type }}.new(:read, 1, 2).partial.should be_nil
+      {{ type }}.new(:write, 1, 2).remaining.should eq(1)
+    {% end %}
+  end
+
   it "exposes exact transfer progress through a shared rescue boundary" do
     operation = SerialPort::TransferTimeoutError::Operation::Read
     error = SerialPort::TransferTimeoutError.new(operation, 1, 4)
