@@ -78,8 +78,20 @@ Without a block, it returns an open port that you must close. `Port.new`
 returns a closed port. Use `port.open?` to check its state. `port.mode` reports
 the current access mode, not readiness, and is `nil` when closed.
 
-`port.readable?` and `port.writable?` check the current access mode. Both
-return `false` when closed. Neither checks whether I/O would block.
+`port.readable?` and `port.writable?` report the access mode requested
+when opening the port. Both return `false` when closed. They do not check
+whether the device is still connected, whether data or output space is
+available, or whether the OS will accept the next operation.
+
+For example, check the mode before attempting an immediate read. Even on
+a readable port, the block runs only if bytes were received:
+
+```crystal
+if port.readable?
+  buffer = Bytes.new(1024)
+  port.read_nonblock(buffer) { |bytes| STDOUT.write(bytes) }
+end
+```
 
 Use `Port.each_name`, `Port.names`, `Port.size` or `Port.empty?` without copying
 native port descriptors. Each call obtains a fresh list. If you need both
