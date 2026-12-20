@@ -100,10 +100,13 @@ the current access mode, not readiness, and is `nil` when closed.
 
 With libserialport 0.1.2, POSIX opens request exclusive access where
 supported. Reuse an open connection rather than opening the same device
-twice. Avoid retry loops on a busy port: the native library can leave a
-descriptor open if it fails to acquire the lock. When the OS reports a
-baud rate of zero at open, 0.1.2 substitutes 9600. Set the baud rate
-explicitly if your protocol requires a particular speed.
+twice. On unpatched 0.1.2, failed lock attempts can leak descriptors.
+For applications that retry opens, apply the [failed-open patch](patches/0.1.2-failed-open.patch)
+with `git apply` in the 0.1.2 source tree before building the library.
+The wrapper cannot safely close an unowned handle after a failed open.
+
+When the OS reports a baud rate of zero at open, 0.1.2 substitutes 9600.
+Set the baud rate explicitly if your protocol requires a particular speed.
 
 `port.readable?` and `port.writable?` report the access mode requested
 when opening the port. Both return `false` when closed. They do not check

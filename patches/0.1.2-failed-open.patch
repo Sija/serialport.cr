@@ -1,0 +1,46 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -586,8 +586,13 @@
+ 	 * descriptor is already locked by another process.
+ 	 */
+ #ifdef HAVE_FLOCK
+-	if (flock(port->fd, LOCK_EX | LOCK_NB) < 0)
++	if (flock(port->fd, LOCK_EX | LOCK_NB) < 0) {
++		int saved_errno = errno;
++		close(port->fd);
++		port->fd = -1;
++		errno = saved_errno;
+ 		RETURN_FAIL("flock() failed");
++	}
+ #endif
+ 
+ #ifdef TIOCEXCL
+@@ -596,8 +601,13 @@
+ 	 * lead to EINVAL or ENOTTY.
+ 	 * These errors aren't fatal and can be ignored.
+ 	 */
+-	if (ioctl(port->fd, TIOCEXCL) < 0 && errno != EINVAL && errno != ENOTTY)
++	if (ioctl(port->fd, TIOCEXCL) < 0 && errno != EINVAL && errno != ENOTTY) {
++		int saved_errno = errno;
++		close(port->fd);
++		port->fd = -1;
++		errno = saved_errno;
+ 		RETURN_FAIL("ioctl() failed");
++	}
+ #endif
+ 
+ #endif
+@@ -666,8 +676,12 @@
+ #endif
+ 
+ #ifdef _WIN32
+-	if (ClearCommError(port->hdl, &errors, &status) == 0)
++	if (ClearCommError(port->hdl, &errors, &status) == 0) {
++		DWORD error = GetLastError();
++		sp_close(port);
++		SetLastError(error);
+ 		RETURN_FAIL("ClearCommError() failed");
++	}
+ #endif
+ 
+ 	ret = set_config(port, &data, &config);

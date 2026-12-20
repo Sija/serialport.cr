@@ -72,3 +72,12 @@ jobs:
 
       - name: Run specs (release)
         run: crystal spec --order random --release
+
+      - name: Test native failed-open cleanup after the stock library specs
+        if: matrix.libserialport == '0.1.2'
+        working-directory: .native/libserialport
+        run: |
+          git apply "$GITHUB_WORKSPACE/patches/0.1.2-failed-open.patch"
+          make -j2
+          cc -I. -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/failed_open.c" .libs/libserialport.a -o check-open
+          ./check-open
