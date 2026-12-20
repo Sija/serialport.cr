@@ -350,16 +350,35 @@ module SerialPort
     # Supported on POSIX. Other platforms raise `UnsupportedOperationError`
     # without waiting; use `wait` for portable notification without status.
     def wait_result(timeout : Time::Span? = nil) : Hash(Port, WaitStatus)
+      collect_results(nil, timeout)
+    end
+
+    # Like `wait_result`, but reuses an identity-keyed hash. Returns the same
+    # hash, empty on timeout or polling failure. Validation errors leave it
+    # unchanged. Do not access the destination concurrently with this call.
+    def wait_result_into(results : Hash(Port, WaitStatus), timeout : Time::Span? = nil) : Hash(Port, WaitStatus)
+      raise ::ArgumentError.new("Results must compare ports by identity") unless results.compare_by_identity?
+      collect_results(results, timeout)
+    end
+
+    private def collect_results(results : Hash(Port, WaitStatus)?, timeout : Time::Span?) : Hash(Port, WaitStatus)
       validate_wait!(timeout)
 
       {% if flag?(:unix) %}
+        results.try(&.clear)
         count = EventWait.poll_count(@descriptors, timeout)
         # A capacity hint forces a larger backing allocation for a single key.
         capacity = count > 1 ? count : 0
-        result = Hash(Port, WaitStatus).new(initial_capacity: capacity).compare_by_identity
-        EventWait.each_ready(@descriptors, count) do |entry, index|
-          status = EventWait.status(entry)
-          result[@registrations[index].port] = status unless status.none?
+        result = results || Hash(Port, WaitStatus).new(initial_capacity: capacity).compare_by_identity
+        begin
+          EventWait.each_ready(@descriptors, count) do |entry, index|
+            status = EventWait.status(entry)
+            result[@registrations[index].port] = status unless status.none?
+          end
+        rescue ex
+          # A later invalid descriptor must not expose a partial snapshot.
+          results.try(&.clear)
+          raise ex
         end
         result
       {% else %}

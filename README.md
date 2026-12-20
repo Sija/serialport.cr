@@ -905,6 +905,21 @@ an empty hash means timeout. Both forms of `wait_result` raise
 `SerialPort::UnsupportedOperationError` on non-POSIX platforms. Use `wait`
 for portable code.
 
+For repeated POSIX waits, reuse an identity-keyed hash rather than allocating
+a new one on every call:
+
+```crystal
+ready = Hash(SerialPort::Port, SerialPort::WaitStatus).new.compare_by_identity
+10.times do
+  events.wait_result_into(ready, timeout: 100.milliseconds)
+  ready.each { |device, status| puts "#{device.name}: #{status}" }
+end
+```
+
+`wait_result_into` returns the same hash. Validation errors leave it unchanged;
+timeouts and polling errors leave it empty. Do not share the hash during a wait.
+Use `wait_result` instead if earlier snapshots must remain independent.
+
 For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.
 During registration, nested additions and waits raise `InvalidStateError`.
@@ -1008,8 +1023,9 @@ including across yields in a block.
   output queue checks, drain and output-only discards.
 - Register events with exclusive access. Serialize all operations on the
   same event set, including waits: polling updates its descriptor storage.
-  For each port, a pre-registered `EventSet#wait` or `EventSet#wait_result`
-  with RX-only or TX-only events counts as a read or write respectively.
+  For each port, a pre-registered `EventSet#wait`, `EventSet#wait_result` or
+  `EventSet#wait_result_into` with RX-only or TX-only events counts as a
+  read or write respectively.
   Serialize `Port#wait` and `Port#wait_result` with other port operations.
   On POSIX they poll the borrowed descriptor directly. On Windows,
   `Port#wait` registers events on each call.

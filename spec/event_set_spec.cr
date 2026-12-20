@@ -1092,6 +1092,43 @@ end
       end
     end
 
+    it "reuses identity-keyed readiness storage and clears previous observations on timeout" do
+      IO.pipe do |reader, writer|
+        port = PipeEventPort.new(reader.fd).tap(&.open(:read))
+        SerialPort::EventSet.open(port, :rx_ready) do |set|
+          results = Hash(SerialPort::Port, SerialPort::WaitStatus).new
+          expect_raises(ArgumentError, "identity") { set.wait_result_into(results, 1.millisecond) }
+          results.compare_by_identity
+          writer.write_byte(1_u8)
+          writer.flush
+          set.wait_result_into(results, 1.second).should be(results)
+          results[port].rx_ready?.should be_true
+          expect_raises(ArgumentError) { set.wait_result_into(results, Time::Span::ZERO) }
+          results[port].rx_ready?.should be_true
+          reader.read_byte.should eq(1_u8)
+          set.wait_result_into(results, 5.milliseconds).should be_empty
+          results.should be_empty
+        end
+        port.close
+      end
+    end
+
+    it "never publishes partial readiness when a later descriptor is invalid" do
+      IO.pipe do |_, writer|
+        port = PipeEventPort.new(writer.fd).tap(&.open(:write))
+        invalid = PipeEventPort.new(Int32::MAX).tap(&.open(:read))
+        SerialPort::EventSet.open(port, :tx_ready) do |set|
+          results = set.wait_result(1.second)
+          results.size.should eq(1)
+          set.add(invalid, :rx_ready)
+          expect_raises(SerialPort::OSError) { set.wait_result_into(results, 1.second) }
+          results.should be_empty
+        end
+        port.close
+        invalid.close
+      end
+    end
+
     it "returns independent readiness snapshots in registration order using identity keys" do
       IO.pipe do |first, first_writer|
         IO.pipe do |second, second_writer|
@@ -1282,6 +1319,8 @@ end
       RegistrationSet.open do |set|
         set.add(port, :rx_ready)
         expect_raises(SerialPort::UnsupportedOperationError) { set.wait_result(1.second) }
+        results = Hash(SerialPort::Port, SerialPort::WaitStatus).new.compare_by_identity
+        expect_raises(SerialPort::UnsupportedOperationError) { set.wait_result_into(results, 1.second) }
         set.closed?.should be_false
       end
       port.close
