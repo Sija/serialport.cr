@@ -147,6 +147,12 @@ module SerialPort
         snapshot_settings
       end
 
+      # Returns an independent symbol-keyed snapshot, including nil for unspecified
+      # fields. Use `to_h.compact` to keep only the specified settings.
+      def to_h
+        to_named_tuple.to_h
+      end
+
       private def snapshot_settings(*, specified_by : NamedTuple? = nil)
         {% begin %}
           {

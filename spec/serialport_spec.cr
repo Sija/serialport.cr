@@ -644,6 +644,25 @@ describe SerialPort::Port::Config do
     SerialPort::Port::Config.new(**settings).to_named_tuple.should eq(settings)
   end
 
+  it "returns an independent hash of all settings and preserves zero values when compacted" do
+    config = SerialPort::Port::Config.new(baud_rate: 0, parity: :none, xon_xoff: :disabled)
+    config.read_trace = reads = [] of Symbol
+    values = config.to_h
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    values.keys.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    values[:data_bits].should be_nil
+    config.baud_rate = 9600
+    values.compact.should eq({
+      :baud_rate => 0,
+      :parity    => SerialPort::Parity::None,
+      :xon_xoff  => SerialPort::XonXoff::Disabled,
+    })
+    values.clear
+    config.parity.should eq(SerialPort::Parity::None)
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.to_h }
+  end
+
   it "rejects invalid constructor keywords before requesting a native allocation" do
     before = SerialPort::Port::Config.allocations
     expect_raises(ArgumentError, "Invalid xon_xoff") do

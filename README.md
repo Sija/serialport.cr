@@ -245,6 +245,9 @@ pp values
 ```
 
 You can compare these values or pass them to `port.update_config(**values)`.
+For lookup by a runtime symbol, use `settings.to_h`. This independent hash
+includes every field. Use `settings.to_h.compact` to omit unspecified fields.
+
 When all settings are unspecified,
 `settings.empty?` is true. Both `apply_config` and `update_config` still
 validate the connection but skip the native write.
