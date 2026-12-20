@@ -1,6 +1,6 @@
 --- a/serialport.c
 +++ b/serialport.c
-@@ -1159,9 +1159,9 @@
+@@ -1174,9 +1174,9 @@
  	COMSTAT comstat;
  
 -	/* Only skip restarting the wait operation if we didn't have a
@@ -15,9 +15,12 @@
 +			port->wait_running && !HasOverlappedIoCompleted(&port->wait_ovl))
  		RETURN_OK();
  
-@@ -1174,4 +1174,20 @@
- 	RETURN_OK();
- }
+@@ -1186,4 +1186,20 @@
+ 	if (comstat.cbInQue == 0)
+ 		TRY(restart_wait(port));
++
++	RETURN_OK();
++}
 +
 +/* Always retrieve the transferred byte count, even for an immediate
 + * completion. A serial timeout can complete successfully with a short
@@ -31,12 +34,9 @@
 +
 +	if (!GetOverlappedResult(port->hdl, &port->read_ovl, bytes_read, TRUE))
 +		RETURN_FAIL("GetOverlappedResult() failed");
-+
-+	RETURN_OK();
-+}
- #endif
  
-@@ -1212,16 +1228,5 @@
+ 	RETURN_OK();
+@@ -1217,16 +1233,5 @@
  	TRY(set_read_timeouts(port, 0, 0, timeout_ms));
  
 -	/* Start read. */
@@ -54,7 +54,7 @@
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
  
  	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1327,25 +1332,10 @@
+@@ -1324,25 +1329,10 @@
  	TRY(set_read_timeouts(port, MAXDWORD, MAXDWORD, timeout_val));
  
 -	/* Loop until we have at least one byte, or timeout is reached. */
@@ -86,7 +86,7 @@
 +	} while (timeout_ms == 0 && bytes_read == 0);
  
  	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1432,15 +1422,7 @@
+@@ -1424,12 +1414,7 @@
  	TRY(set_read_timeouts(port, MAXDWORD, 0, 0));
  
 -	/* Do read. */
@@ -94,11 +94,8 @@
 -		if (GetLastError() != ERROR_IO_PENDING)
 -			RETURN_FAIL("ReadFile() failed");
 -
--	/* The immediate read timeout mode does not wait for input, but the
--	 * driver can still complete ReadFile asynchronously. Wait for that
--	 * completion before returning, so it cannot retain the caller's
--	 * buffer or lose bytes received in the meantime. */
--	if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, TRUE) == 0)
+-	/* Get number of bytes read. */
+-	if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, FALSE) == 0)
 -		RETURN_FAIL("GetOverlappedResult() failed");
 +	/* Immediate timeout mode does not wait for input, but the
 +	 * driver can still complete ReadFile asynchronously. */

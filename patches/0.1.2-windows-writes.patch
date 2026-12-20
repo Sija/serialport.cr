@@ -1,7 +1,6 @@
 --- a/serialport.c
 +++ b/serialport.c
-@@ -806,6 +806,10 @@
- 	RETURN_OK();
+@@ -856,4 +856,8 @@
  }
  
 +#ifdef _WIN32
@@ -10,17 +9,13 @@
 +
  SP_API enum sp_return sp_drain(struct sp_port *port)
  {
- 	TRACE("%p", port);
-@@ -815,6 +819,7 @@
- 	DEBUG_FMT("Draining port %s", port->name);
+@@ -865,4 +869,5 @@
  
  #ifdef _WIN32
 +	TRY(await_write_completion(port));
  	/* Returns non-zero upon success, 0 upon failure. */
  	if (FlushFileBuffers(port->hdl) == 0)
- 		RETURN_FAIL("FlushFileBuffers() failed");
-@@ -904,6 +909,10 @@
- 		port->writing = 0;
+@@ -954,4 +959,8 @@
  		if (!result)
  			RETURN_FAIL("Previous write failed to complete");
 +		if (bytes_written != port->pending_write_size) {
@@ -29,9 +24,63 @@
 +		}
  		DEBUG("Previous write completed");
  	}
+@@ -959,4 +968,26 @@
+ 	RETURN_OK();
+ }
++
++/* Check the original monotonic budget and round positive remaining time up.
++ * A zero COMMTIMEOUTS constant means no timeout, not an expired deadline. */
++static bool write_remaining_ms(struct timeout *timeout, DWORD *ms)
++{
++	struct time rounded;
++
++	if (!timeout->ms) {
++		*ms = 0;
++		return true;
++	}
++
++	if (timeout_check(timeout) || timeout->delta.ticks <= 0)
++		return false;
++
++	*ms = timeout_remaining_ms(timeout);
++	time_set_ms(&rounded, *ms);
++	if (*ms < MAXDWORD && time_greater(&timeout->delta, &rounded))
++		++*ms;
++	return true;
++}
++
+ #endif
  
-@@ -986,6 +995,9 @@
- 			break;
+@@ -989,4 +1020,20 @@
+ 
+ 	timeout_start(&timeout, timeout_ms);
++	/* Account for an earlier asynchronous write in the same budget. */
++	timeout_update(&timeout);
++	while (port->writing && timeout_ms) {
++		DWORD wait_result;
++
++		if (!write_remaining_ms(&timeout, &remaining_ms))
++			RETURN_INT(0);
++		/* MAXDWORD is INFINITE for WaitForSingleObject, even when the
++		 * caller's timeout is finite. Wait in bounded intervals. */
++		wait_result = WaitForSingleObject(port->write_ovl.hEvent,
++			remaining_ms == MAXDWORD ? MAXDWORD - 1 : remaining_ms);
++		if (wait_result == WAIT_OBJECT_0)
++			break;
++		if (wait_result != WAIT_TIMEOUT)
++			RETURN_FAIL("Waiting for previous write failed");
++	}
+ 
+ 	TRY(await_write_completion(port));
+@@ -994,10 +1041,11 @@
+ 	while (total_bytes_written < count) {
+ 
+-		if (timeout_check(&timeout))
+-			break;
+-
+-		remaining_ms = timeout_remaining_ms(&timeout);
++		if (!write_remaining_ms(&timeout, &remaining_ms))
++			break;
  
  		TRY(set_write_timeout(port, remaining_ms));
 +		/* Updating the driver settings may have consumed the budget. */
@@ -39,11 +88,11 @@
 +			break;
  
  		/* Reduce write size if it exceeds the WriteFile limit. */
- 		remaining_bytes = count - total_bytes_written;
-@@ -998,26 +1010,20 @@
- 
+@@ -1012,26 +1060,18 @@
  		result = WriteFile(port->hdl, write_ptr, write_size, NULL, &port->write_ovl);
  
+-		timeout_update(&timeout);
+-
 -		if (result) {
 -			DEBUG("Write completed immediately");
 -			bytes_written = write_size;
@@ -75,9 +124,7 @@
 +			break;
  	}
  
- 	RETURN_INT((int) total_bytes_written);
-@@ -1096,17 +1102,10 @@
- #ifdef _WIN32
+@@ -1112,15 +1152,8 @@
  	size_t buf_bytes;
  
 -	/* Check whether previous write is complete. */
@@ -97,9 +144,7 @@
 +	TRY(await_write_completion(port));
  
  	/* Set timeout. */
- 	TRY(set_write_timeout(port, 0));
-@@ -1119,21 +1118,19 @@
- 	buf_bytes = min(port->write_buf_size, count);
+@@ -1135,19 +1168,17 @@
  	memcpy(port->write_buf, buf, buf_bytes);
  
 -	/* Start asynchronous write. */
@@ -132,14 +177,11 @@
 +	port->writing = TRUE;
  	RETURN_INT((int) buf_bytes);
  #else
- 	/* Returns the number of bytes written, or -1 upon failure. */
 --- a/libserialport_internal.h
 +++ b/libserialport_internal.h
-@@ -157,6 +157,7 @@
- 	DWORD events;
+@@ -158,4 +158,5 @@
  	BYTE *write_buf;
  	DWORD write_buf_size;
 +	DWORD pending_write_size;
  	BOOL writing;
  	BOOL wait_running;
- 	BOOL last_wait_thread_exited;
