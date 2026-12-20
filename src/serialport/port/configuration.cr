@@ -97,6 +97,38 @@ module SerialPort
       configure_snapshot(overrides, flow_control) { }
     end
 
+    # Temporarily applies settings, yields this port and returns the block result.
+    # Restores known settings on the original connection only, even after errors.
+    # If the device reports nil for a setting, a change to it can persist.
+    # Without overrides, skips the initial write but still restores on exit.
+    def_config_keywords :with_config, flow_control: true, accepts_block: true do |settings|
+      check_config_write!
+      with_temporary_config(settings, flow_control) { yield self }
+    end
+
+    # Temporarily overlays the specified fields of *settings* without changing it.
+    # Returns the block result and restores known settings on the original connection.
+    # As in `configure`, a *flow_control* preset cannot override individual
+    # handshake fields specified in *settings*.
+    def with_config(settings : Config, *, flow_control : FlowControl? = nil, &)
+      check_config_write!
+      with_temporary_config(settings.to_named_tuple, flow_control) { yield self }
+    end
+
+    private def with_temporary_config(settings : NamedTuple, flow_control : FlowControl?, &)
+      Config.validate_update!(settings, flow_control)
+      generation = open_generation
+      original = read_config
+      temporary = original.temporary_copy?(settings, flow_control)
+
+      # Applying can fail after modifying the device, so include it in the scope.
+      with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
+        apply_edited_config(temporary, generation) if temporary
+        check_connection!(generation, "editing configuration")
+        yield
+      end
+    end
+
     # Applies only the specified settings without reading a snapshot.
     # An empty or all-nil update checks the port but performs no native write.
     def_config_keywords :update_config, Nil do |settings|
