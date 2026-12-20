@@ -46,6 +46,15 @@ describe SerialPort::Port, "#with_config" do
     port.writes.should eq(2)
   end
 
+  it "rejects a finalized restoration snapshot even without temporary overrides" do
+    port = FinalizedSnapshotPort.new
+    port.open
+    expect_raises(SerialPort::ClosedError, "Configuration has been finalized") do
+      port.with_config { fail "yielded" }
+    end
+    port.writes.should eq(0)
+  end
+
   it "requires a usable restoration snapshot even when overriding every field" do
     port = FinalizedSnapshotPort.new
     port.open
