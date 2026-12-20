@@ -24,6 +24,12 @@ private class TemporaryConfigPort < TestPort
   end
 end
 
+private class FinalizedSnapshotPort < TemporaryConfigPort
+  def read_config : SerialPort::Port::Config
+    super.tap(&.finalize)
+  end
+end
+
 describe SerialPort::Port, "#with_config" do
   it "builds one temporary copy without reading overridden snapshot fields" do
     port = TemporaryConfigPort.new
@@ -38,6 +44,16 @@ describe SerialPort::Port, "#with_config" do
     end
     port.current.matches?(baud_rate: 9600, parity: :odd, data_bits: 8).should be_true
     port.writes.should eq(2)
+  end
+
+  it "requires a usable restoration snapshot even when overriding every field" do
+    port = FinalizedSnapshotPort.new
+    port.open
+    expect_raises(SerialPort::ClosedError, "Configuration has been finalized") do
+      port.with_config(baud_rate: 4800, data_bits: 8, parity: :none, stop_bits: 1,
+        rts: :off, cts: :ignore, dtr: :off, dsr: :ignore, xon_xoff: :disabled) { fail "yielded" }
+    end
+    port.writes.should eq(0)
   end
 
   it "applies and restores the same settings through both overloads" do

@@ -188,6 +188,16 @@ module SerialPort
         merged_copy(settings)
       end
 
+      # The port validated the overrides before reading this snapshot. It must
+      # still be usable for restoration even when every field is overridden.
+      protected def temporary_copy(settings : NamedTuple, flow_control : FlowControl?) : self?
+        check_usable!
+        return if Config.empty_update?(settings, flow_control)
+        copy = merged_copy(settings)
+        copy.flow_control = flow_control if flow_control
+        copy
+      end
+
       private def merged_copy(settings : NamedTuple) : self
         {% begin %}
           self.class.new(

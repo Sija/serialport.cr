@@ -90,10 +90,7 @@ module SerialPort
       Config.validate_update!(settings, flow_control)
       generation = open_generation
       original = read_config
-      unless Config.empty_update?(settings, flow_control)
-        temporary = original.merge(**settings)
-        temporary.flow_control = flow_control if flow_control
-      end
+      temporary = original.temporary_copy(settings, flow_control)
 
       # Applying can fail after modifying the device, so include it in the scope.
       with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
