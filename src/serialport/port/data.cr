@@ -153,7 +153,7 @@ module SerialPort
       SerialPort.check! LibSerialPort.new_event_set(out set)
       begin
         SerialPort.check! LibSerialPort.add_port_events(set, self, events)
-        SerialPort.check! LibSerialPort.wait(set, ms)
+        EventWait.wait(set, ms)
       ensure
         LibSerialPort.free_event_set(set)
       end

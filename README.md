@@ -776,10 +776,10 @@ a timeout. Always check the subsequent operation’s result. A `nil` timeout
 waits indefinitely. On Windows, receive and error events share a handle,
 so either event can wake a receive wait.
 
-On POSIX with libserialport 0.1.2, a signal interrupting a wait in its last
-millisecond can turn the remaining timeout into an indefinite wait. If you
-need a strict cancellation bound, use nonblocking I/O and check a deadline
-between attempts instead of relying on a native wait.
+On POSIX, finite `port.wait` and `events.wait` calls use `poll` with a
+monotonic deadline. An interrupted wait retries with the remaining budget,
+rounding a positive fraction of a millisecond up rather than waiting
+indefinitely. These calls still block the calling thread.
 
 For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.

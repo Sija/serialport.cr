@@ -964,6 +964,21 @@ end
   end
 
   describe SerialPort::EventSet do
+    it "wakes for a writable descriptor before the timeout" do
+      IO.pipe do |_, writer|
+        port = TestPort.new
+        port.open
+        set = PipeEventSet.new([writer.fd])
+        begin
+          set.add(port, :tx_ready)
+          Time.measure { set.wait(2.seconds) }.should be < 1.second
+        ensure
+          set.close
+          port.close
+        end
+      end
+    end
+
     it "wakes for either of two registered input descriptors" do
       IO.pipe do |first, first_writer|
         IO.pipe do |second, second_writer|
