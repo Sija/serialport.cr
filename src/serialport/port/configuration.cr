@@ -7,6 +7,9 @@ module SerialPort
     # A fresh snapshot. Changes take effect only when explicitly applied.
     # Raises `UnsupportedOperationError` if a known setting is outside the
     # wrapper's supported range.
+    #
+    # Subclasses implementing an alternative snapshot backend should override
+    # `native_read_config` rather than this convenience method.
     def read_config : Config
       check_open!
       config = Config.new
@@ -21,6 +24,8 @@ module SerialPort
 
     # Reads a validated named tuple, with nil for unspecified fields. Unlike
     # `read_config`, this releases the native snapshot before returning.
+    # Both methods use `native_read_config`; this method does not call
+    # `read_config`, whose result may be retained by a subclass.
     def read_settings
       check_open!
       config = Config.new
@@ -44,11 +49,18 @@ module SerialPort
       raise UnsupportedOperationError.new("Unsupported device configuration: #{error.message}", cause: error)
     end
 
-    private def native_read_config(config : Config)
+    # Populates the supplied empty snapshot for the current open connection.
+    # Return the native status code; the caller checks it and validates the
+    # snapshot. The snapshot is borrowed for this call only: do not retain
+    # or finalize it, or close or replace the connection.
+    protected def native_read_config(config : Config) : ReturnCode
       LibSerialPort.get_config(self, config)
     end
 
     # Applies the specified settings to the open port. An empty config skips the write.
+    # Override `native_apply_config` to replace the snapshot write backend:
+    # scoped and keyword updates may bypass this convenience method to keep
+    # their short-lived configurations private.
     def apply_config(config : Config) : Nil
       apply_settings(config)
     end
@@ -65,7 +77,12 @@ module SerialPort
       SerialPort.check! native_apply_config(config)
     end
 
-    private def native_apply_config(config : Config)
+    # Applies the specified fields of the supplied snapshot to the current
+    # open connection. Return the native status code; the caller checks it.
+    # Borrow the snapshot without mutating, retaining or finalizing it,
+    # and do not close or replace the connection.
+    # Direct setting setters do not use this snapshot-based hook.
+    protected def native_apply_config(config : Config) : ReturnCode
       LibSerialPort.set_config(self, config)
     end
 

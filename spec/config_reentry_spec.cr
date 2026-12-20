@@ -25,7 +25,7 @@ private class ConfigReentryPort < TestPort
     snapshot
   end
 
-  private def native_apply_config(config : SerialPort::Port::Config)
+  protected def native_apply_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
     @writes << open_generation
     SerialPort::ReturnCode::Ok
   end

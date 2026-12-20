@@ -347,7 +347,7 @@ private class ConfigurationRecorder < TestPort
     snapshot.dup
   end
 
-  private def native_apply_config(config : SerialPort::Port::Config)
+  protected def native_apply_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
     raise SerialPort::OSError.new("save failed", 5) if fail_on_apply?
     @writes += 1
     @applied = config.dup

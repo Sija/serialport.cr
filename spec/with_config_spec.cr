@@ -6,7 +6,7 @@ private class SnapshotReadPort < TestPort
   property data_bits : Int32?
   getter fields_read = [] of Symbol
 
-  private def native_read_config(config : SerialPort::Port::Config)
+  protected def native_read_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
     @snapshot = config
     config.read_trace = fields_read
     if bits = data_bits
@@ -79,6 +79,51 @@ describe SerialPort::Port, "#read_config" do
   end
 end
 
+# Only the shared backend hooks are overridden; each public operation owns
+# its configuration snapshots and performs the usual validation.
+private class ConfigHookPort < TestPort
+  getter current = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+  getter reads = 0
+  getter writes = 0
+
+  protected def native_read_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
+    @reads += 1
+    config.merge!(current)
+    SerialPort::ReturnCode::Ok
+  end
+
+  protected def native_apply_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
+    @writes += 1
+    current.merge!(config)
+    SerialPort::ReturnCode::Ok
+  end
+end
+
+describe SerialPort::Port, "configuration hooks" do
+  it "uses a shared backend for value snapshots, editable snapshots and scoped updates" do
+    port = ConfigHookPort.new
+    port.open
+    snapshot = port.read_config
+    port.read_settings.should eq(snapshot.to_named_tuple)
+    port.reads.should eq(2)
+
+    snapshot.baud_rate = 4800
+    port.apply_config(snapshot)
+    port.configure(baud_rate: 19200)
+    port.configure(&.baud_rate=(38400))
+    port.update_config(baud_rate: 57600)
+    port.update_config(&.baud_rate=(115200))
+
+    port.with_config(baud_rate: 9600) do
+      port.read_settings[:baud_rate].should eq(9600)
+    end
+    port.current.matches?(baud_rate: 115200, parity: :odd).should be_true
+    snapshot.baud_rate.should eq(4800)
+    port.reads.should eq(6)
+    port.writes.should eq(7)
+  end
+end
+
 private class TemporaryConfigPort < TestPort
   getter current = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
   getter reads = 0
@@ -102,7 +147,7 @@ private class TemporaryConfigPort < TestPort
     snapshot
   end
 
-  private def native_apply_config(config : SerialPort::Port::Config)
+  protected def native_apply_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
     @writes += 1
     @applied_configs << config
     # A device may accept part of the configuration before reporting failure.
