@@ -60,6 +60,8 @@ describe SerialPort::Port, "#read_available" do
     port = QueuedInputPort.new
     port.read_available(max: 0_u32).should be_empty
     expect_raises(ArgumentError, "Negative byte limit") { port.read_available(max: -1_i64) }
+    expect_raises(ArgumentError, "Negative byte limit") { port.read_available(max: Int128::MIN) }
+    expect_raises(ArgumentError, "Byte limit exceeds Int32") { port.read_available(max: Int32::MAX.to_i64 + 1) }
     expect_raises(ArgumentError, "Byte limit exceeds Int32") { port.read_available(max: UInt128::MAX) }
     port.queue_queries.should eq(0)
     port.read_counts.should be_empty

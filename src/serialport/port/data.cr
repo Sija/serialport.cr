@@ -15,9 +15,9 @@ module SerialPort
       SerialPort.check!(yield buffer)
     end
 
-    private def checked_byte_count(count : Int, *, name : String = "count") : Int32
-      raise ::ArgumentError.new("Negative byte #{name}") if count.negative?
-      raise ::ArgumentError.new("Byte #{name} exceeds Int32") if count > Int32::MAX
+    private def checked_byte_count(count : Int) : Int32
+      raise ::ArgumentError.new("Negative byte count") if count.negative?
+      raise ::ArgumentError.new("Byte count exceeds Int32") if count > Int32::MAX
       count.to_i32
     end
 
@@ -150,7 +150,7 @@ module SerialPort
     # Like the Int32 overload, accepting any integer limit representable as a
     # nonnegative Int32.
     def read_available(max : Int) : Bytes
-      read_available(checked_byte_count(max, name: "limit"))
+      read_available(checked_byte_limit(max))
     end
 
     # Reads currently queued input into a writable *buffer* without waiting.
@@ -167,6 +167,12 @@ module SerialPort
     private def available_read_size(max : Int32?) : Int32
       available = bytes_available
       max ? Math.min(available, max) : available
+    end
+
+    private def checked_byte_limit(limit : Int) : Int32
+      raise ::ArgumentError.new("Negative byte limit") if limit.negative?
+      raise ::ArgumentError.new("Byte limit exceeds Int32") if limit > Int32::MAX
+      limit.to_i32
     end
 
     # Number of bytes queued for reading.
