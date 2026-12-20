@@ -557,6 +557,8 @@ end
 
 `write_up_to` waits for the OS to accept all bytes or a timeout.
 `write_nonblock` returns immediately. Both return the accepted byte count.
+A full output buffer returns `0` from `write_nonblock` (`false` from
+`write_byte_nonblock`), including on POSIX with libserialport 0.1.1.
 Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
 inspect the input and output queue sizes.
 

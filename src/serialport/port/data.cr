@@ -113,8 +113,17 @@ module SerialPort
     # Returns the number of bytes accepted without waiting for space.
     def write_nonblock(data : String | Bytes) : Int32
       perform_write(data) do |ptr, size|
-        LibSerialPort.nonblocking_write(self, ptr, size)
+        result = native_nonblocking_write(ptr, size)
+        {% if flag?(:unix) %}
+          # Before 0.1.2 a full output buffer was reported as SP_ERR_FAIL.
+          return 0 if result == ReturnCode::ErrFail.value && Errno.value == Errno::EAGAIN
+        {% end %}
+        result
       end
+    end
+
+    private def native_nonblocking_write(ptr, size)
+      LibSerialPort.nonblocking_write(self, ptr, size)
     end
 
     # Blocks until an event or timeout. Check readiness with a nonblocking
