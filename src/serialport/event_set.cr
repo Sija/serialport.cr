@@ -28,6 +28,7 @@ module SerialPort
     {% else %}
       @ptr = Pointer(LibSerialPort::EventSet).null
     {% end %}
+
     @registrations = [] of Registration
 
     # Yields a new instance of the receiving class and returns the block's
@@ -155,11 +156,15 @@ module SerialPort
       # Reject a stale set before yielding anything. Bound the traversal to
       # the initial size so a callback can add ports without extending it.
       validate_registrations!
+
       @registrations.size.times do |index|
         registration = @registrations[index]
+
         # Only a preceding callback could have invalidated this connection.
         validate_registration!(registration) unless index.zero?
+
         yield registration.port, registration.events
+
         return if closed?
       end
 
@@ -179,6 +184,7 @@ module SerialPort
     # valid, and even filtered-out registrations are checked for stale connections.
     def each_port(events : Event, & : Port ->) : Nil
       SerialPort.validate_flags!(events, "Invalid event selection")
+
       each_registration do |port, mask|
         yield port if mask.includes?(events)
       end
@@ -189,8 +195,12 @@ module SerialPort
     # A closed set returns an empty array; stale registrations raise `ClosedError`.
     def ports : Array(Port)
       result = Array(Port).new(@registrations.size)
+
       return result if closed?
-      each_valid_registration { |registration| result << registration.port }
+
+      each_valid_registration do |registration|
+        result << registration.port
+      end
       result
     end
 
@@ -200,7 +210,9 @@ module SerialPort
     def ports(events : Event) : Array(Port)
       SerialPort.validate_flags!(events, "Invalid event selection")
       result = [] of Port
+
       return result if closed?
+
       each_valid_registration do |registration|
         result << registration.port if registration.includes?(events)
       end
@@ -212,9 +224,15 @@ module SerialPort
     # registration lookup. The mapping retains the same port objects.
     # A closed set returns an empty hash; stale registrations raise `ClosedError`.
     def to_h : Hash(Port, Event)
-      result = Hash(Port, Event).new(initial_capacity: @registrations.size).compare_by_identity
+      result = Hash(Port, Event)
+        .new(initial_capacity: @registrations.size)
+        .compare_by_identity
+
       return result if closed?
-      each_valid_registration { |registration| result[registration.port] = registration.events }
+
+      each_valid_registration do |registration|
+        result[registration.port] = registration.events
+      end
       result
     end
 
@@ -222,6 +240,7 @@ module SerialPort
     # Closing an already closed set has no effect.
     def close : Nil
       return if closed?
+
       {% if flag?(:unix) %}
         @descriptors = [] of LibPoll::Descriptor
         @closed = true
@@ -229,12 +248,16 @@ module SerialPort
         LibSerialPort.free_event_set(@ptr)
         @ptr = Pointer(LibSerialPort::EventSet).null
       {% end %}
+
       @registrations = [] of Registration
     end
 
     # Reports the registration count and closed state without accessing ports.
     def inspect(io : IO) : Nil
-      io << "#<" << self.class << " registrations=" << @registrations.size << " closed=" << closed? << '>'
+      io << "#<" << self.class
+      io << " registrations=" << @registrations.size
+      io << " closed=" << closed?
+      io << '>'
     end
 
     # Formats the same local state as `inspect` without native queries.
@@ -260,6 +283,7 @@ module SerialPort
       if find_registration?(port)
         raise ::ArgumentError.new("Combine event flags for the same port")
       end
+
       SerialPort.validate_flags!(events, "Invalid event selection")
       port.check_event_access!(events)
       check_wait_handle_capacity!(events)
@@ -280,6 +304,7 @@ module SerialPort
     # A stale registration closes the set and raises `ClosedError`.
     def wait(timeout : Time::Span? = nil) : Nil
       validate_wait!(timeout)
+
       {% if flag?(:unix) %}
         EventWait.wait(@descriptors, timeout)
       {% else %}
@@ -297,6 +322,7 @@ module SerialPort
     # without waiting; use `wait` for portable notification without status.
     def wait_result(timeout : Time::Span? = nil) : Hash(Port, WaitStatus)
       validate_wait!(timeout)
+
       {% if flag?(:unix) %}
         result = Hash(Port, WaitStatus).new.compare_by_identity
         if EventWait.ready?(@descriptors, timeout)
@@ -371,6 +397,7 @@ module SerialPort
 
     private def each_valid_registration(& : Registration ->) : Nil
       raise ClosedError.new("Event set is closed") if closed?
+
       @registrations.each do |registration|
         validate_registration!(registration)
         yield registration

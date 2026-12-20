@@ -77,7 +77,6 @@ module SerialPort
         if flow_control && handshake_settings?(settings)
           raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
         end
-
         validate_settings!(settings)
         validate!(:flow_control, flow_control) if flow_control
       end
@@ -211,6 +210,7 @@ module SerialPort
       protected def temporary_copy?(settings : NamedTuple, flow_control : FlowControl?) : Config?
         check_usable!
         return if Config.empty_update?(settings, flow_control)
+
         copy = merged_copy(settings)
         begin
           copy.flow_control = flow_control if flow_control
@@ -235,9 +235,13 @@ module SerialPort
       # Return a value of that field's type or nil to clear it in the new base Config.
       def merge(other : Config, &) : Config
         check_usable!
+
         incoming = other.to_named_tuple
         current = incoming if same?(other)
-        resolved_copy(incoming, current: current) { |field, left, right| yield field, left, right }
+
+        resolved_copy(incoming, current: current) do |field, left, right|
+          yield field, left, right
+        end
       end
 
       # Resolves conflicts with non-nil keyword settings in an independent base Config.
@@ -245,13 +249,19 @@ module SerialPort
       def_config_keywords :merge, Config, accepts_block: true do |settings|
         check_usable!
         Config.validate_settings!(settings)
-        resolved_copy(settings) { |field, left, right| yield field, left, right }
+
+        resolved_copy(settings) do |field, left, right|
+          yield field, left, right
+        end
       end
 
       private def resolved_copy(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : Config
         current ||= to_named_tuple
         return Config.new(**current) if Config.empty_update?(incoming)
-        resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
+
+        resolved = resolve_settings(current, incoming) do |field, left, right|
+          yield field, left, right
+        end
         Config.new(**resolved)
       end
 
@@ -274,11 +284,14 @@ module SerialPort
                 else
                   right || left
                 end
+
         unless value.is_a?(T?)
           expected = public_type_name(T)
           actual = public_type_name(value.class)
-          raise ::ArgumentError.new("Invalid merge result for #{field}: expected #{expected} or nil, got #{actual}")
+          raise ::ArgumentError.new \
+            "Invalid merge result for #{field}: expected #{expected} or nil, got #{actual}"
         end
+
         Config.validate!(field, value) if value
         value
       end
@@ -311,9 +324,13 @@ module SerialPort
       # No fields are written by this method if the resolver fails.
       def merge!(other : Config, &) : self
         check_usable!
+
         incoming = other.to_named_tuple
         current = incoming if same?(other)
-        merge_resolved!(incoming, current: current) { |field, left, right| yield field, left, right }
+
+        merge_resolved!(incoming, current: current) do |field, left, right|
+          yield field, left, right
+        end
       end
 
       # Resolves conflicts with non-nil keyword settings before writing in place.
@@ -321,16 +338,22 @@ module SerialPort
       def_config_keywords :merge!, self, accepts_block: true do |settings|
         check_usable!
         Config.validate_settings!(settings)
-        merge_resolved!(settings) { |field, left, right| yield field, left, right }
+
+        merge_resolved!(settings) do |field, left, right|
+          yield field, left, right
+        end
       end
 
       private def merge_resolved!(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
         return self if Config.empty_update?(incoming)
+
         current ||= snapshot_settings(only: incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
+
         {% for field in FIELDS.keys %}
           self.{{ field.id }} = resolved[:{{ field.id }}] if incoming[:{{ field.id }}]
         {% end %}
+
         self
       end
 
@@ -362,6 +385,7 @@ module SerialPort
 
       protected def release_config : Nil
         return if @ptr.null?
+
         LibSerialPort.free_config(@ptr)
         @ptr = Pointer(LibSerialPort::PortConfig).null
       end
@@ -377,7 +401,7 @@ module SerialPort
         # the configuration then leaves this device setting unchanged.
         def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
           ptr = to_unsafe
-          ::SerialPort::Port::Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
+          SerialPort::Port::Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
           SerialPort.check! LibSerialPort.set_config_{{ field.id }}(ptr, {{ field.id }} || {{ definition[:unset] }})
         end
       {% end %}

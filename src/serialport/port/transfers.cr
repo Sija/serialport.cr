@@ -4,7 +4,8 @@ module SerialPort
     # raises `TransferTimeoutError` with the received bytes in its `partial`
     # property.
     def read_fully(count : Int32, timeout : Time::Span? = nil) : Bytes
-      read_fully?(count, timeout) || raise_transfer_failure(:read, 0, count, timeout, Bytes.empty)
+      read_fully?(count, timeout) ||
+        raise_transfer_failure(:read, 0, count, timeout, Bytes.empty)
     end
 
     # Reads exactly *count* bytes, returning nil only if a finite timeout
@@ -14,8 +15,10 @@ module SerialPort
     # the received prefix in `partial`.
     def read_fully?(count : Int32, timeout : Time::Span? = nil) : Bytes?
       data = read_up_to(count, timeout)
+
       return data if data.size == count
       return if timeout && data.empty?
+
       raise_transfer_failure(:read, data.size, count, timeout, data)
     end
 
@@ -36,7 +39,8 @@ module SerialPort
     # Blocks until *buffer* is full or the timeout expires. A timeout raises
     # `TransferTimeoutError`; bytes already received remain in *buffer*.
     def read_fully(buffer : Bytes, timeout : Time::Span? = nil) : Int32
-      read_fully?(buffer, timeout) || raise_transfer_failure(:read, 0, buffer.size, timeout)
+      read_fully?(buffer, timeout) ||
+        raise_transfer_failure(:read, 0, buffer.size, timeout)
     end
 
     # Fills *buffer* and returns its size (including zero for an empty buffer).
@@ -62,8 +66,10 @@ module SerialPort
     # raise `IncompleteTransferError`. Use `drain` to wait for transmission.
     def write_fully?(data : String | Bytes, timeout : Time::Span? = nil) : Bool
       count = write_up_to(data, timeout)
+
       return true if count == data.bytesize
       return false if timeout && count.zero?
+
       raise_transfer_failure(:write, count, data.bytesize, timeout)
     end
 
@@ -71,15 +77,22 @@ module SerialPort
     # already owned by the caller). Build the partial slice only on failure.
     private def read_exactly_into?(buffer : Bytes, timeout : Time::Span?, & : Int32 -> Bytes?) : Int32?
       count = read_up_to(buffer, timeout)
+
       return count if count == buffer.size
       return if timeout && count.zero?
+
       partial = yield count
       raise_transfer_failure(:read, count, buffer.size, timeout, partial)
     end
 
     # Never retry a short exact transfer; only a finite wait can time out.
     private def raise_transfer_failure(operation : TransferFailure::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil)
-      progress = {operation: operation, transferred: transferred, expected: expected, partial: partial}
+      progress = {
+        operation:   operation,
+        transferred: transferred,
+        expected:    expected,
+        partial:     partial,
+      }
       if timeout
         raise TransferTimeoutError.new(**progress)
       else

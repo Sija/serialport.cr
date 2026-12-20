@@ -7,7 +7,8 @@ module SerialPort
 
     # Shows local lifecycle state without querying the device.
     def inspect(io : IO) : Nil
-      io << "#<" << self.class << " state=" << @state
+      io << "#<" << self.class
+      io << " state=" << @state
       io << " mode=" << @mode if open?
       io << " break=" << @break_state if break_active?
       io << '>'
@@ -53,7 +54,11 @@ module SerialPort
     def usb_location : NamedTuple(bus: Int32, address: Int32)?
       usb_bus = uninitialized Int32
       usb_address = uninitialized Int32
-      return unless usb_metadata_available? { native_usb_location(pointerof(usb_bus), pointerof(usb_address)) }
+
+      return unless usb_metadata_available? do
+                      native_usb_location(pointerof(usb_bus), pointerof(usb_address))
+                    end
+
       {bus: usb_bus, address: usb_address}
     end
 
@@ -73,7 +78,11 @@ module SerialPort
     def usb_ids : NamedTuple(vendor_id: Int32, product_id: Int32)?
       usb_vid = uninitialized Int32
       usb_pid = uninitialized Int32
-      return unless usb_metadata_available? { native_usb_ids(pointerof(usb_vid), pointerof(usb_pid)) }
+
+      return unless usb_metadata_available? do
+                      native_usb_ids(pointerof(usb_vid), pointerof(usb_pid))
+                    end
+
       {vendor_id: usb_vid, product_id: usb_pid}
     end
 

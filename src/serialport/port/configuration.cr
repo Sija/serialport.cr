@@ -61,9 +61,11 @@ module SerialPort
 
     private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?, & : Config ->) : Nil
       Config.validate_update!(overrides, flow_control)
+
       generation = open_generation
       settings = read_config
       check_connection!(generation, "editing configuration")
+
       @editing_generation = generation
       begin
         settings.assign_settings(overrides, flow_control)
@@ -126,6 +128,7 @@ module SerialPort
 
     private def with_temporary_config(settings : NamedTuple, flow_control : FlowControl?, &)
       Config.validate_update!(settings, flow_control)
+
       generation = open_generation
       original = read_config
       check_connection!(generation, "editing configuration")
@@ -166,6 +169,7 @@ module SerialPort
 
     private def check_config_write!
       check_open!
+
       if @editing_generation == open_generation
         raise ConfigurationConflictError.new("Edit the snapshot yielded by configure instead of writing to the port")
       end

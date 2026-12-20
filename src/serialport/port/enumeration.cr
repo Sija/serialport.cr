@@ -105,8 +105,10 @@ module SerialPort
     # Looks up the port by device name or path synchronously without opening it.
     def initialize(name : String | Path)
       name = name.to_s
+
       raise ::ArgumentError.new("Empty port name") if name.empty?
       raise ::ArgumentError.new("Port name contains NUL") if name.includes?('\0')
+
       @ptr = native_lookup_port(name)
     end
 

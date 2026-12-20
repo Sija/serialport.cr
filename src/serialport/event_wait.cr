@@ -14,10 +14,12 @@ module SerialPort
 
       def self.descriptor(fd : LibC::Int, mask : Event) : LibPoll::Descriptor
         raise_invalid_descriptor! if fd.negative?
+
         events = 0_i16
         events |= LibPoll::POLLIN if mask.rx_ready?
         events |= LibPoll::POLLOUT if mask.tx_ready?
         events |= LibPoll::POLLERR if mask.error?
+
         LibPoll::Descriptor.new(fd: fd, events: events)
       end
 
@@ -32,9 +34,11 @@ module SerialPort
       # timeout can expire before poll is called, leaving old revents intact.
       def self.ready?(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), timeout : Time::Span?) : Bool
         count = LibPoll::Count.new(descriptors.size)
+
         # A fresh sub-millisecond wait gets one poll tick, even if its
         # original duration is shorter than a clock query.
         deadline = Deadline.new(Math.max(timeout, 1.millisecond)) if timeout
+
         EventWait.poll_until_ready(deadline) do |ms|
           result = LibPoll.poll(descriptors, count, ms)
           if result.positive? && descriptors.any? { |entry| (entry.revents & LibPoll::POLLNVAL) != 0 }
@@ -71,9 +75,11 @@ module SerialPort
           else
             ms = -1
           end
-          result = yield ms
-          return true if result.positive?
-          if result.negative?
+
+          case result = yield ms
+          when .positive?
+            return true
+          when .negative?
             error = Errno.value
             raise OSError.new(error.message, error.value) unless error == Errno::EINTR
           end
