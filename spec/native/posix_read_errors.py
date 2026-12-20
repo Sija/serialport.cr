@@ -15,6 +15,7 @@ probe = r"""
 #define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,16 +43,29 @@ static void timeout_update(struct timeout *timeout) { (void)timeout; }
 static struct timeval *timeout_timeval(struct timeout *timeout) { (void)timeout; return NULL; }
 
 static int partial, read_error, hangup, reads;
+static int final_data, final_error;
+static int real_pipe, peer = -1;
 static ssize_t mock_read(int fd, void *buf, size_t count) {
+    if (real_pipe)
+        return read(fd, buf, count);
     (void)fd;
-    CHECK(++reads <= 2);
+    CHECK(++reads <= (partial && final_data ? 3 : 2));
+    if (reads == (partial ? 3 : 2) && final_data) {
+        CHECK(count >= 2);
+        memcpy(buf, "cd", 2);
+        return 2;
+    }
+    if (reads == 2 && final_error) {
+        errno = final_error;
+        return -1;
+    }
     if (reads == 1 && partial) {
         CHECK(count >= 2);
         memcpy(buf, "ab", 2);
         return 2;
     }
     errno = read_error;
-    return -1;
+    return read_error ? -1 : 0;
 }
 
 static int mock_select(int nfds, fd_set *r, fd_set *w, fd_set *e, struct timeval *t) {
@@ -61,11 +75,20 @@ static int mock_select(int nfds, fd_set *r, fd_set *w, fd_set *e, struct timeval
 
 static int mock_poll(struct pollfd *fds, nfds_t nfds, int timeout) {
     CHECK(nfds == 1 && timeout == 0);
+    if (real_pipe) {
+        if (peer >= 0) {
+            /* Queue data and disconnect after the first real read. */
+            CHECK(write(peer, "ef", 2) == 2);
+            CHECK(close(peer) == 0);
+            peer = -1;
+        }
+        return poll(fds, nfds, timeout);
+    }
     if (hangup < 0) {
         errno = EINTR;
         return -1;
     }
-    fds[0].revents = hangup ? POLLHUP : 0;
+    fds[0].revents = hangup;
     return hangup;
 }
 
@@ -74,13 +97,20 @@ static int mock_poll(struct pollfd *fds, nfds_t nfds, int timeout) {
 #define poll mock_poll
 """ + functions + r"""
 
+static enum sp_return nonblocking_read(struct sp_port *port, void *buf, size_t count,
+                                      unsigned int timeout_ms) {
+    (void)timeout_ms;
+    return sp_nonblocking_read(port, buf, count);
+}
+
 int main(void) {
     struct sp_port port = {.fd = 3, .name = "tty"};
     unsigned char buffer[4] = {0};
 
     for (int i = 0; i < 2; ++i) {
         read_error = i ? EAGAIN : EIO;
-        hangup = partial = 1;
+        hangup = POLLHUP;
+        partial = 1;
         reads = 0;
         CHECK(sp_blocking_read(&port, buffer, sizeof(buffer), 0) == 2);
         CHECK(memcmp(buffer, "ab", 2) == 0 && reads == 2);
@@ -105,6 +135,59 @@ int main(void) {
         CHECK(sp_blocking_read(&port, buffer, sizeof(buffer), 0) == SP_ERR_FAIL);
         CHECK(errno == EIO);
     }
+
+    /* Data arriving after an unsuccessful read but before the hangup
+       check must still be delivered. A readable hangup merits at most
+       one final read; an empty retry must not turn into a busy loop. */
+    typedef enum sp_return (*read_fn)(struct sp_port *, void *, size_t, unsigned int);
+    read_fn read_fns[] = {sp_blocking_read, sp_blocking_read_next, nonblocking_read};
+    partial = 0;
+    hangup = POLLHUP | POLLIN;
+    int errors[] = {0, EAGAIN, EIO};
+    for (size_t i = 0; i < sizeof(read_fns) / sizeof(*read_fns); ++i) {
+        for (size_t j = 0; j < sizeof(errors) / sizeof(*errors); ++j) {
+            read_error = errors[j];
+            final_data = 1;
+            reads = 0;
+            CHECK(read_fns[i](&port, buffer, 2, 0) == 2);
+            CHECK(memcmp(buffer, "cd", 2) == 0 && reads == 2);
+
+            final_data = reads = 0;
+            CHECK(read_fns[i](&port, buffer, 2, 0) == SP_ERR_FAIL);
+            CHECK(errno == EIO && reads == 2);
+
+            final_error = EBADF;
+            reads = 0;
+            CHECK(read_fns[i](&port, buffer, 2, 0) == SP_ERR_FAIL);
+            CHECK(errno == EBADF && reads == 2);
+            final_error = 0;
+        }
+    }
+
+    partial = final_data = 1;
+    reads = 0;
+    CHECK(sp_blocking_read(&port, buffer, sizeof(buffer), 0) == 4);
+    CHECK(memcmp(buffer, "abcd", 4) == 0 && reads == 3);
+    partial = final_data = 0;
+
+    /* Ordinary POLLIN isn't a hangup; nonblocking reads need not
+       recheck the descriptor or repeatedly retry if input arrives. */
+    read_error = EAGAIN;
+    hangup = POLLIN;
+    reads = 0;
+    CHECK(sp_nonblocking_read(&port, buffer, sizeof(buffer)) == 0 && reads == 1);
+
+    int fds[2];
+    CHECK(pipe(fds) == 0);
+    CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    port.fd = fds[0];
+    real_pipe = 1;
+    peer = fds[1];
+    CHECK(sp_nonblocking_read(&port, buffer, sizeof(buffer)) == 2);
+    CHECK(memcmp(buffer, "ef", 2) == 0 && peer == -1);
+    CHECK(sp_nonblocking_read(&port, buffer, sizeof(buffer)) == SP_ERR_FAIL);
+    CHECK(errno == EIO);
+    CHECK(close(fds[0]) == 0);
 
     return 0;
 }
