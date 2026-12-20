@@ -1,0 +1,100 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -1173,6 +1173,22 @@
+ 
+ 	RETURN_OK();
+ }
++
++/* Always retrieve the transferred byte count, even for an immediate
++ * completion. A serial timeout can complete successfully with a short
++ * transfer. Wait for any pending read before returning the caller's buffer. */
++static enum sp_return read_with_completion(struct sp_port *port, void *buf,
++                                           DWORD count, DWORD *bytes_read)
++{
++	if (!ReadFile(port->hdl, buf, count, NULL, &port->read_ovl) &&
++			GetLastError() != ERROR_IO_PENDING)
++		RETURN_FAIL("ReadFile() failed");
++
++	if (!GetOverlappedResult(port->hdl, &port->read_ovl, bytes_read, TRUE))
++		RETURN_FAIL("GetOverlappedResult() failed");
++
++	RETURN_OK();
++}
+ #endif
+ 
+ #ifndef _WIN32
+@@ -1211,18 +1227,7 @@
+ 	/* Set timeout. */
+ 	TRY(set_read_timeouts(port, 0, 0, timeout_ms));
+ 
+-	/* Start read. */
+-	if (ReadFile(port->hdl, buf, (DWORD) count, NULL, &port->read_ovl)) {
+-		DEBUG("Read completed immediately");
+-		bytes_read = (DWORD) count;
+-	} else if (GetLastError() == ERROR_IO_PENDING) {
+-		DEBUG("Waiting for read to complete");
+-		if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, TRUE) == 0)
+-			RETURN_FAIL("GetOverlappedResult() failed");
+-		DEBUG_FMT("Read completed, %d/%d bytes read", bytes_read, count);
+-	} else {
+-		RETURN_FAIL("ReadFile() failed");
+-	}
++	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
+ 
+ 	TRY(restart_wait_if_needed(port, bytes_read));
+ 
+@@ -1326,27 +1331,12 @@
+ 	/* Set timeout. */
+ 	TRY(set_read_timeouts(port, MAXDWORD, MAXDWORD, timeout_val));
+ 
+-	/* Loop until we have at least one byte, or timeout is reached. */
+-	while (bytes_read == 0) {
+-		/* Start read. */
+-		if (ReadFile(port->hdl, buf, (DWORD) count, &bytes_read, &port->read_ovl)) {
+-			DEBUG("Read completed immediately");
+-		} else if (GetLastError() == ERROR_IO_PENDING) {
+-			DEBUG("Waiting for read to complete");
+-			if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, TRUE) == 0)
+-				RETURN_FAIL("GetOverlappedResult() failed");
+-			if (bytes_read > 0) {
+-				DEBUG("Read completed");
+-			} else if (timeout_ms > 0) {
+-				DEBUG("Read timed out");
+-				break;
+-			} else {
+-				DEBUG("Restarting read");
+-			}
+-		} else {
+-			RETURN_FAIL("ReadFile() failed");
+-		}
+-	}
++	/* A finite, successful zero-byte completion means a timeout.
++	 * Retry only in the indefinite mode, for which the driver timeout
++	 * is MAXDWORD - 1. */
++	do {
++		TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
++	} while (timeout_ms == 0 && bytes_read == 0);
+ 
+ 	TRY(restart_wait_if_needed(port, bytes_read));
+ 
+@@ -1431,17 +1421,9 @@
+ 	/* Set timeout. */
+ 	TRY(set_read_timeouts(port, MAXDWORD, 0, 0));
+ 
+-	/* Do read. */
+-	if (ReadFile(port->hdl, buf, (DWORD) count, NULL, &port->read_ovl) == 0)
+-		if (GetLastError() != ERROR_IO_PENDING)
+-			RETURN_FAIL("ReadFile() failed");
+-
+-	/* The immediate read timeout mode does not wait for input, but the
+-	 * driver can still complete ReadFile asynchronously. Wait for that
+-	 * completion before returning, so it cannot retain the caller's
+-	 * buffer or lose bytes received in the meantime. */
+-	if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, TRUE) == 0)
+-		RETURN_FAIL("GetOverlappedResult() failed");
++	/* Immediate timeout mode does not wait for input, but the
++	 * driver can still complete ReadFile asynchronously. */
++	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
+ 
+ 	TRY(restart_wait_if_needed(port, bytes_read));
+ 
