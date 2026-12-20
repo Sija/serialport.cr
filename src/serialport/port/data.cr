@@ -21,6 +21,14 @@ module SerialPort
       count.to_i32
     end
 
+    # Validate the timeout before a count error only when delegation is impossible.
+    # Valid counts reach the Int32 overload, which checks the timeout itself.
+    private def checked_byte_count(count : Int, &) : Int32
+      return count.to_i32 if !count.negative? && count <= Int32::MAX
+      yield
+      checked_byte_count(count)
+    end
+
     private def check_writable_buffer!(buffer : Bytes) : Nil
       raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
     end
@@ -64,17 +72,17 @@ module SerialPort
     {% end %}
 
     # Like the Int32 overload, accepting any integer count representable as a
-    # nonnegative Int32. Validate the timeout before narrowing the count.
+    # nonnegative Int32. Invalid timeouts take precedence over invalid counts.
     def read_up_to(count : Int, timeout : Time::Span? = nil) : Bytes
-      Timeout.transfer_ms(timeout)
-      read_up_to(checked_byte_count(count), timeout)
+      count = checked_byte_count(count) { Timeout.transfer_ms(timeout) }
+      read_up_to(count, timeout)
     end
 
     # Like the Int32 overload, accepting any integer count representable as a
     # nonnegative Int32.
     def read_some(count : Int, timeout : Time::Span? = nil) : Bytes
-      Timeout.readiness_ms(timeout)
-      read_some(checked_byte_count(count), timeout)
+      count = checked_byte_count(count) { Timeout.readiness_ms(timeout) }
+      read_some(count, timeout)
     end
 
     # Like the Int32 overload, accepting any integer count representable as a

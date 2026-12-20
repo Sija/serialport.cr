@@ -1,4 +1,4 @@
-require "./spec_helper"
+require "./support/timeout_trace"
 
 # A short blocking transfer signals timeout, not a request to retry.
 private class TransferPort < TestPort
@@ -231,12 +231,42 @@ describe SerialPort::Port, "allocating read counts" do
   {% end %}
 
   {% for method in [:read_up_to, :read_some, :read_fully, :read_fully?] %}
+    it "converts the timeout once for any integer count in {{ method.id }}" do
+      port = TestPort.new
+      {0_i8, 0_i16, 0_i32, 0_i64, 0_i128, 0_u8, 0_u16, 0_u32, 0_u64, 0_u128}.each do |count|
+        {nil, 1.nanosecond, 1.second}.each do |timeout|
+          before = SerialPort::Timeout.conversions
+          port.{{ method.id }}(count, timeout).should eq(Bytes.empty)
+          SerialPort::Timeout.conversions.should eq(before + 1)
+        end
+      end
+    end
+
     it "checks the timeout before a wide count in {{ method.id }}" do
       port = TestPort.new
+      before = SerialPort::Timeout.conversions
       expect_raises(ArgumentError, "Zero timeout") { port.{{ method.id }}(UInt128::MAX, Time::Span::ZERO) }
       expect_raises(ArgumentError, "Negative timeout") { port.{{ method.id }}(-1_i64, -1.nanosecond) }
+      expect_raises(ArgumentError, "Byte count exceeds Int32") { port.{{ method.id }}(UInt128::MAX, 1.second) }
+      expect_raises(ArgumentError, "Negative byte count") { port.{{ method.id }}(-1_i64, nil) }
+      SerialPort::Timeout.conversions.should eq(before + 4)
     end
   {% end %}
+
+  it "applies the readiness limit after rounding even when narrowing an integer count" do
+    port = TestPort.new
+    max = UInt32::MAX.milliseconds
+    port.read_some(0_u32, max - 1.millisecond).should be_empty
+    {% if flag?(:win32) %}
+      expect_raises(ArgumentError, "Timeout rounds to Windows MAXDWORD") { port.read_some(0_u32, max) }
+      expect_raises(ArgumentError, "Timeout rounds to Windows MAXDWORD") { port.read_some(UInt128::MAX, max - 1.nanosecond) }
+    {% else %}
+      port.read_some(0_u32, max).should be_empty
+      expect_raises(ArgumentError, "Byte count exceeds Int32") { port.read_some(UInt128::MAX, max - 1.nanosecond) }
+    {% end %}
+    port.read_up_to(0_u32, max).should be_empty
+    expect_raises(ArgumentError, "Byte count exceeds Int32") { port.read_up_to(UInt128::MAX, max) }
+  end
 
   it "delegates wide allocating reads to the Int32 overload" do
     port = TransferPort.new(2)
