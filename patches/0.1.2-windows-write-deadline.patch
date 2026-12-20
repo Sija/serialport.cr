@@ -1,0 +1,74 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -864,6 +864,28 @@
+ 
+ 	RETURN_OK();
+ }
++
++/* Check the original monotonic budget and round positive remaining time up.
++ * A zero COMMTIMEOUTS constant means no timeout, not an expired deadline. */
++static bool write_remaining_ms(struct timeout *timeout, DWORD *ms)
++{
++	struct time rounded;
++
++	if (!timeout->ms) {
++		*ms = 0;
++		return true;
++	}
++
++	if (timeout_check(timeout) || timeout->delta.ticks <= 0)
++		return false;
++
++	*ms = timeout_remaining_ms(timeout);
++	time_set_ms(&rounded, *ms);
++	if (*ms < MAXDWORD && time_greater(&timeout->delta, &rounded))
++		++*ms;
++	return true;
++}
++
+ #endif
+ 
+ SP_API enum sp_return sp_blocking_write(struct sp_port *port, const void *buf,
+@@ -894,16 +916,30 @@
+ 	struct timeout timeout;
+ 
+ 	timeout_start(&timeout, timeout_ms);
++	/* Account for an earlier asynchronous write in the same budget. */
++	timeout_update(&timeout);
++	while (port->writing && timeout_ms) {
++		DWORD wait_result;
++
++		if (!write_remaining_ms(&timeout, &remaining_ms))
++			RETURN_INT(0);
++		/* MAXDWORD is INFINITE for WaitForSingleObject, even when the
++		 * caller's timeout is finite. Wait in bounded intervals. */
++		wait_result = WaitForSingleObject(port->write_ovl.hEvent,
++			remaining_ms == MAXDWORD ? MAXDWORD - 1 : remaining_ms);
++		if (wait_result == WAIT_OBJECT_0)
++			break;
++		if (wait_result != WAIT_TIMEOUT)
++			RETURN_FAIL("Waiting for previous write failed");
++	}
+ 
+ 	TRY(await_write_completion(port));
+ 
+ 	while (total_bytes_written < count) {
+ 
+-		if (timeout_check(&timeout))
++		if (!write_remaining_ms(&timeout, &remaining_ms))
+ 			break;
+ 
+-		remaining_ms = timeout_remaining_ms(&timeout);
+-
+ 		TRY(set_write_timeout(port, remaining_ms));
+ 
+ 		/* Reduce write size if it exceeds the WriteFile limit. */
+@@ -917,8 +953,6 @@
+ 
+ 		result = WriteFile(port->hdl, write_ptr, write_size, NULL, &port->write_ovl);
+ 
+-		timeout_update(&timeout);
+-
+ 		if (result) {
+ 			DEBUG("Write completed immediately");
+ 			bytes_written = write_size;
