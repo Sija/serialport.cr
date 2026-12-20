@@ -835,8 +835,8 @@ and expired deadlines without catching unrelated I/O or argument errors.
 
 ## Development
 
-Set `LIBSERIALPORT_DEBUG=1` for native tracing. The `serialport` log source
-reports cleanup failures while another exception is in flight.
+The `serialport` log source reports cleanup failures while another exception
+is in flight.
 
 Run `crystal spec` with Crystal 1.19.0 and the latest supported 1.x version.
 The loopback tests require a dedicated serial port with
