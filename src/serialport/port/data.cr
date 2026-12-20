@@ -64,7 +64,7 @@ module SerialPort
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.transfer_ms(timeout)
         perform_read({{ arg.id }}, blocking: true) do |dest|
-          LibSerialPort.blocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+          native_blocking_read(dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
       end
 
@@ -74,7 +74,7 @@ module SerialPort
       def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.readiness_ms(timeout)
         perform_read({{ arg.id }}, blocking: true) do |dest|
-          LibSerialPort.blocking_read_next(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+          native_blocking_read_next(dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
       end
 
@@ -82,10 +82,22 @@ module SerialPort
       # when nothing is ready. A writable buffer receives the bytes in place.
       def read_nonblock({{ arg.id }} : {{ type }}) : {{ result }}
         perform_read({{ arg.id }}, blocking: false) do |dest|
-          LibSerialPort.nonblocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size))
+          native_nonblocking_read(dest.to_unsafe, LibC::SizeT.new(dest.size))
         end
       end
     {% end %}
+
+    private def native_blocking_read(ptr, size, ms)
+      LibSerialPort.blocking_read(self, ptr, size, ms)
+    end
+
+    private def native_blocking_read_next(ptr, size, ms)
+      LibSerialPort.blocking_read_next(self, ptr, size, ms)
+    end
+
+    private def native_nonblocking_read(ptr, size)
+      LibSerialPort.nonblocking_read(self, ptr, size)
+    end
 
     # Like the Int32 overload, accepting any integer count representable as a
     # nonnegative Int32. Invalid timeouts take precedence over invalid counts.
@@ -124,7 +136,7 @@ module SerialPort
       ms = Timeout.transfer_ms(timeout)
       perform_write(data) do |ptr, size|
         check_selectable_handle!
-        LibSerialPort.blocking_write(self, ptr, size, ms)
+        native_blocking_write(ptr, size, ms)
       end
     end
 
@@ -142,6 +154,10 @@ module SerialPort
 
     private def native_nonblocking_write(ptr, size)
       LibSerialPort.nonblocking_write(self, ptr, size)
+    end
+
+    private def native_blocking_write(ptr, size, ms)
+      LibSerialPort.blocking_write(self, ptr, size, ms)
     end
 
     # Blocks until an event or timeout. Check readiness with a nonblocking
