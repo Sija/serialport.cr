@@ -43,7 +43,8 @@ module SerialPort
       end
 
       def self.poll_ms(remaining : Time::Span) : Int32
-        Timeout.transfer_ms(Math.min(remaining, Int32::MAX.milliseconds)).to_i
+        # Only the validated initial budget and positive remainders reach poll.
+        Timeout.to_ms(Math.min(remaining, Int32::MAX.milliseconds)).to_i
       end
 
       def self.poll_until_ready(timeout : Time::Span, *, deadline = Deadline.new(timeout), & : Int32 -> Int32) : Nil
