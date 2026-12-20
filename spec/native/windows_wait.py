@@ -1,16 +1,24 @@
-"""Exercise Windows receive event rearming after empty reads."""
+"""Exercise Windows receive event rearming after empty reads and queue checks."""
 
 from native_probe import extract, read_source, run_probe
 
 source = read_source()
 functions = extract(source, "static enum sp_return restart_wait(", "#endif")
-functions += extract(source, "static enum sp_return restart_wait_if_needed(", "\n}") + "\n}\n"
+functions += extract(source, "static bool wait_needs_restart(", "/* Always retrieve the transferred byte count")
+functions += extract(source, "SP_API enum sp_return sp_input_waiting(", "SP_API enum sp_return sp_output_waiting(")
 
 probe = r"""
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
+#define _WIN32
+#define SP_API
+#define TRACE(...)
+#define CHECK_OPEN_PORT()
+#define DEBUG_FMT(...)
+#define RETURN_INT(count) return (count)
 #define TRUE 1
 #define FALSE 0
 #define ERROR_IO_PENDING 997
@@ -132,6 +140,45 @@ int main(void) {
     reset(1, 1);
     clear_fails = 1;
     CHECK(restart_wait_if_needed(&port, 0) == SP_ERR_FAIL);
+    CHECK(GetLastError() == ERROR_ACCESS_DENIED && !rearms);
+
+    /* An empty queue snapshot must also rearm a completed wait, without
+       querying the driver more than once. */
+    reset(1, 1);
+    CHECK(sp_input_waiting(&port) == 0);
+    CHECK(queries == 1 && harvested == 1 && rearms == 1 && !port.wait_ovl.completed);
+    CHECK(sp_input_waiting(&port) == 0);
+    CHECK(queries == 2 && harvested == 1 && rearms == 1 && port.wait_running);
+
+    reset(0, 0);
+    immediate = 1;
+    CHECK(restart_wait(&port) == SP_OK);
+    CHECK(!port.wait_running && port.wait_ovl.completed && rearms == 1);
+    CHECK(sp_input_waiting(&port) == 0);
+    CHECK(queries == 1 && !harvested && rearms == 2 && port.wait_running);
+
+    /* A nonempty queue snapshot must preserve the signaled wait. */
+    reset(1, 1);
+    queued = 2;
+    CHECK(sp_input_waiting(&port) == 2);
+    CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
+
+    /* An aborted wait is rearmed after a zero count, too. */
+    reset(1, 1);
+    completion_error = ERROR_OPERATION_ABORTED;
+    CHECK(sp_input_waiting(&port) == 0);
+    CHECK(queries == 1 && harvested == 1 && rearms == 1 && port.last_wait_thread_exited);
+    CHECK(sp_input_waiting(&port) == 0);
+    CHECK(queries == 2 && harvested == 2 && rearms == 1 && !port.last_wait_thread_exited);
+
+    reset(1, 1);
+    completion_error = ERROR_ACCESS_DENIED;
+    CHECK(sp_input_waiting(&port) == SP_ERR_FAIL);
+    CHECK(GetLastError() == ERROR_ACCESS_DENIED && harvested == 1 && !rearms);
+
+    reset(1, 1);
+    clear_fails = 1;
+    CHECK(sp_input_waiting(&port) == SP_ERR_FAIL);
     CHECK(GetLastError() == ERROR_ACCESS_DENIED && !rearms);
 
     return 0;
