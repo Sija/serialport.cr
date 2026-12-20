@@ -24,9 +24,24 @@
 +		}
  		DEBUG("Previous write completed");
  	}
-@@ -959,4 +968,78 @@
+@@ -959,4 +968,93 @@
  	RETURN_OK();
  }
++
++/* Only a failed submission with no outstanding operation needs manual
++ * re-signaling. The system signals successful or pending writes itself. */
++static enum sp_return submit_write(struct sp_port *port, const void *buf, DWORD count)
++{
++	if (!WriteFile(port->hdl, buf, count, NULL, &port->write_ovl)) {
++		DWORD error = GetLastError();
++		if (error != ERROR_IO_PENDING) {
++			SetEvent(port->write_ovl.hEvent);
++			SetLastError(error);
++			RETURN_FAIL("WriteFile() failed");
++		}
++	}
++	RETURN_OK();
++}
 +
 +/* Keep the original duration and start counter separate so even a long
 + * finite timeout cannot overflow an absolute counter deadline. */
@@ -103,9 +118,10 @@
 +
  #endif
  
-@@ -986,7 +1069,22 @@
+@@ -985,8 +1083,22 @@
+ 	size_t remaining_bytes, total_bytes_written = 0;
  	const uint8_t *write_ptr = (uint8_t *) buf;
- 	bool result;
+-	bool result;
 -	struct timeout timeout;
 -
 -	timeout_start(&timeout, timeout_ms);
@@ -129,7 +145,7 @@
 +	}
  
  	TRY(await_write_completion(port));
-@@ -994,10 +1092,21 @@
+@@ -994,10 +1106,21 @@
  	while (total_bytes_written < count) {
  
 -		if (timeout_check(&timeout))
@@ -155,9 +171,11 @@
 +		}
  
  		/* Reduce write size if it exceeds the WriteFile limit. */
-@@ -1012,26 +1121,18 @@
- 		result = WriteFile(port->hdl, write_ptr, write_size, NULL, &port->write_ovl);
+@@ -1010,28 +1133,17 @@
+ 		/* Start write. */
  
+-		result = WriteFile(port->hdl, write_ptr, write_size, NULL, &port->write_ovl);
+-
 -		timeout_update(&timeout);
 -
 -		if (result) {
@@ -175,8 +193,8 @@
 -			}
 -			DEBUG_FMT("Write completed, %d/%d bytes written", bytes_written, write_size);
 -		} else {
-+		if (!result && GetLastError() != ERROR_IO_PENDING)
- 			RETURN_FAIL("WriteFile() failed");
+-			RETURN_FAIL("WriteFile() failed");
++		TRY(submit_write(port, write_ptr, write_size));
 +
 +		/* Success can mean a partial transfer, even on immediate completion. */
 +		if (!GetOverlappedResult(port->hdl, &port->write_ovl, &bytes_written, TRUE)) {
@@ -191,7 +209,7 @@
 +			break;
  	}
  
-@@ -1112,15 +1213,8 @@
+@@ -1112,15 +1224,8 @@
  	size_t buf_bytes;
  
 -	/* Check whether previous write is complete. */
@@ -211,7 +229,7 @@
 +	TRY(await_write_completion(port));
  
  	/* Set timeout. */
-@@ -1135,19 +1229,17 @@
+@@ -1135,19 +1240,15 @@
  	memcpy(port->write_buf, buf, buf_bytes);
  
 -	/* Start asynchronous write. */
@@ -231,9 +249,7 @@
 -
 +	/* Only a genuinely pending write transfers ownership to the port. */
 +	DWORD accepted;
-+	if (!WriteFile(port->hdl, port->write_buf, (DWORD) buf_bytes, NULL, &port->write_ovl)
-+			&& GetLastError() != ERROR_IO_PENDING)
-+		RETURN_FAIL("WriteFile() failed");
++	TRY(submit_write(port, port->write_buf, (DWORD) buf_bytes));
 +
 +	if (GetOverlappedResult(port->hdl, &port->write_ovl, &accepted, FALSE))
 +		RETURN_INT((int) accepted);

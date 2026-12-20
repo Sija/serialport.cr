@@ -70,6 +70,7 @@ static int submit_pending, setup_ticks, correction_ticks, settings_calls, fail_c
 static enum sp_return await_write_completion(struct sp_port *port);
 static int busy, flushes;
 static DWORD submission_error, completion_error;
+static int event_signaled, event_signals;
 static BOOL FlushFileBuffers(HANDLE h) { (void)h; ++flushes; return TRUE; }
 static void AcquireSRWLockExclusive(int *lock) { ++*lock; }
 static void ReleaseSRWLockExclusive(int *lock) { --*lock; }
@@ -88,6 +89,13 @@ static BOOL QueryPerformanceCounter(LARGE_INTEGER *value) {
 }
 static void SetLastError(DWORD error) { error_code = error; }
 static DWORD GetLastError(void) { return error_code; }
+static BOOL SetEvent(HANDLE event) {
+    (void)event;
+    ++event_signals;
+    event_signaled = 1;
+    SetLastError(0); /* Ensure the caller saves the original error. */
+    return TRUE;
+}
 static DWORD WaitForSingleObject(HANDLE h, DWORD ms) {
     (void)h;
     if (waits >= 4) return WAIT_FAILED;
@@ -111,6 +119,7 @@ static BOOL GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, BOOL wai
             return FALSE;
         }
         busy = 0;
+        event_signaled = 1;
         if (completion_error) {
             error_code = completion_error;
             return FALSE;
@@ -146,6 +155,7 @@ static BOOL WriteFile(HANDLE h, const void *buf, DWORD size, DWORD *written, OVE
     write_ms[writes++] = active_port->timeouts.WriteTotalTimeoutConstant;
     if (writes == 1) ticks += first_write_ticks;
     transferred = size < completion_limit ? size : completion_limit;
+    event_signaled = 0;
     if (submission_error) {
         error_code = submission_error;
         return FALSE;
@@ -168,6 +178,8 @@ static void reset(BOOL writing, int64_t completes_at) {
     };
     busy = flushes = 0;
     submission_error = completion_error = 0;
+    event_signaled = !writing;
+    event_signals = 0;
     active_port = &port;
     previous_completion = completes_at;
     previous_completed = !writing;
@@ -190,6 +202,7 @@ int main(void) {
     reset(FALSE, 0);
     busy = submit_pending = 1;
     CHECK(sp_nonblocking_write(&port, data, 4) == 4 && port.writing);
+    CHECK(!event_signaled && !event_signals);
     CHECK(sp_nonblocking_write(&port, data, 4) == 0 && writes == 1);
     busy = 0;
     completion_error = 123;
@@ -236,6 +249,7 @@ int main(void) {
             completion_error = ERROR_SEM_TIMEOUT;
             CHECK(sp_blocking_write(&port, data, 4, timeout) == (finite ? 0 : SP_ERR_FAIL));
             CHECK(error_code == ERROR_SEM_TIMEOUT && !port.writing && writes == 1);
+            CHECK(event_signaled && !event_signals);
 
             reset(FALSE, 0);
             submit_pending = pending;
@@ -243,18 +257,21 @@ int main(void) {
             completion_error = ERROR_ACCESS_DENIED;
             CHECK(sp_blocking_write(&port, data, 4, timeout) == SP_ERR_FAIL);
             CHECK(error_code == ERROR_ACCESS_DENIED && !port.writing && writes == 1);
+            CHECK(event_signaled && !event_signals);
         }
 
         reset(FALSE, 0);
         submission_error = ERROR_ACCESS_DENIED;
         CHECK(sp_blocking_write(&port, data, 4, timeout) == SP_ERR_FAIL);
         CHECK(error_code == ERROR_ACCESS_DENIED && !port.writing && writes == 1);
+        CHECK(event_signaled && event_signals == 1);
     }
 
     reset(FALSE, 0);
     submission_error = ERROR_ACCESS_DENIED;
     CHECK(sp_nonblocking_write(&port, data, 4) == SP_ERR_FAIL);
     CHECK(error_code == ERROR_ACCESS_DENIED && !port.writing && writes == 1);
+    CHECK(event_signaled && event_signals == 1);
 
     /* Account for setup time without chasing a moving deadline forever. */
     reset(FALSE, 0);
