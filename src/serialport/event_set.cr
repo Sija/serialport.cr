@@ -30,7 +30,7 @@ module SerialPort
     {% end %}
 
     @registrations = [] of Registration
-    @adding = false
+    @busy = false
 
     # Yields a new instance of the receiving class and returns the block's
     # result. Closes the set on normal return, early exit or exception.
@@ -282,14 +282,18 @@ module SerialPort
     # RX/error share another handle per port.
     # Returns this set for chaining.
     def add(port : Port, events : Event) : self
-      check_not_adding!
-      @adding = true
-      begin
-        add_registration(port, events)
-      ensure
-        @adding = false
-      end
+      without_reentry { add_registration(port, events) }
       self
+    end
+
+    private def without_reentry(&)
+      check_idle!
+      @busy = true
+      begin
+        yield
+      ensure
+        @busy = false
+      end
     end
 
     private def add_registration(port : Port, events : Event) : Nil
@@ -319,8 +323,8 @@ module SerialPort
       end
     end
 
-    private def check_not_adding! : Nil
-      raise InvalidStateError.new("Event registration is in progress") if @adding
+    private def check_idle! : Nil
+      raise InvalidStateError.new("Event registration or result collection is in progress") if @busy
     end
 
     private def validate_pending_registration!(registration : Registration) : Nil
@@ -332,6 +336,7 @@ module SerialPort
     # Both return normally. Follow with nonblocking I/O.
     # A stale registration closes the set and raises `ClosedError`.
     def wait(timeout : Time::Span? = nil) : Nil
+      check_idle!
       validate_wait!(timeout)
 
       {% if flag?(:unix) %}
@@ -350,22 +355,30 @@ module SerialPort
     # Supported on POSIX. Other platforms raise `UnsupportedOperationError`
     # without waiting; use `wait` for portable notification without status.
     def wait_result(timeout : Time::Span? = nil) : Hash(Port, WaitStatus)
+      check_idle!
       collect_results(nil, timeout)
     end
 
     # Like `wait_result`, but reuses an identity-keyed hash. Returns the same
     # hash, empty on timeout or polling failure. Validation errors leave it
     # unchanged. Do not access the destination concurrently with this call.
+    # Nested waits or registrations from hash callbacks raise `InvalidStateError`.
     def wait_result_into(results : Hash(Port, WaitStatus), timeout : Time::Span? = nil) : Hash(Port, WaitStatus)
-      raise ::ArgumentError.new("Results must compare ports by identity") unless results.compare_by_identity?
-      collect_results(results, timeout)
+      without_reentry do
+        raise ::ArgumentError.new("Results must compare ports by identity") unless results.compare_by_identity?
+        collect_results(results, timeout)
+      end
     end
 
     private def collect_results(results : Hash(Port, WaitStatus)?, timeout : Time::Span?) : Hash(Port, WaitStatus)
       validate_wait!(timeout)
 
       {% if flag?(:unix) %}
+        # Hash subclasses can run application code when cleared or populated.
+        # Avoid rescanning registrations for an ordinary destination.
+        callbacks = results && results.class != Hash(Port, WaitStatus)
         results.try(&.clear)
+        validate_registrations! if callbacks
         count = EventWait.poll_count(@descriptors, timeout)
         # A capacity hint forces a larger backing allocation for a single key.
         capacity = count > 1 ? count : 0
@@ -374,7 +387,9 @@ module SerialPort
           EventWait.each_ready(@descriptors, count) do |entry, index|
             status = EventWait.status(entry)
             result[@registrations[index].port] = status unless status.none?
+            raise ClosedError.new("Event set is closed") if callbacks && closed?
           end
+          validate_registrations! if callbacks && count.positive?
         rescue ex
           # A later invalid descriptor must not expose a partial snapshot.
           results.try(&.clear)
@@ -387,7 +402,6 @@ module SerialPort
     end
 
     private def validate_wait!(timeout : Time::Span?) : Nil
-      check_not_adding!
       validate_registrations!
       raise ::ArgumentError.new("Empty event set") if @registrations.empty?
       Timeout.validate!(timeout, readiness: true)

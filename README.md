@@ -918,6 +918,7 @@ end
 
 `wait_result_into` returns the same hash. Validation errors leave it unchanged;
 timeouts and polling errors leave it empty. Do not share the hash during a wait.
+Nested waits or registrations from destination callbacks raise `InvalidStateError`.
 Use `wait_result` instead if earlier snapshots must remain independent.
 
 For repeated waits, register one or more open ports once. The set retains

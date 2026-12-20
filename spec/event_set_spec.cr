@@ -1005,6 +1005,19 @@ end
     def_equals_and_hash label
   end
 
+  private class CallbackResults < Hash(SerialPort::Port, SerialPort::WaitStatus)
+    property after_clear : Proc(Nil)?
+    property after_insert : Proc(Nil)?
+
+    def clear
+      super.tap { after_clear.try(&.call) }
+    end
+
+    def []=(key : SerialPort::Port, value : SerialPort::WaitStatus)
+      super.tap { after_insert.try(&.call) }
+    end
+  end
+
   private class ReentrantPipeEventPort < PipeEventPort
     property before_handle : Proc(Nil)?
 
@@ -1089,6 +1102,55 @@ end
         end
         port.close
         other.close
+      end
+    end
+
+    it "detects a set closed by the destination before polling or during insertion" do
+      IO.pipe do |_, writer|
+        port = PipeEventPort.new(writer.fd).tap(&.open(:write))
+        SerialPort::EventSet.open(port, :tx_ready) do |set|
+          results = CallbackResults.new.compare_by_identity
+          results[port] = SerialPort::WaitStatus::TxReady
+          results.after_clear = -> { set.close }
+          expect_raises(SerialPort::ClosedError) { set.wait_result_into(results, 5.milliseconds) }
+          results.should be_empty
+        end
+        SerialPort::EventSet.open(port, :tx_ready) do |set|
+          results = CallbackResults.new.compare_by_identity
+          results.after_insert = -> { set.close }
+          expect_raises(SerialPort::ClosedError) { set.wait_result_into(results, 1.second) }
+          results.should be_empty
+        end
+        port.close
+      end
+    end
+
+    it "rejects a connection replaced while clearing the result hash before polling" do
+      IO.pipe do |_, writer|
+        port = PipeEventPort.new(writer.fd).tap(&.open(:write))
+        SerialPort::EventSet.open(port, :tx_ready) do |set|
+          results = CallbackResults.new.compare_by_identity
+          results[port] = SerialPort::WaitStatus::TxReady
+          results.after_clear = -> { port.close; port.open(:write); nil }
+          expect_raises(SerialPort::ClosedError) { set.wait_result_into(results, 5.milliseconds) }
+          set.closed?.should be_true
+          results.should be_empty
+        end
+        port.close
+      end
+    end
+
+    it "rejects nested waits during insertion and allows the next wait after failure" do
+      IO.pipe do |_, writer|
+        port = PipeEventPort.new(writer.fd).tap(&.open(:write))
+        SerialPort::EventSet.open(port, :tx_ready) do |set|
+          results = CallbackResults.new.compare_by_identity
+          results.after_insert = -> { set.wait(5.milliseconds) }
+          expect_raises(SerialPort::InvalidStateError) { set.wait_result_into(results, 1.second) }
+          results.should be_empty
+          set.wait_result(1.second)[port].tx_ready?.should be_true
+        end
+        port.close
       end
     end
 
