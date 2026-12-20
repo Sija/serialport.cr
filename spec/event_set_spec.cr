@@ -1001,7 +1001,68 @@ end
     end
   end
 
+  private class EqualPipeEventPort < PipeEventPort
+    getter label = "same device"
+    def_equals_and_hash label
+  end
+
   describe SerialPort::EventSet do
+    it "returns independent readiness snapshots in registration order using identity keys" do
+      IO.pipe do |first, first_writer|
+        IO.pipe do |second, second_writer|
+          ports = [first, second].map { |io| EqualPipeEventPort.new(io.fd).tap(&.open(:read)) }
+          ports[0].should eq(ports[1])
+          SerialPort::EventSet.open do |set|
+            ports.each { |port| set.add(port, :rx_ready) }
+            set.wait_result(5.milliseconds).should be_empty
+
+            second_writer.write_byte(2_u8)
+            second_writer.flush
+            result = set.wait_result(1.second)
+            result.size.should eq(1)
+            result.has_key?(ports[0]).should be_false
+            result[ports[1]].rx_ready?.should be_true
+
+            first_writer.write_byte(1_u8)
+            first_writer.flush
+            both = set.wait_result(1.second)
+            both.keys[0].should be(ports[0])
+            both.keys[1].should be(ports[1])
+            first.read_byte.should eq(1_u8)
+            second.read_byte.should eq(2_u8)
+            set.wait_result(5.milliseconds).should be_empty
+            result.keys.first.should be(ports[1])
+            both.size.should eq(2)
+            first_writer.close
+            terminal = set.wait_result(1.second)
+            terminal[ports[0]].hangup?.should be_true
+            terminal.size.should eq(1)
+          end
+          ports.each(&.close)
+        end
+      end
+    end
+
+    it "rejects invalid and stale registrations instead of reporting readiness" do
+      IO.pipe do |_, writer|
+        port = PipeEventPort.new(writer.fd).tap(&.open(:write))
+        invalid = PipeEventPort.new(Int32::MAX).tap(&.open(:read))
+        SerialPort::EventSet.open do |set|
+          expect_raises(ArgumentError) { set.wait_result(1.second) }
+          set.add(port, :tx_ready).add(invalid, :rx_ready)
+          expect_raises(ArgumentError) { set.wait_result(Time::Span::ZERO) }
+          error = expect_raises(SerialPort::OSError) { set.wait_result(1.second) }
+          error.os_error_code.should eq(Errno::EBADF.value)
+          invalid.close
+          invalid.open(:read)
+          expect_raises(SerialPort::ClosedError) { set.wait_result(1.second) }
+          set.closed?.should be_true
+        end
+        port.close
+        invalid.close
+      end
+    end
+
     it "discards descriptor and registration arrays when closing" do
       IO.pipe do |reader, _|
         port = PipeEventPort.new(reader.fd).tap(&.open(:read))
@@ -1125,6 +1186,20 @@ end
           port.close
         end
       end
+    end
+  end
+{% end %}
+
+{% unless flag?(:unix) %}
+  describe SerialPort::EventSet, "#wait_result" do
+    it "reports unsupported readiness inspection without performing a wait" do
+      port = TestPort.new.tap(&.open(:read))
+      RegistrationSet.open do |set|
+        set.add(port, :rx_ready)
+        expect_raises(SerialPort::UnsupportedOperationError) { set.wait_result(1.second) }
+        set.closed?.should be_false
+      end
+      port.close
     end
   end
 {% end %}

@@ -174,9 +174,7 @@ module SerialPort
     # Blocks until an event or timeout. Check readiness with a nonblocking
     # operation afterwards because the native API does not distinguish them.
     def wait(events : Event, timeout : Time::Span? = nil) : Nil
-      SerialPort.validate_flags!(events, "Invalid event selection")
-      Timeout.validate!(timeout, readiness: true)
-      check_event_access!(events)
+      validate_wait!(events, timeout)
       {% if flag?(:unix) %}
         EventWait.wait(open_handle, events, timeout)
       {% else %}
@@ -188,6 +186,25 @@ module SerialPort
           LibSerialPort.free_event_set(set)
         end
       {% end %}
+    end
+
+    # Returns observed POSIX events without transferring data, or
+    # `WaitStatus::None` on timeout. A hangup can accompany readable data.
+    # Other platforms raise `UnsupportedOperationError`; use `wait` for
+    # portable notification without status.
+    def wait_result(events : Event, timeout : Time::Span? = nil) : WaitStatus
+      validate_wait!(events, timeout)
+      {% if flag?(:unix) %}
+        EventWait.wait_result(open_handle, events, timeout)
+      {% else %}
+        raise UnsupportedOperationError.new("Wait status is unavailable on this platform")
+      {% end %}
+    end
+
+    private def validate_wait!(events : Event, timeout : Time::Span?) : Nil
+      SerialPort.validate_flags!(events, "Invalid event selection")
+      Timeout.validate!(timeout, readiness: true)
+      check_event_access!(events)
     end
 
     # Reads currently queued input without waiting for more bytes. The queue

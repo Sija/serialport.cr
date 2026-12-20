@@ -854,6 +854,29 @@ millisecond. The polling budget starts after registration checks and
 descriptor preparation. An invalid descriptor raises `SerialPort::OSError`
 rather than waking the caller repeatedly. Both forms block the calling thread.
 
+On POSIX, use `wait_result` to distinguish a timeout from observed events:
+
+```crystal
+buffer = Bytes.new(1024)
+status = port.wait_result(:rx_ready, timeout: 1.second)
+puts "Timed out" if status.timeout?
+if status.rx_ready?
+  port.read_nonblock(buffer) { |bytes| STDOUT.write(bytes) }
+end
+puts "Peer disconnected" if status.hangup?
+puts "Device error" if status.error?
+```
+
+`SerialPort::WaitStatus` flags can overlap. A hangup or error can be
+reported even if not requested. Drain any remaining readable input before
+closing a disconnected port. Readiness is a snapshot, not a guarantee.
+
+`events.wait_result(timeout)` returns a new identity-keyed hash from ports
+to observed statuses in registration order. Only ports with events appear;
+an empty hash means timeout. Both forms of `wait_result` raise
+`SerialPort::UnsupportedOperationError` on non-POSIX platforms. Use `wait`
+for portable code.
+
 For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.
 
