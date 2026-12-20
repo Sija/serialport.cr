@@ -151,6 +151,16 @@ Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 
 ### Configuration
 
+| Intent | API |
+| --- | --- |
+| Inspect current device settings | `port.read_config` |
+| Apply a reusable configuration | `port.apply_config(settings)` |
+| Change independent settings without reading a snapshot | `port.update_config` |
+| Edit a fresh device snapshot and apply it | `port.configure` |
+| Change settings temporarily | `port.with_config` |
+| Derive a copy, optionally clearing fields with `nil` | `config.with` |
+| Combine configurations, ignoring unspecified fields | `config.merge` |
+
 Passing a reusable `Config` as `settings` never modifies it. The block forms
 differ in what they yield and whether they restore the previous settings.
 
