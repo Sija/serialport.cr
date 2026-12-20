@@ -8,10 +8,29 @@
 +			port->last_wait_thread_exited = FALSE;
  			RETURN_FAIL("GetOverlappedResult() failed");
  		}
-@@ -806,4 +809,28 @@
+@@ -535,4 +538,6 @@
+ 	port->wait_running = FALSE;
+ 	port->last_wait_thread_exited = FALSE;
++
++	port->deferred_read_error = ERROR_SUCCESS;
+ 
+ 	/* All timeouts initially disabled. */
+@@ -806,4 +811,40 @@
  }
  
 +#ifdef _WIN32
++/* Report a post-transfer failure once, before consuming more input. */
++static enum sp_return check_read_error(struct sp_port *port)
++{
++	DWORD error = port->deferred_read_error;
++	if (error != ERROR_SUCCESS) {
++		port->deferred_read_error = ERROR_SUCCESS;
++		SetLastError(error);
++		RETURN_FAIL("Previous receive wait maintenance failed");
++	}
++	RETURN_OK();
++}
++
 +/* A completed or aborted receive wait must be rearmed once no input remains. */
 +static bool wait_needs_restart(struct sp_port *port)
 +{
@@ -37,7 +56,17 @@
 +
  SP_API enum sp_return sp_flush(struct sp_port *port, enum sp_buffer buffers)
  {
-@@ -834,10 +861,11 @@
+@@ -822,6 +863,8 @@
+ #ifdef _WIN32
+ 	DWORD flags = 0;
+-	if (buffers & SP_BUF_INPUT)
++	if (buffers & SP_BUF_INPUT) {
++		TRY(check_read_error(port));
+ 		flags |= PURGE_RXCLEAR;
++	}
+ 	if (buffers & SP_BUF_OUTPUT) {
+ 		/* Do not leave an async write that can refill the purged queue. */
+@@ -834,10 +877,11 @@
  	}
  
 -	/* Returns non-zero upon success, 0 upon failure. */
@@ -51,7 +80,7 @@
 +		TRY(restart_empty_wait(port, 0, needs_restart));
  #else
  	int flags = 0;
-@@ -1173,10 +1201,10 @@
+@@ -1173,10 +1217,10 @@
  	DWORD errors;
  	COMSTAT comstat;
 -
@@ -68,13 +97,24 @@
 +	if (bytes_read == 0 && !port->last_wait_thread_exited && !needs_restart)
  		RETURN_OK();
  
-@@ -1184,6 +1212,21 @@
+@@ -1184,6 +1228,32 @@
  		RETURN_FAIL("ClearCommError() failed");
  
 -	if (comstat.cbInQue == 0)
 -		TRY(restart_wait(port));
 +	TRY(restart_empty_wait(port, comstat.cbInQue, needs_restart));
 +
++	RETURN_OK();
++}
++
++/* A maintenance failure must not hide bytes already consumed. */
++static enum sp_return finish_read(struct sp_port *port, DWORD bytes_read)
++{
++	enum sp_return result = restart_wait_if_needed(port, bytes_read);
++	if (result == SP_OK || !bytes_read)
++		return result;
++
++	port->deferred_read_error = GetLastError();
 +	RETURN_OK();
 +}
 +
@@ -92,7 +132,11 @@
 +		RETURN_FAIL("GetOverlappedResult() failed");
  
  	RETURN_OK();
-@@ -1217,16 +1260,5 @@
+@@ -1214,21 +1284,10 @@
+ 	DWORD bytes_read;
+ 
+-	/* Set timeout. */
++	TRY(check_read_error(port));
  	TRY(set_read_timeouts(port, 0, 0, timeout_ms));
  
 -	/* Start read. */
@@ -107,10 +151,18 @@
 -	} else {
 -		RETURN_FAIL("ReadFile() failed");
 -	}
+-
+-	TRY(restart_wait_if_needed(port, bytes_read));
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
++
++	TRY(finish_read(port, bytes_read));
  
- 	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1324,25 +1356,10 @@
+ 	RETURN_INT((int) bytes_read);
+@@ -1321,30 +1380,15 @@
+ 	DWORD timeout_val = (timeout_ms == 0 ? MAXDWORD - 1 : timeout_ms);
+ 
+-	/* Set timeout. */
++	TRY(check_read_error(port));
  	TRY(set_read_timeouts(port, MAXDWORD, MAXDWORD, timeout_val));
  
 -	/* Loop until we have at least one byte, or timeout is reached. */
@@ -134,15 +186,23 @@
 -			RETURN_FAIL("ReadFile() failed");
 -		}
 -	}
+-
+-	TRY(restart_wait_if_needed(port, bytes_read));
 +	/* A finite, successful zero-byte completion means a timeout.
 +	 * Retry only in the indefinite mode, for which the driver timeout
 +	 * is MAXDWORD - 1. */
 +	do {
 +		TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
 +	} while (timeout_ms == 0 && bytes_read == 0);
++
++	TRY(finish_read(port, bytes_read));
  
- 	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1424,12 +1441,7 @@
+ 	RETURN_INT(bytes_read);
+@@ -1421,17 +1465,12 @@
+ 	DWORD bytes_read;
+ 
+-	/* Set timeout. */
++	TRY(check_read_error(port));
  	TRY(set_read_timeouts(port, MAXDWORD, 0, 0));
  
 -	/* Do read. */
@@ -153,14 +213,19 @@
 -	/* Get number of bytes read. */
 -	if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, FALSE) == 0)
 -		RETURN_FAIL("GetOverlappedResult() failed");
+-
+-	TRY(restart_wait_if_needed(port, bytes_read));
 +	/* Immediate timeout mode does not wait for input, but the
 +	 * driver can still complete ReadFile asynchronously. */
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
++
++	TRY(finish_read(port, bytes_read));
  
- 	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1463,7 +1475,11 @@
+ 	RETURN_INT(bytes_read);
+@@ -1463,7 +1502,12 @@
  	DWORD errors;
  	COMSTAT comstat;
++	TRY(check_read_error(port));
 +	bool needs_restart = wait_needs_restart(port);
  
  	if (ClearCommError(port->hdl, &errors, &comstat) == 0)
@@ -170,3 +235,11 @@
 +
  	RETURN_INT(comstat.cbInQue);
  #else
+--- a/libserialport_internal.h
++++ b/libserialport_internal.h
+@@ -161,4 +161,5 @@
+ 	BOOL wait_running;
+ 	BOOL last_wait_thread_exited;
++	DWORD deferred_read_error;
+ #else
+ 	int fd;

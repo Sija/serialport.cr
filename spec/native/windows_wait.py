@@ -4,7 +4,7 @@ from native_probe import extract, read_source, run_probe
 
 source = read_source()
 functions = extract(source, "static enum sp_return restart_wait(", "#endif")
-functions += extract(source, "static bool wait_needs_restart(", "#endif")
+functions += extract(source, "static enum sp_return check_read_error(", "#endif")
 functions += extract(source, "static enum sp_return restart_wait_if_needed(", "/* Always retrieve the transferred byte count")
 functions += extract(source, "SP_API enum sp_return sp_flush(", "\n}\n") + "\n}\n"
 functions += extract(source, "SP_API enum sp_return sp_input_waiting(", "SP_API enum sp_return sp_output_waiting(")
@@ -26,6 +26,7 @@ probe = r"""
 #define RETURN_INT(count) return (count)
 #define TRUE 1
 #define FALSE 0
+#define ERROR_SUCCESS 0
 #define ERROR_IO_PENDING 997
 #define ERROR_IO_INCOMPLETE 996
 #define ERROR_OPERATION_ABORTED 995
@@ -46,13 +47,14 @@ struct sp_port {
     HANDLE hdl;
     OVERLAPPED wait_ovl, write_ovl;
     int writing;
-    DWORD events;
+    DWORD events, deferred_read_error;
     int wait_running, last_wait_thread_exited;
 };
 
 static struct sp_port port;
 static DWORD error_code, completion_error, queued;
 static int queries, rearms, harvested, clear_fails, immediate, arrival;
+static void SetLastError(DWORD error) { error_code = error; }
 static DWORD GetLastError(void) { return error_code; }
 #define HasOverlappedIoCompleted(ovl) ((ovl)->completed)
 
@@ -128,6 +130,27 @@ static void reset(int running, int completed) {
 }
 
 int main(void) {
+    /* A maintenance error after progress is reported before the next
+       input operation, even if it is a queue snapshot or discard. */
+    reset(1, 1);
+    completion_error = ERROR_ACCESS_DENIED;
+    CHECK(finish_read(&port, 1) == SP_OK);
+    CHECK(!port.wait_running && harvested == 1 && queries == 1);
+    SetLastError(0);
+    CHECK(sp_input_waiting(&port) == SP_ERR_FAIL);
+    CHECK(GetLastError() == ERROR_ACCESS_DENIED && queries == 1);
+    CHECK(sp_input_waiting(&port) == 0 && rearms == 1 && harvested == 1);
+
+    reset(1, 1);
+    clear_fails = 1;
+    CHECK(finish_read(&port, 1) == SP_OK);
+    clear_fails = 0;
+    queued = 1;
+    CHECK(sp_flush(&port, SP_BUF_OUTPUT) == SP_OK);
+    CHECK(sp_flush(&port, SP_BUF_INPUT) == SP_ERR_FAIL);
+    CHECK(GetLastError() == ERROR_ACCESS_DENIED && queued == 1);
+    CHECK(sp_flush(&port, SP_BUF_INPUT) == SP_OK && queued == 0 && rearms == 1);
+
     /* Truly pending wait: empty read leaves it pending without querying. */
     reset(1, 0);
     CHECK(restart_wait_if_needed(&port, 0) == SP_OK);

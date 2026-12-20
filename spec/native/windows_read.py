@@ -8,7 +8,8 @@ from native_probe import extract, read_source, run_probe
 
 source = read_source()
 functions = extract(source, "static enum sp_return set_io_timeouts(", "static enum sp_return await_write_completion(")
-functions += extract(source, "static enum sp_return read_with_completion(", "#endif")
+functions += extract(source, "static enum sp_return check_read_error(", "\n}") + "\n}\n"
+functions += extract(source, "static enum sp_return finish_read(", "#endif")
 functions += extract(source, "SP_API enum sp_return sp_blocking_read(", "SP_API enum sp_return sp_input_waiting(")
 
 probe = r"""
@@ -23,6 +24,7 @@ probe = r"""
 #define TRUE 1
 #define FALSE 0
 #define MAXDWORD UINT32_MAX
+#define ERROR_SUCCESS 0
 #define ERROR_IO_PENDING 997
 #define ERROR_IO_INCOMPLETE 996
 #define ERROR_OPERATION_ABORTED 995
@@ -45,13 +47,13 @@ typedef struct { DWORD ReadIntervalTimeout, ReadTotalTimeoutMultiplier, ReadTota
                  DWORD WriteTotalTimeoutMultiplier, WriteTotalTimeoutConstant; } COMMTIMEOUTS;
 typedef struct { int unused; } OVERLAPPED;
 enum sp_return { SP_OK = 0, SP_ERR_ARG = -1, SP_ERR_FAIL = -2 };
-struct sp_port { HANDLE hdl; COMMTIMEOUTS timeouts; SRWLOCK timeouts_lock; OVERLAPPED read_ovl; char *name; };
+struct sp_port { HANDLE hdl; COMMTIMEOUTS timeouts; SRWLOCK timeouts_lock; OVERLAPPED read_ovl; char *name; DWORD deferred_read_error; };
 
 enum scenario { IMMEDIATE, PENDING, IMMEDIATE_EMPTY, PENDING_EMPTY, CANCELED, FAILED };
 static enum scenario mode;
 static unsigned char *destination;
 static DWORD error_code, received;
-static int restarted;
+static int restarted, maintenance_error;
 static DWORD GetLastError(void) { return error_code; }
 
 static COMMTIMEOUTS expected;
@@ -116,25 +118,39 @@ static enum sp_return restart_wait_if_needed(struct sp_port *port, unsigned int 
     (void)port;
     CHECK(!destination && bytes_read == received);
     ++restarted;
+    if (maintenance_error) {
+        SetLastError(ERROR_ACCESS_DENIED);
+        return SP_ERR_FAIL;
+    }
     return SP_OK;
 }
 
 """ + functions + r"""
 
-int main(void) {
-    enum operation { FULL, NEXT, NONBLOCK };
-    for (enum operation op = FULL; op <= NONBLOCK; ++op) {
+enum operation { FULL, NEXT, NONBLOCK };
+static enum sp_return perform_read(enum operation op, struct sp_port *port,
+                                   unsigned char *buffer, size_t count) {
+    switch (op) {
+    case FULL:
         expected = (COMMTIMEOUTS){0, 0, 42, 0, 0};
-        if (op == NEXT) expected = (COMMTIMEOUTS){MAXDWORD, MAXDWORD, 42, 0, 0};
-        if (op == NONBLOCK) expected = (COMMTIMEOUTS){MAXDWORD, 0, 0, 0, 0};
+        return sp_blocking_read(port, buffer, count, 42);
+    case NEXT:
+        expected = (COMMTIMEOUTS){MAXDWORD, MAXDWORD, 42, 0, 0};
+        return sp_blocking_read_next(port, buffer, count, 42);
+    case NONBLOCK:
+        expected = (COMMTIMEOUTS){MAXDWORD, 0, 0, 0, 0};
+        return sp_nonblocking_read(port, buffer, count);
+    }
+    abort();
+}
+
+int main(void) {
+    for (enum operation op = FULL; op <= NONBLOCK; ++op) {
         for (mode = IMMEDIATE; mode <= FAILED; ++mode) {
             struct sp_port port = {.name = "COM1"};
             unsigned char buffer[4] = {0};
             restarted = submissions = 0;
-            enum sp_return rc;
-            if (op == FULL) rc = sp_blocking_read(&port, buffer, sizeof(buffer), 42);
-            else if (op == NEXT) rc = sp_blocking_read_next(&port, buffer, sizeof(buffer), 42);
-            else rc = sp_nonblocking_read(&port, buffer, sizeof(buffer));
+            enum sp_return rc = perform_read(op, &port, buffer, sizeof(buffer));
             CHECK(!destination);
             switch (mode) {
             case IMMEDIATE:
@@ -153,6 +169,33 @@ int main(void) {
                 break;
             }
         }
+    }
+
+    /* A successful transfer takes priority over an event maintenance
+       error. The next read reports it once, before another submission. */
+    for (enum operation op = FULL; op <= NONBLOCK; ++op) {
+        struct sp_port port = {.name = "COM1"};
+        unsigned char buffer[4] = {0};
+        mode = IMMEDIATE;
+        maintenance_error = 1;
+        restarted = submissions = 0;
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            enum sp_return rc = perform_read(op, &port, buffer, sizeof(buffer));
+            if (attempt == 1) {
+                CHECK(rc == SP_ERR_FAIL && GetLastError() == ERROR_ACCESS_DENIED);
+                CHECK(!submissions && !restarted);
+            } else {
+                CHECK(rc == 1 && buffer[0] == 42 && submissions == 1 && restarted == 1);
+            }
+            SetLastError(0);
+            maintenance_error = restarted = submissions = 0;
+        }
+
+        mode = IMMEDIATE_EMPTY;
+        maintenance_error = 1;
+        CHECK(perform_read(op, &port, buffer, sizeof(buffer)) == SP_ERR_FAIL);
+        CHECK(GetLastError() == ERROR_ACCESS_DENIED && restarted == 1);
+        maintenance_error = 0;
     }
 
     /* The indefinite read-next mode must retry empty completions. */

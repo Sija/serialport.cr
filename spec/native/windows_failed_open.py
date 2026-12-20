@@ -54,7 +54,7 @@ struct sp_port {
     COMMTIMEOUTS timeouts;
     OVERLAPPED read_ovl, write_ovl, wait_ovl;
     BYTE *write_buf;
-    DWORD write_buf_size;
+    DWORD write_buf_size, deferred_read_error;
     BOOL writing, wait_running, last_wait_thread_exited;
 };
 struct sp_port_config { int baudrate; };
@@ -164,10 +164,12 @@ int main(void) {
         struct sp_port p = { .name = "COM1", .hdl = INVALID_HANDLE_VALUE };
         /* Poison the event handles so touching them before initialization fails. */
         p.read_ovl.hEvent = p.write_ovl.hEvent = p.wait_ovl.hEvent = 77;
+        p.deferred_read_error = ERROR_ACCESS_DENIED;
         p.wait_running = p.writing = TRUE;
         steps = handles = bad_closes = bad_io = pending = canceled = completions = 0;
         CHECK(sp_open(&p, SP_MODE_READ_WRITE) == SP_ERR_FAIL);
         CHECK(GetLastError() == (DWORD)(100 + fail_step));
+        if (fail_step > 1) CHECK(p.deferred_read_error == ERROR_SUCCESS);
         CHECK(handles == 0);
         CHECK(bad_closes == 0);
         CHECK(!pending && !bad_io);
