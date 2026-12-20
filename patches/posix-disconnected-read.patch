@@ -1,13 +1,15 @@
 --- a/serialport.c
 +++ b/serialport.c
-@@ -1237,6 +1237,42 @@
+@@ -1268,6 +1268,46 @@
  }
  #endif
  
 +#ifndef _WIN32
 +/* With VMIN=VTIME=0, a zero-byte read does not by itself mean EOF.
 + * Linux PTY masters and some serial drivers report EIO or EAGAIN
-+ * rather than EOF on a disconnected input. Poll confirms the hangup. */
++ * rather than EOF on a disconnected input. Poll confirms the hangup.
++ * Only callers preserving partial progress need to distinguish a confirmed
++ * hangup from other EIO failures via the optional disconnected flag. */
 +static ssize_t read_with_hangup(struct sp_port *port, void *buf, size_t count,
 +				int *disconnected)
 +{
@@ -15,7 +17,8 @@
 +	ssize_t result = read(port->fd, buf, count);
 +	int read_error, hung_up;
 +
-+	*disconnected = 0;
++	if (disconnected)
++		*disconnected = 0;
 +	if (result > 0 || (result < 0 && errno != EIO && errno != EAGAIN))
 +		return result;
 +
@@ -34,7 +37,8 @@
 +			return result;
 +	}
 +
-+	*disconnected = 1;
++	if (disconnected)
++		*disconnected = 1;
 +	errno = EIO;
 +	return -1;
 +}
@@ -43,36 +47,29 @@
  SP_API enum sp_return sp_blocking_read(struct sp_port *port, void *buf,
                                         size_t count, unsigned int timeout_ms)
  {
-@@ -1305,7 +1341,14 @@
+@@ -1336,7 +1376,11 @@
  		}
  
  		/* Do read. */
 -		result = read(port->fd, ptr, count - bytes_read);
 +		int disconnected;
 +		result = read_with_hangup(port, ptr, count - bytes_read, &disconnected);
-+		if (disconnected) {
-+			/* Preserve any bytes already received before the hangup. */
-+			if (bytes_read > 0)
-+				RETURN_INT(bytes_read);
-+			RETURN_FAIL("Port hung up");
-+		}
++		/* Preserve any bytes already received before the hangup. */
++		if (disconnected && bytes_read > 0)
++			RETURN_INT(bytes_read);
  
  		if (result < 0) {
  			if (errno == EAGAIN)
-@@ -1405,7 +1448,11 @@
+@@ -1436,7 +1480,7 @@
  		}
  
  		/* Do read. */
 -		result = read(port->fd, buf, count);
-+		int disconnected;
-+		result = read_with_hangup(port, buf, count, &disconnected);
-+		if (disconnected) {
-+			RETURN_FAIL("Port hung up");
-+		}
++		result = read_with_hangup(port, buf, count, NULL);
  
  		if (result < 0) {
  			if (errno == EAGAIN)
-@@ -1454,8 +1501,17 @@
+@@ -1485,8 +1529,11 @@
  #else
  	ssize_t bytes_read;
  
@@ -81,13 +78,7 @@
 +
  	/* Returns the number of bytes read, or -1 upon failure. */
 -	if ((bytes_read = read(port->fd, buf, count)) < 0) {
-+	int disconnected;
-+	bytes_read = read_with_hangup(port, buf, count, &disconnected);
-+	if (disconnected) {
-+		RETURN_FAIL("Port hung up");
-+	}
-+
-+	if (bytes_read < 0) {
++	if ((bytes_read = read_with_hangup(port, buf, count, NULL)) < 0) {
  		if (errno == EAGAIN)
  			/* No bytes available. */
  			bytes_read = 0;

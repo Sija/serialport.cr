@@ -134,6 +134,16 @@ int main(void) {
         reads = 0;
         CHECK(sp_blocking_read(&port, buffer, sizeof(buffer), 0) == SP_ERR_FAIL);
         CHECK(errno == EIO);
+
+        /* The callers not requesting hangup classification still propagate
+           the original error, including after an interrupted poll. */
+        partial = reads = 0;
+        CHECK(sp_blocking_read_next(&port, buffer, sizeof(buffer), 0) == SP_ERR_FAIL);
+        CHECK(errno == EIO && reads == 1);
+        reads = 0;
+        CHECK(sp_nonblocking_read(&port, buffer, sizeof(buffer)) == SP_ERR_FAIL);
+        CHECK(errno == EIO && reads == 1);
+        partial = 1;
     }
 
     /* Data arriving after an unsuccessful read but before the hangup
