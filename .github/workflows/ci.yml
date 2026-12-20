@@ -9,35 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  windows-shard:
-    runs-on: windows-2022
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: crystal-lang/install-crystal@v1
-        with:
-          crystal: latest
-
-      - name: Download stock libserialport 0.1.2
-        uses: actions/checkout@v7
-        with:
-          repository: sigrokproject/libserialport
-          ref: bc8f88ef3399b76da7992a99badebada419d0e19
-          path: .native/libserialport
-          persist-credentials: false
-
-      - name: Build the stock library for the shard specs
-        working-directory: .native/libserialport
-        shell: cmd
-        run: |
-          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cl /nologo /c /std:c11 /MT /DLIBSERIALPORT_MSBUILD /DWIN32 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0602 /DNDEBUG /I. serialport.c timing.c windows.c || exit /b 1
-          lib /nologo /out:serialport.lib serialport.obj timing.obj windows.obj
-
-      - name: Run hardware-independent shard specs
-        run: crystal spec --order random --link-flags="/LIBPATH:.native/libserialport setupapi.lib cfgmgr32.lib advapi32.lib"
-
   test:
     strategy:
       fail-fast: false
@@ -113,3 +84,34 @@ jobs:
           cc -pthread -c spec/native/interrupt_poll.c -o "$RUNNER_TEMP/interrupt.o"
           crystal build spec/support/interrupt_poll.cr --link-flags="$RUNNER_TEMP/interrupt.o -pthread" -o "$RUNNER_TEMP/interrupt"
           "$RUNNER_TEMP/interrupt"
+
+  test-windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Download source
+        uses: actions/checkout@v7
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Download stock libserialport 0.1.2
+        uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libserialport
+          ref: bc8f88ef3399b76da7992a99badebada419d0e19
+          path: .native/libserialport
+          persist-credentials: false
+
+      - name: Build the stock library for the shard specs
+        working-directory: .native/libserialport
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /c /std:c11 /MT /DLIBSERIALPORT_MSBUILD /DWIN32 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0602 /DNDEBUG /I. serialport.c timing.c windows.c || exit /b 1
+          lib /nologo /out:serialport.lib serialport.obj timing.obj windows.obj
+
+      - name: Run hardware-independent shard specs
+        run: crystal spec --order random --link-flags="/LIBPATH:.native/libserialport setupapi.lib cfgmgr32.lib advapi32.lib"
