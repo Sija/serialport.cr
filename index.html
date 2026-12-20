@@ -371,6 +371,11 @@ Set the baud rate explicitly if your protocol requires a particular speed.</p>
 when opening the port. Both return <code>false</code> when closed. They do not check
 whether the device is still connected, whether data or output space is
 available, or whether the OS will accept the next operation.</p>
+<p>Nonempty reads, input queue operations and RX waits require read access.
+Nonempty writes, output queue operations (including <code>drain</code>) and TX waits
+require write access. This also applies to <code>EventSet#add</code>. Selecting both
+directions requires <code>:read_write</code>; an error-only wait works in either mode.
+An incompatible operation raises <code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code> before I/O.</p>
 <p>For example, check the mode before attempting an immediate read. Even on
 a readable port, the block runs only if bytes were received:</p>
 <pre><code class="language-crystal"><span class="k">if</span> port.readable?
@@ -667,6 +672,10 @@ and returns its result to the caller. Both forms release the break on
 exceptions without touching a replacement connection.</p>
 <p><code>port.break_active?</code> reports whether this wrapper has asserted a break on
 the current connection. It does not query the hardware.</p>
+<p>Breaks are device controls, not byte transfers. The shard permits them in
+any open mode, subject to driver support. Each manual <code>start_break</code> or
+<code>end_break</code> reaches the device even if the tracked state already matches.
+Requests do not nest: one successful <code>end_break</code> clears the tracked state.</p>
 <p>Do not nest scoped breaks or manually start or end one inside a scoped
 break. Serialize access to the port while the scope is active, including
 while the fiber sleeps.</p>
@@ -1040,9 +1049,9 @@ close, configuration, signals, combined waits and discarding both buffers.
 Wait for active I/O to finish before closing. Use finite timeouts if a
 worker needs to stop on request.</li>
 </ul>
-<p>For repeated reads, reuse a writable buffer. An allocating read returns a
-slice that can retain the entire requested allocation even after a short
-read. Copy just the received bytes if you need to keep them independently.</p>
+<p>For repeated reads, reuse a writable buffer. An allocating read that receives
+no bytes returns <code>Bytes.empty</code>. A nonempty short read can retain the entire
+requested allocation. Copy just the received bytes to keep them independently.</p>
 <h3><a id="errors" class="anchor" href="#errors">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -1065,8 +1074,9 @@ short count without a timeout.</li>
 </li>
 <li>Rescue <code><a href="SerialPort/Error.html">SerialPort::Error</a></code> for port state and native errors, or a specific subclass:
 <ul>
-<li><code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code> for a scoped open on an open port or
-conflicting break operations. Its subclasses include <code>ClosedError</code> for
+<li><code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code> for incompatible access modes, a scoped
+open on an open port or conflicting break operations. Its subclasses
+include <code>ClosedError</code> for
 unusable connections or event sets and <code>ConfigurationConflictError</code> for
 conflicting writes during snapshot editing.</li>
 <li><code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code> for operations the wrapper
