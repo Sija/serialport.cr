@@ -141,9 +141,9 @@ require "./spec_helper"
       intervals = [] of Int32
       ready = SerialPort::EventWait.poll_until_ready(clock) do |ms|
         intervals << ms
-        1
+        3
       end
-      ready.should be_true
+      ready.should eq(3)
       intervals.should eq([1])
     end
 
@@ -153,7 +153,7 @@ require "./spec_helper"
       ready = SerialPort::EventWait.poll_until_ready(clock) do
         fail "polled after expiration"
       end
-      ready.should be_false
+      ready.should eq(0)
     end
 
     it "rounds up the remaining fraction after repeated interruptions until ready" do

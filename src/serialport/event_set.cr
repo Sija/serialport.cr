@@ -353,12 +353,13 @@ module SerialPort
       validate_wait!(timeout)
 
       {% if flag?(:unix) %}
-        result = Hash(Port, WaitStatus).new.compare_by_identity
-        if EventWait.ready?(@descriptors, timeout)
-          @descriptors.each_with_index do |entry, index|
-            status = EventWait.status(entry)
-            result[@registrations[index].port] = status unless status.none?
-          end
+        count = EventWait.poll_count(@descriptors, timeout)
+        # A capacity hint forces a larger backing allocation for a single key.
+        capacity = count > 1 ? count : 0
+        result = Hash(Port, WaitStatus).new(initial_capacity: capacity).compare_by_identity
+        EventWait.each_ready(@descriptors, count) do |entry, index|
+          status = EventWait.status(entry)
+          result[@registrations[index].port] = status unless status.none?
         end
         result
       {% else %}
