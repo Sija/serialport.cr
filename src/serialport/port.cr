@@ -30,13 +30,13 @@ module SerialPort
       self.class.port_name(to_unsafe)
     end
 
-    private def optional_string(ptr : UInt8*) : String?
+    private def string_from_pointer?(ptr : UInt8*) : String?
       String.new(ptr) unless ptr.null?
     end
 
     # The device description, if provided by the system.
     def description : String?
-      optional_string(LibSerialPort.get_port_description(self))
+      string_from_pointer?(LibSerialPort.get_port_description(self))
     end
 
     # The transport used by the port, independent of its open state.
@@ -78,22 +78,22 @@ module SerialPort
 
     # USB manufacturer, if available.
     def usb_manufacturer : String?
-      optional_string(LibSerialPort.get_port_usb_manufacturer(self))
+      string_from_pointer?(LibSerialPort.get_port_usb_manufacturer(self))
     end
 
     # USB product name, if available.
     def usb_product : String?
-      optional_string(LibSerialPort.get_port_usb_product(self))
+      string_from_pointer?(LibSerialPort.get_port_usb_product(self))
     end
 
     # USB serial number, if available.
     def usb_serial_number : String?
-      optional_string(LibSerialPort.get_port_usb_serial(self))
+      string_from_pointer?(LibSerialPort.get_port_usb_serial(self))
     end
 
     # Bluetooth device address, if available.
     def bluetooth_address : String?
-      optional_string(LibSerialPort.get_port_bluetooth_address(self))
+      string_from_pointer?(LibSerialPort.get_port_bluetooth_address(self))
     end
 
     # Borrows the open OS handle. Do not close it or use it after the port closes.
