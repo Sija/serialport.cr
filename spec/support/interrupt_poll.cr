@@ -9,7 +9,7 @@ end
 InterruptProbe.start_interrupts
 last = Int32::MAX
 elapsed = Time.measure do
-  SerialPort::EventWait.poll_until_ready(150.milliseconds) do |timeout_ms|
+  SerialPort::EventWait.poll_until_ready(SerialPort::Deadline.new(150.milliseconds)) do |timeout_ms|
     raise "Timeout increased" if timeout_ms > last
     last = timeout_ms
     InterruptProbe.interrupted_poll(timeout_ms)

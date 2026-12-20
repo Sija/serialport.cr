@@ -47,7 +47,7 @@ module SerialPort
 
       private def poll(descriptors : Slice(LibPoll::Descriptor), timeout : Time::Span) : Nil
         count = LibPoll::Count.new(descriptors.size)
-        EventWait.poll_until_ready(timeout) do |ms|
+        EventWait.poll_until_ready(Deadline.new(timeout)) do |ms|
           LibPoll.poll(descriptors, count, ms)
         end
       end
@@ -57,8 +57,8 @@ module SerialPort
         Timeout.to_ms(Math.min(remaining, Int32::MAX.milliseconds)).to_i
       end
 
-      def self.poll_until_ready(timeout : Time::Span, *, deadline = Deadline.new(timeout), & : Int32 -> Int32) : Nil
-        remaining = timeout
+      def self.poll_until_ready(deadline, & : Int32 -> Int32) : Nil
+        remaining = deadline.duration
         loop do
           result = yield poll_ms(remaining)
           return if result.positive?

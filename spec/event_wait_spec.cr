@@ -45,7 +45,10 @@ require "./spec_helper"
   end
 
   private class PollClock
-    def initialize(@remaining : Time::Span)
+    getter duration : Time::Span
+
+    def initialize(@duration : Time::Span)
+      @remaining = @duration
     end
 
     def advance(elapsed : Time::Span)
@@ -68,7 +71,7 @@ require "./spec_helper"
       budget = 3.milliseconds + 1.nanosecond
       clock = PollClock.new(budget)
       intervals = [] of Int32
-      SerialPort::EventWait.poll_until_ready(budget, deadline: clock) do |ms|
+      SerialPort::EventWait.poll_until_ready(clock) do |ms|
         intervals << ms
         if intervals.size <= 3
           clock.advance(1.millisecond)
@@ -85,7 +88,7 @@ require "./spec_helper"
       budget = 3.milliseconds
       clock = PollClock.new(budget)
       intervals = [] of Int32
-      SerialPort::EventWait.poll_until_ready(budget, deadline: clock) do |ms|
+      SerialPort::EventWait.poll_until_ready(clock) do |ms|
         intervals << ms
         fail "restarted expired wait" if intervals.size > 3
         clock.advance(1.millisecond)
@@ -99,7 +102,7 @@ require "./spec_helper"
       budget = UInt32::MAX.milliseconds
       clock = PollClock.new(budget)
       intervals = [] of Int32
-      SerialPort::EventWait.poll_until_ready(budget, deadline: clock) do |ms|
+      SerialPort::EventWait.poll_until_ready(clock) do |ms|
         intervals << ms
         fail "restarted expired wait" if intervals.size > 3
         clock.advance(ms.milliseconds)
@@ -110,7 +113,7 @@ require "./spec_helper"
 
     it "propagates poll failures other than interruption" do
       error = expect_raises(SerialPort::OSError) do
-        SerialPort::EventWait.poll_until_ready(1.second) do
+        SerialPort::EventWait.poll_until_ready(SerialPort::Deadline.new(1.second)) do
           Errno.value = Errno::EIO
           -1
         end
