@@ -30,17 +30,17 @@ module SerialPort
     # Applies the edited settings only if the block completes normally.
     def_config_keywords :configure, Nil, flow_control: true, scoped: true do |settings|
       check_config_write!
-      edit_snapshot(settings, flow_control) { |snapshot| yield snapshot }
+      configure_snapshot(settings, flow_control) { |snapshot| yield snapshot }
     end
 
     # Overlay the specified fields on a fresh snapshot before editing it.
     # The supplied configuration is not modified.
     def configure(settings : Config, & : Config ->) : Nil
       check_config_write!
-      edit_snapshot(settings.to_named_tuple, nil) { |snapshot| yield snapshot }
+      configure_snapshot(settings.to_named_tuple, nil) { |snapshot| yield snapshot }
     end
 
-    private def edit_snapshot(overrides : NamedTuple, flow_control : FlowControl?, & : Config ->) : Nil
+    private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?, & : Config ->) : Nil
       Config.validate_update!(overrides, flow_control)
       generation = open_generation
       settings = read_config
@@ -81,9 +81,9 @@ module SerialPort
       configure_snapshot(settings.to_named_tuple, nil)
     end
 
-    private def configure_snapshot(settings : NamedTuple, flow_control : FlowControl?) : Nil
-      return if Config.empty_update?(settings, flow_control)
-      edit_snapshot(settings, flow_control) { }
+    private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?) : Nil
+      return if Config.empty_update?(overrides, flow_control)
+      configure_snapshot(overrides, flow_control) { }
     end
 
     # Temporarily applies settings, yields this port and returns the block result.
@@ -92,17 +92,17 @@ module SerialPort
     # Without overrides, skips the initial write but still restores on exit.
     def_config_keywords :with_config, flow_control: true, scoped: true do |settings|
       check_config_write!
-      with_config_snapshot(settings, flow_control) { yield self }
+      with_temporary_config(settings, flow_control) { yield self }
     end
 
     # Temporarily overlays the specified fields of *settings* without changing it.
     # Returns the block result and restores known settings on the original connection.
     def with_config(settings : Config, &)
       check_config_write!
-      with_config_snapshot(settings.to_named_tuple, nil) { yield self }
+      with_temporary_config(settings.to_named_tuple, nil) { yield self }
     end
 
-    private def with_config_snapshot(settings : NamedTuple, flow_control : FlowControl?, &)
+    private def with_temporary_config(settings : NamedTuple, flow_control : FlowControl?, &)
       Config.validate_update!(settings, flow_control)
       generation = open_generation
       original = read_config
