@@ -237,6 +237,11 @@
       
     </li>
   
+  <li class=" " data-id="serialport/SerialPort/WaitStatus" data-name="serialport::waitstatus">
+      <a href="SerialPort/WaitStatus.html">WaitStatus</a>
+      
+    </li>
+  
   <li class=" " data-id="serialport/SerialPort/XonXoff" data-name="serialport::xonxoff">
       <a href="SerialPort/XonXoff.html">XonXoff</a>
       
@@ -374,7 +379,7 @@ available, or whether the OS will accept the next operation.</p>
 <p>Nonempty reads, input queue operations and RX waits require read access.
 Nonempty writes, output queue operations (including <code>drain</code>) and TX waits
 require write access. This also applies to <code>EventSet#add</code>. Selecting both
-directions requires <code>:read_write</code>; an error-only wait works in either mode.
+directions requires <code>:read_write</code>; either mode permits an error-only wait.
 An incompatible operation raises <code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code> before I/O.</p>
 <p>For example, check the mode before attempting an immediate read. Even on
 a readable port, the block runs only if bytes were received:</p>
@@ -963,6 +968,26 @@ use a monotonic deadline and round the remaining time up to the next
 millisecond. The polling budget starts after registration checks and
 descriptor preparation. An invalid descriptor raises <code><a href="SerialPort/OSError.html">SerialPort::OSError</a></code>
 rather than waking the caller repeatedly. Both forms block the calling thread.</p>
+<p>On POSIX, use <code>wait_result</code> to distinguish a timeout from observed events:</p>
+<pre><code class="language-crystal">buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
+status <span class="o">=</span> port.wait_result(<span class="n">:rx_ready</span>, timeout: <span class="n">1</span>.second)
+puts <span class="s">&quot;Timed out&quot;</span> <span class="k">if</span> status.timeout?
+<span class="k">if</span> status.rx_ready?
+  port.read_nonblock(buffer) { <span class="o">|</span>bytes<span class="o">|</span> <span class="t">STDOUT</span>.write(bytes) }
+<span class="k">end</span>
+puts <span class="s">&quot;Peer disconnected&quot;</span> <span class="k">if</span> status.hangup?
+puts <span class="s">&quot;Device error&quot;</span> <span class="k">if</span> status.error?</code></pre>
+<p><code>:error</code> alone is not a portable disconnect monitor. On some systems a
+hangup does not wake an error-only wait, so an indefinite wait can block
+after the peer disconnects. Include <code>:rx_ready</code> when monitoring input.</p>
+<p><code><a href="SerialPort/WaitStatus.html">SerialPort::WaitStatus</a></code> flags can overlap. A hangup or error can be
+reported even if not requested. Drain any remaining readable input before
+closing a disconnected port. Readiness is a snapshot, not a guarantee.</p>
+<p><code>events.wait_result(timeout)</code> returns a new identity-keyed hash from ports
+to observed statuses in registration order. Only ports with events appear;
+an empty hash means timeout. Both forms of <code>wait_result</code> raise
+<code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code> on non-POSIX platforms. Use <code>wait</code>
+for portable code.</p>
 <p>For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.</p>
 <pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">EventSet</span>.open(port, <span class="n">:rx_ready</span>) <span class="k">do</span> <span class="o">|</span>events<span class="o">|</span>
@@ -1050,11 +1075,13 @@ including across yields in a block.</p>
 <ul>
 <li>Reads include input queue checks and input-only discards. Writes include
 output queue checks, drain and output-only discards.</li>
-<li>Register events with exclusive access. Only a pre-registered
-<code>EventSet#wait</code> using RX-only or TX-only events qualifies as a read or
-write respectively. Serialize <code>Port#wait</code> with other operations for
-portability. On POSIX, <code>Port#wait</code> polls the borrowed descriptor directly.
-On Windows, it registers events on each call.</li>
+<li>Register events with exclusive access. Serialize all operations on the
+same event set, including waits: polling updates its descriptor storage.
+For each port, a pre-registered <code>EventSet#wait</code> or <code>EventSet#wait_result</code>
+with RX-only or TX-only events counts as a read or write respectively.
+Serialize <code>Port#wait</code> and <code>Port#wait_result</code> with other port operations.
+On POSIX they poll the borrowed descriptor directly. On Windows,
+<code>Port#wait</code> registers events on each call.</li>
 <li>Serialize all other operations with respect to both sides, including open,
 close, configuration, signals, combined waits and discarding both buffers.
 Wait for active I/O to finish before closing. Use finite timeouts if a
