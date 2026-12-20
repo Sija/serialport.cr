@@ -176,7 +176,8 @@ Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 
 | Intent | API |
 | --- | --- |
-| Inspect current device settings | `port.read_config` |
+| Inspect current device settings as values | `port.read_settings` |
+| Get an editable device snapshot | `port.read_config` |
 | Apply a reusable configuration | `port.apply_config(settings)` |
 | Change independent settings without reading a snapshot | `port.update_config` |
 | Edit a fresh device snapshot and apply it | `port.configure` |
@@ -188,8 +189,13 @@ Use `data_bits` from 5 through 8 and `stop_bits` of 1 or 2. Other counts
 raise `ArgumentError` before reaching the driver. A device may impose
 further restrictions on combinations of settings.
 
-`read_config` preserves unspecified fields as `nil`. If a device reports
-a value the shard cannot represent, it raises `SerialPort::UnsupportedOperationError`
+`port.read_settings` returns the same named tuple as
+`port.read_config.to_named_tuple`, but extracts each field once and releases
+the native snapshot immediately. For example, `port.read_settings[:baud_rate]`
+returns the current speed if known.
+
+Both operations preserve unspecified fields as `nil`. If a device reports
+a value the shard cannot represent, both raise `SerialPort::UnsupportedOperationError`
 with the field name rather than returning a snapshot that cannot be copied.
 This also applies to `configure` and `with_config` when they read a snapshot.
 
@@ -204,7 +210,7 @@ returning computed defaults from getters.
 
 | Operation | Snapshot reads | Writes | Block receives | On scope exit |
 | --- | ---: | --- | --- | --- |
-| `read_config` | 1 | None | — | — |
+| `read_config`, `read_settings` | 1 | None | — | — |
 | `port.baud_rate = 9600` | 0 | One immediate setting | — | — |
 | `apply_config(settings)` | 0 | Specified fields | — | — |
 | `update_config` | 0 | Specified fields | Partial config, if given a block | — |

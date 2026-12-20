@@ -11,8 +11,7 @@ module SerialPort
       check_open!
       config = Config.new
       begin
-        SerialPort.check! native_read_config(config)
-        validate_snapshot!(config)
+        load_settings(config)
       rescue ex
         config.release_config
         raise ex
@@ -20,8 +19,27 @@ module SerialPort
       config
     end
 
-    private def validate_snapshot!(config : Config) : Nil
-      Config.validate_settings!(config.to_named_tuple)
+    # Reads a validated named tuple, with nil for unspecified fields. Unlike
+    # `read_config`, this releases the native snapshot before returning.
+    def read_settings
+      check_open!
+      config = Config.new
+      begin
+        load_settings(config)
+      ensure
+        config.release_config
+      end
+    end
+
+    private def load_settings(config : Config)
+      SerialPort.check! native_read_config(config)
+      settings = config.to_named_tuple
+      validate_snapshot!(settings)
+      settings
+    end
+
+    private def validate_snapshot!(settings : NamedTuple) : Nil
+      Config.validate_settings!(settings)
     rescue error : ::ArgumentError
       raise UnsupportedOperationError.new("Unsupported device configuration: #{error.message}", cause: error)
     end

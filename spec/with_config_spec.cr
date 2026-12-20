@@ -4,13 +4,42 @@ private class SnapshotReadPort < TestPort
   getter snapshot : SerialPort::Port::Config?
   property result = SerialPort::ReturnCode::Ok
   property data_bits : Int32?
+  getter fields_read = [] of Symbol
 
   private def native_read_config(config : SerialPort::Port::Config)
     @snapshot = config
+    config.read_trace = fields_read
     if bits = data_bits
       SerialPort.check! LibSerialPort.set_config_data_bits(config, bits)
     end
     result
+  end
+end
+
+describe SerialPort::Port, "#read_settings" do
+  it "extracts each field once and releases the snapshot before returning" do
+    port = SnapshotReadPort.new
+    port.open
+    port.data_bits = 8
+    settings = port.read_settings
+    port.fields_read.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    expect_raises(SerialPort::ClosedError) { port.snapshot.should_not(be_nil).to_unsafe }
+    port.close
+    settings[:data_bits].should eq(8)
+    settings[:parity].should be_nil
+  end
+
+  it "checks the connection and releases invalid or failed snapshots" do
+    port = SnapshotReadPort.new
+    expect_raises(SerialPort::ClosedError) { port.read_settings }
+    port.snapshot.should be_nil
+    port.open
+    port.data_bits = 9
+    expect_raises(SerialPort::UnsupportedOperationError) { port.read_settings }
+    expect_raises(SerialPort::ClosedError) { port.snapshot.should_not(be_nil).to_unsafe }
+    port.result = :err_supp
+    expect_raises(SerialPort::NotSupportedError) { port.read_settings }
+    expect_raises(SerialPort::ClosedError) { port.snapshot.should_not(be_nil).to_unsafe }
   end
 end
 
