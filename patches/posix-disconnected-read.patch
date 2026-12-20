@@ -32,7 +32,7 @@
  		bytes_read += result;
  		ptr += result;
  	}
-@@ -1283,5 +1301,10 @@
+@@ -1283,6 +1301,11 @@
  				RETURN_FAIL("read() failed");
  		}
  
@@ -43,3 +43,26 @@
 +
  		bytes_read = result;
  	}
+ 
+@@ -1334,6 +1357,9 @@
+ #else
+ 	ssize_t bytes_read;
+ 
++	if (count == 0)
++		RETURN_INT(0);
++
+ 	/* Returns the number of bytes read, or -1 upon failure. */
+ 	if ((bytes_read = read(port->fd, buf, count)) < 0) {
+ 		if (errno == EAGAIN)
+@@ -1343,6 +1369,11 @@
+ 			/* This is an actual failure. */
+ 			RETURN_FAIL("read() failed");
+ 	}
++	if (bytes_read == 0 && read_hung_up(port)) {
++		errno = EIO;
++		RETURN_FAIL("Port hung up");
++	}
++
+ 	RETURN_INT(bytes_read);
+ #endif
+ }

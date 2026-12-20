@@ -1,4 +1,4 @@
-/* Exercise native blocking reads with real descriptors, without requiring
+/* Exercise native reads with real descriptors, without requiring
  * serial hardware or opening a terminal which lacks modem-control ioctls. */
 #ifdef __linux__
 #define _XOPEN_SOURCE 600
@@ -16,6 +16,10 @@ static void check_disconnected(int fd)
 {
     struct sp_port port = {.name = "disconnected", .fd = fd};
     unsigned char buffer[4];
+
+    CHECK(sp_nonblocking_read(&port, buffer, sizeof(buffer)) == SP_ERR_FAIL);
+    CHECK(sp_last_error_code() == EIO);
+    CHECK(sp_nonblocking_read(&port, buffer, 0) == 0);
 
     read_fn reads[] = {sp_blocking_read, sp_blocking_read_next};
     unsigned int timeouts[] = {100, 0};
@@ -52,6 +56,23 @@ static void check_partial(void)
     CHECK(close(fds[0]) == 0);
 }
 
+static void check_nonblocking_partial(void)
+{
+    int fds[2];
+    CHECK(pipe(fds) == 0);
+    CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    struct sp_port port = {.name = "nonblocking partial", .fd = fds[0]};
+    unsigned char buffer[4] = {0};
+
+    CHECK(sp_nonblocking_read(&port, buffer, sizeof(buffer)) == 0);
+    CHECK(write(fds[1], "ab", 2) == 2);
+    CHECK(close(fds[1]) == 0);
+    CHECK(sp_nonblocking_read(&port, buffer, sizeof(buffer)) == 2);
+    CHECK(memcmp(buffer, "ab", 2) == 0);
+    check_disconnected(fds[0]);
+    CHECK(close(fds[0]) == 0);
+}
+
 static void check_pty(void)
 {
     int master = posix_openpt(O_RDWR | O_NOCTTY);
@@ -73,6 +94,7 @@ static void check_pty(void)
     CHECK(tcsetattr(slave, TCSANOW, &term) == 0);
     struct sp_port port = {.name = "idle terminal", .fd = slave};
     unsigned char byte;
+    CHECK(sp_nonblocking_read(&port, &byte, 1) == 0);
     CHECK(sp_blocking_read(&port, &byte, 1, 10) == 0);
     CHECK(sp_blocking_read_next(&port, &byte, 1, 10) == 0);
 
@@ -88,6 +110,7 @@ int main(void)
     alarm(3);
     check_pipe();
     check_partial();
+    check_nonblocking_partial();
     check_pty();
     alarm(0);
     return 0;
