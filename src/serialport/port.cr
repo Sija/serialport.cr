@@ -100,8 +100,18 @@ module SerialPort
     def handle : Handle
       check_open!
       fd = uninitialized Handle
-      SerialPort.check! LibSerialPort.get_port_handle(self, pointerof(fd))
+      SerialPort.check! native_get_handle(pointerof(fd))
       fd
+    end
+
+    # Borrows the open OS handle, or returns nil when the port is closed or retired.
+    # Native errors still raise. Do not close the handle or use it after the port closes.
+    def handle? : Handle?
+      handle if open?
+    end
+
+    private def native_get_handle(result : Handle*) : ReturnCode
+      LibSerialPort.get_port_handle(self, result)
     end
   end
 end
