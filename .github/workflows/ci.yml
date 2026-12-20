@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        crystal: [latest, nightly]
+        include:
+          - os: ubuntu-latest
+            crystal: 1.19.0
+            libserialport: 0.1.1
+            native_ref: 348a6d353af8ac142f68fbf9fe0f4d070448d945
+          - os: ubuntu-latest
+            crystal: 1.19.0
+            libserialport: 0.1.2
+            native_ref: bc8f88ef3399b76da7992a99badebada419d0e19
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Update APT package index
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update -qq
+
+      - name: Install APT packages
+        if: matrix.os == 'ubuntu-latest' && !matrix.libserialport
+        run: sudo apt-get install libserialport-dev
+
+      - name: Install homebrew packages
+        if: matrix.os == 'macos-latest'
+        run: brew install libserialport
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ matrix.crystal }}
+
+      - name: Download source
+        uses: actions/checkout@v7
+
+      - name: Download libserialport ${{ matrix.libserialport }}
+        if: matrix.libserialport
+        uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libserialport
+          ref: ${{ matrix.native_ref }}
+          path: .native/libserialport
+          persist-credentials: false
+
+      - name: Build libserialport ${{ matrix.libserialport }}
+        if: matrix.libserialport
+        working-directory: .native/libserialport
+        run: |
+          sudo apt-get install -y autoconf automake libtool pkg-config
+          prefix="$RUNNER_TEMP/libserialport"
+          ./autogen.sh
+          ./configure --prefix="$prefix"
+          make -j2
+          make install
+          echo "PKG_CONFIG_PATH=$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: shards install
+
+      - name: Run specs
+        run: crystal spec --order random
+
+      - name: Run specs (release)
+        run: crystal spec --order random --release
