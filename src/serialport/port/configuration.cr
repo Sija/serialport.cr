@@ -133,7 +133,14 @@ module SerialPort
 
       # Applying can fail after modifying the device, so include it in the scope.
       with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
-        apply_edited_config(temporary, generation) if temporary
+        if temporary
+          begin
+            apply_edited_config(temporary, generation)
+          ensure
+            # The temporary copy never escapes to the application block.
+            temporary.release_config
+          end
+        end
         check_connection!(generation, "editing configuration")
         yield
       end
@@ -144,7 +151,12 @@ module SerialPort
     def_config_keywords :update_config, Nil do |settings|
       check_config_write!
       return if Config.empty_update?(settings)
-      write_config(Config.new(**settings))
+      changes = Config.new(**settings)
+      begin
+        write_config(changes)
+      ensure
+        changes.release_config
+      end
     end
 
     private def apply_edited_config(settings : Config, generation : UInt64) : Nil

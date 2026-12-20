@@ -350,7 +350,7 @@ private class ConfigurationRecorder < TestPort
   private def native_apply_config(config : SerialPort::Port::Config)
     raise SerialPort::OSError.new("save failed", 5) if fail_on_apply?
     @writes += 1
-    @applied = config
+    @applied = config.dup
     SerialPort::ReturnCode::Ok
   end
 end

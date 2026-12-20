@@ -55,6 +55,7 @@ private class TemporaryConfigPort < TestPort
   getter reads = 0
   getter snapshot_reads = [] of Symbol
   getter writes = 0
+  getter applied_configs = [] of SerialPort::Port::Config
   property after_read : Proc(TemporaryConfigPort, Nil)?
   property after_write : Proc(TemporaryConfigPort, Nil)?
   getter failures = {} of Int32 => Exception
@@ -74,6 +75,7 @@ private class TemporaryConfigPort < TestPort
 
   private def native_apply_config(config : SerialPort::Port::Config)
     @writes += 1
+    @applied_configs << config
     # A device may accept part of the configuration before reporting failure.
     current.baud_rate = config.baud_rate if config.baud_rate
     if error = failures[writes]?
@@ -220,6 +222,27 @@ describe SerialPort::Port, "#configure" do
 end
 
 describe SerialPort::Port, "#with_config" do
+  it "releases the internal temporary copy without releasing the original snapshot" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.with_config(baud_rate: 4800) do
+      temporary = port.applied_configs.first
+      expect_raises(SerialPort::ClosedError) { temporary.to_unsafe }
+    end
+    # An overridden read_config may retain the original restoration snapshot.
+    original = port.applied_configs.last
+    original.baud_rate.should eq(9600)
+  end
+
+  it "releases the internal temporary copy even if it could only be partially applied" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.failures[1] = Exception.new("apply")
+    expect_raises(Exception, "apply") { port.with_config(baud_rate: 4800) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { port.applied_configs.first.to_unsafe }
+    port.applied_configs.last.baud_rate.should eq(9600)
+  end
+
   it "builds one temporary copy without reading overridden snapshot fields" do
     port = TemporaryConfigPort.new
     port.open
@@ -498,5 +521,34 @@ describe SerialPort::Port, "#with_config" do
       port.writes.should eq(1)
       port.open?.should eq(reopen)
     end
+  end
+end
+
+describe SerialPort::Port, "#update_config" do
+  it "releases internal settings on success and application failure" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.update_config(baud_rate: 4800)
+    expect_raises(SerialPort::ClosedError) { port.applied_configs.last.to_unsafe }
+    port.failures[2] = Exception.new("apply")
+    expect_raises(Exception, "apply") { port.update_config(baud_rate: 19200) }
+    expect_raises(SerialPort::ClosedError) { port.applied_configs.last.to_unsafe }
+  end
+
+  it "keeps configurations supplied or received by application code usable" do
+    port = TemporaryConfigPort.new
+    port.open
+    user_config = SerialPort::Port::Config.new(baud_rate: 4800)
+    port.apply_config(user_config)
+    port.applied_configs.last.should be(user_config)
+    user_config.baud_rate.should eq(4800)
+    updated = nil
+    port.update_config(baud_rate: 19200) { |settings| updated = settings }
+    port.applied_configs.last.should be(updated)
+    updated.should_not(be_nil).baud_rate.should eq(19200)
+    configured = nil
+    port.configure(baud_rate: 9600) { |settings| configured = settings }
+    port.applied_configs.last.should be(configured)
+    configured.should_not(be_nil).baud_rate.should eq(9600)
   end
 end

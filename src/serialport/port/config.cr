@@ -212,7 +212,12 @@ module SerialPort
         check_usable!
         return if Config.empty_update?(settings, flow_control)
         copy = merged_copy(settings)
-        copy.flow_control = flow_control if flow_control
+        begin
+          copy.flow_control = flow_control if flow_control
+        rescue ex
+          copy.release_config
+          raise ex
+        end
         copy
       end
 
