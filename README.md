@@ -53,6 +53,12 @@ shards install
 > the native library's version string. Both libserialport 0.1.1 and 0.1.2
 > can report `0.1.1`, so don't use that string to detect features.
 
+> [!WARNING]
+> On POSIX, unpatched libserialport 0.1.2 leaks a file descriptor when
+> `flock` fails to acquire an exclusive lock during open. The shard never
+> takes ownership of that descriptor, so it cannot safely close it.
+> Avoid retrying in a loop: each failed lock attempt leaks another descriptor.
+
 ## Find your port
 
 Save this as `ports.cr`. It lists device names without opening any ports.
