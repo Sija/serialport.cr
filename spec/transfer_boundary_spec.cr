@@ -67,6 +67,18 @@ describe SerialPort::Port, "native transfer boundary" do
     ])
   end
 
+  it "returns canonical empty slices after no-progress reads" do
+    port = BoundaryPort.new
+    port.open(:read)
+    port.result = 0
+    {% for method in [:read_up_to, :read_some, :read_nonblock] %}
+      result = port.{{ method.id }}(8192)
+      result.should be_empty
+      result.to_unsafe.should eq(Bytes.empty.to_unsafe)
+    {% end %}
+    port.calls.size.should eq(3)
+  end
+
   it "updates only the received prefix of a caller buffer" do
     port = BoundaryPort.new
     port.open(:read)

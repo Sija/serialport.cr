@@ -940,9 +940,9 @@ including across yields in a block.
   Wait for active I/O to finish before closing. Use finite timeouts if a
   worker needs to stop on request.
 
-For repeated reads, reuse a writable buffer. An allocating read returns a
-slice that can retain the entire requested allocation even after a short
-read. Copy just the received bytes if you need to keep them independently.
+For repeated reads, reuse a writable buffer. An allocating read that receives
+no bytes returns `Bytes.empty`. A nonempty short read can retain the entire
+requested allocation. Copy just the received bytes to keep them independently.
 
 ### Errors
 

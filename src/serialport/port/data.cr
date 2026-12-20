@@ -10,7 +10,9 @@ module SerialPort
       check_open!
       check_selectable_handle! if blocking
       buffer = Bytes.new(count)
-      buffer[0, SerialPort.check!(yield buffer)]
+      received = SerialPort.check!(yield buffer)
+      return Bytes.empty if received.zero?
+      buffer[0, received]
     end
 
     private def perform_read(buffer : Bytes, *, blocking : Bool, & : Bytes -> Int32) : Int32
