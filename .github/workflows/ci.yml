@@ -162,5 +162,5 @@ jobs:
         timeout-minutes: 3
         run: |
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cl /nologo /std:c11 /DLIBSERIALPORT_MSBUILD /DWIN32 /D_WIN32_WINNT=0x0602 /DNDEBUG /I. serialport.c timing.c windows.c "%GITHUB_WORKSPACE%\spec\native\windows_integration.c" /Fe:check-windows.exe /link setupapi.lib cfgmgr32.lib || exit /b 1
+          cl /nologo /std:c11 /DLIBSERIALPORT_MSBUILD /DWIN32 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0602 /DNDEBUG /I. serialport.c timing.c windows.c "%GITHUB_WORKSPACE%\spec\native\windows_integration.c" /Fe:check-windows.exe /link setupapi.lib cfgmgr32.lib advapi32.lib || exit /b 1
           check-windows.exe
