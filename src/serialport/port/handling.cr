@@ -2,14 +2,20 @@ module SerialPort
   class Port
     # Opens a port by device name or path. The caller is responsible for closing it.
     def self.open(name : String | Path, mode : Mode = :read_write) : self
+      validate_mode!(mode)
       new(name.to_s).tap(&.open(mode))
     end
 
     # Yields a newly opened instance of the receiving class and returns the
     # block's result. Closes the original connection even if the block raises.
     def self.open(name : String | Path, mode : Mode = :read_write, &)
+      validate_mode!(mode)
       name = name.to_s
       new(name).with_open(mode, name) { |port| yield port }
+    end
+
+    protected def self.validate_mode!(mode : Mode) : Nil
+      SerialPort.validate_flags!(mode, "Invalid port mode")
     end
 
     private enum State
@@ -56,6 +62,24 @@ module SerialPort
       raise ClosedError.new("Port is closed") if closed?
     end
 
+    private def check_readable! : Nil
+      check_access!(read: true)
+    end
+
+    private def check_writable! : Nil
+      check_access!(write: true)
+    end
+
+    protected def check_event_access!(events : Event) : Nil
+      check_access!(read: events.rx_ready?, write: events.tx_ready?)
+    end
+
+    private def check_access!(*, read : Bool = false, write : Bool = false) : Nil
+      check_open!
+      raise InvalidStateError.new("Port is not readable") if read && !readable?
+      raise InvalidStateError.new("Port is not writable") if write && !writable?
+    end
+
     protected def same_connection?(generation : UInt64) : Bool
       open? && open_generation == generation
     end
@@ -98,7 +122,7 @@ module SerialPort
     # Opens the device synchronously. Returns `false` if already open,
     # leaving the current mode unchanged even if *mode* differs.
     def open(mode : Mode = :read_write) : Bool
-      SerialPort.validate_flags!(mode, "Invalid port mode")
+      Port.validate_mode!(mode)
       return false if open?
       check_usable!
       SerialPort.check! native_open(mode)

@@ -9,9 +9,11 @@ private class NamedTestPort < TestPort
 end
 
 private class LookupPort < SerialPort::Port
+  class_getter lookups = 0
   getter requested_name : String?
 
   private def native_lookup_port(name : String) : LibSerialPort::Port*
+    @@lookups += 1
     @requested_name = name
     Pointer(LibSerialPort::Port).null
   end
@@ -90,6 +92,15 @@ private def first_enumerated_name : String
 end
 
 describe SerialPort::Port do
+  it "rejects invalid opening modes before looking up the device" do
+    before = LookupPort.lookups
+    {SerialPort::Mode::None, SerialPort::Mode.new(8)}.each do |mode|
+      expect_raises(ArgumentError, "Invalid port mode") { LookupPort.open("device", mode) }
+      expect_raises(ArgumentError, "Invalid port mode") { LookupPort.open(Path["device"], mode) { fail "yielded" } }
+    end
+    LookupPort.lookups.should eq(before)
+  end
+
   it "reports access permissions only while the connection is open" do
     port = TestPort.new
     port.readable?.should be_false

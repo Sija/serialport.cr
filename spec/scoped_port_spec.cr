@@ -114,6 +114,21 @@ private class ScopedBreakPort < TestPort
 end
 
 describe SerialPort::Port do
+  it "treats breaks as device controls and forwards repeated manual requests" do
+    port = ScopedBreakPort.new
+    port.open(:read) do
+      2.times { port.start_break }
+      port.break_active?.should be_true
+      2.times { port.end_break }
+      port.break_active?.should be_false
+      port.with_break { port.break_active?.should be_true }
+      port.send_break(1.nanosecond)
+      port.starts.should eq(4)
+      port.ends.should eq(4)
+      port.break_active?.should be_false
+    end
+  end
+
   it "inspects the local mode and break ownership only while open" do
     port = ScopedBreakPort.new
     port.open(:write)
