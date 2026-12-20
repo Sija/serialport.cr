@@ -210,6 +210,11 @@ module SerialPort
       io << "#<" << self.class << " registrations=" << @registrations.size << " closed=" << closed? << '>'
     end
 
+    # Formats the same local state as `inspect` without native queries.
+    def to_s(io : IO) : Nil
+      inspect(io)
+    end
+
     # :nodoc:
     def finalize
       close

@@ -247,6 +247,20 @@ describe SerialPort::Port do
     expect_raises(ArgumentError) { port.write_up_to("", -1.nanosecond) }
   end
 
+  it "formats port state without consulting a native descriptor" do
+    port = TestPort.new
+    port.to_s.should eq(port.inspect)
+    port.open(:read)
+    "Port: #{port}".should eq("Port: #<TestPort state=Open mode=Read>")
+    port.finalize
+    port.to_s.should eq(port.inspect)
+
+    disconnected = DisconnectedPort.new("test")
+    disconnected.open
+    expect_raises(SerialPort::OSError) { disconnected.close }
+    disconnected.to_s.should eq("#<DisconnectedPort state=CloseFailed>")
+  end
+
   it "rejects snapshot reads on closed and retired ports" do
     port = TestPort.new
     expect_raises(SerialPort::ClosedError) { port.read_config }

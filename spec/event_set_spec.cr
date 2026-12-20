@@ -730,10 +730,13 @@ describe SerialPort::EventSet do
       set.inspect.should end_with(" registrations=0 closed=false>")
       set.add(port, :rx_ready)
       set.inspect.should end_with(" registrations=1 closed=false>")
+      set.to_s.should eq(set.inspect)
       port.finalize
       set.inspect.should end_with(" registrations=1 closed=false>")
+      set.to_s.should eq(set.inspect)
       expect_raises(SerialPort::ClosedError) { set.wait(1.millisecond) }
       set.inspect.should end_with(" registrations=0 closed=true>")
+      set.to_s.should eq(set.inspect)
     end
   end
 

@@ -13,6 +13,11 @@ module SerialPort
       io << '>'
     end
 
+    # Formats the same local state as `inspect` without native queries.
+    def to_s(io : IO) : Nil
+      inspect(io)
+    end
+
     # Returns a borrowed pointer. Keep this port alive and never free the pointer.
     def to_unsafe : LibSerialPort::Port*
       check_usable!

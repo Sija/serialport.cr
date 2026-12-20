@@ -323,6 +323,11 @@ module SerialPort
         io << "#<" << self.class << " finalized=" << @ptr.null? << '>'
       end
 
+      # Formats the same local state as `inspect` without native queries.
+      def to_s(io : IO) : Nil
+        inspect(io)
+      end
+
       # Returns a borrowed pointer valid only while this configuration is alive.
       def to_unsafe : LibSerialPort::PortConfig*
         check_usable!

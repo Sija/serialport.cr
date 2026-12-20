@@ -692,10 +692,14 @@ describe SerialPort::Port::Config do
   end
 
   it "inspects configuration lifetime without accessing its settings" do
-    config = SerialPort::Port::Config.new
+    config = SerialPort::Port::Config.new(baud_rate: 9600)
+    config.read_trace = reads = [] of Symbol
     config.inspect.should eq("#<SerialPort::Port::Config finalized=false>")
+    config.to_s.should eq(config.inspect)
+    reads.should be_empty
     config.finalize
     config.inspect.should eq("#<SerialPort::Port::Config finalized=true>")
+    config.to_s.should eq(config.inspect)
   end
 
   it "initializes unspecified XON/XOFF only on construction, not on partial updates" do
