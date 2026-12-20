@@ -20,8 +20,13 @@ release, run `git apply /path/to/serialport.cr/patches/*.patch` in a clean
 before building it. Apply the patches in filename order. They address POSIX
 hardware flow control and disconnected reads, failed opens, and Windows
 buffer lifetimes, allocation and timeouts. The Windows timeout patch uses
-a per-port lock (Windows Vista or later) and updates cached settings only
-after the driver accepts them.
+a per-port lock and updates cached settings only after the driver accepts them.
+
+The patched Windows library targets **Windows 8 or later**. It passes
+`NULL` for the synchronous byte count in overlapped
+[`ReadFile`](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-readfile)
+and [`WriteFile`](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-writefile)
+calls, which Windows 7 does not support.
 
 For 0.1.1, apply only `posix-disconnected-read.patch` and
 `termiox-handshake.patch`.
