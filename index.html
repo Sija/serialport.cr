@@ -429,6 +429,10 @@ Use <code>port.usb_ids</code> for <code>vendor_id</code> and <code>product_id</c
 <p>Use <code>data_bits</code> from 5 through 8 and <code>stop_bits</code> of 1 or 2. Other counts
 raise <code>ArgumentError</code> before reaching the driver. A device may impose
 further restrictions on combinations of settings.</p>
+<p><code>read_config</code> preserves unspecified fields as <code>nil</code>. If a device reports
+a value the shard cannot represent, it raises <code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code>
+with the field name rather than returning a snapshot that cannot be copied.
+This also applies to <code>configure</code> and <code>with_config</code> when they read a snapshot.</p>
 <p>Passing a reusable <code>Config</code> as <code>settings</code> never modifies it. The block forms
 differ in what they yield and whether they restore the previous settings.</p>
 <p>| Operation | Snapshot reads | Writes | Block receives | On scope exit |
@@ -1016,8 +1020,13 @@ closes the set. Sets cannot be duplicated.</p>
 </a>Ownership and concurrency</h3>
 <p>Each port owns its native descriptor. <code>port.dup</code> creates an independent closed
 port for the same device. Use <code>SerialPort::Port.copy_from(ptr)</code> to copy a
-borrowed native descriptor without taking ownership of it. <code>config.dup</code>
-copies all settings.</p>
+borrowed native descriptor without taking ownership of it. Discovery and
+<code>copy_from</code> return base ports by default, even on a subclass. Override
+<code>copy_from</code> to customize how a subclass constructs discovered ports.
+<code>config.dup</code>
+copies all settings. These copies represent the device or its settings,
+not subclass-specific state: <code>dup</code> returns a base <code>Port</code> or <code>Port::Config</code>.
+The same applies to the new configurations returned by <code>with</code> and <code>merge</code>.</p>
 <p><code>port.handle</code> borrows the open connection’s OS handle. Use <code>port.handle?</code> to
 get <code>nil</code> instead of raising when the port is closed or retired. Native
 errors still raise. Keep the owner alive while using a borrowed pointer from

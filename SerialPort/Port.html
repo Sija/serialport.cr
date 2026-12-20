@@ -332,70 +332,70 @@
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L5" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L5" target="_blank">
         serialport/port.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L2" target="_blank">
         serialport/port/binary.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L4" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L4" target="_blank">
         serialport/port/config.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config_keywords.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config_keywords.cr#L2" target="_blank">
         serialport/port/config_keywords.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L4" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L4" target="_blank">
         serialport/port/configuration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L6" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L6" target="_blank">
         serialport/port/data.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L2" target="_blank">
         serialport/port/enumeration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L2" target="_blank">
         serialport/port/handling.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/signals.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/signals.cr#L2" target="_blank">
         serialport/port/signals.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L2" target="_blank">
         serialport/port/transfers.cr
       </a>
     
@@ -418,9 +418,9 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#copy_from%28port%3APointer%28LibSerialPort%3A%3APort%29%29%3Aself-class-method" class="signature"><strong>.copy_from</strong>(port : Pointer(LibSerialPort::Port)) : <span class="k">self</span></a>
+        <a href="#copy_from%28port%3APointer%28LibSerialPort%3A%3APort%29%29%3APort-class-method" class="signature"><strong>.copy_from</strong>(port : Pointer(LibSerialPort::Port)) : Port</a>
         
-          <div class="summary"><p>Returns an independent, closed copy of a borrowed native descriptor.</p></div>
+          <div class="summary"><p>Copies a borrowed native descriptor into an independent, closed base Port.</p></div>
         
       </li>
     
@@ -595,7 +595,7 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#configure%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%2C%26%29%3ANil-instance-method" class="signature"><strong>#configure</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>, flow_control : FlowControl | Nil = <span class="n">nil</span>, &) : Nil</a>
+        <a href="#configure%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%2C%26%29%3ANil-instance-method" class="signature"><strong>#configure</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>, flow_control : FlowControl | Nil = <span class="n">nil</span>, &) : Nil</a>
         
           <div class="summary"><p>Apply keyword overrides to a fresh snapshot, then yield it for editing.</p></div>
         
@@ -609,14 +609,14 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#configure%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#configure</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>, flow_control : FlowControl | Nil = <span class="n">nil</span>) : Nil</a>
+        <a href="#configure%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#configure</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>, flow_control : FlowControl | Nil = <span class="n">nil</span>) : Nil</a>
         
           <div class="summary"><p>Applies non-nil settings to a fresh snapshot.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#cts%3D%28cts%3ACTS%29%3ANil-instance-method" class="signature"><strong>#cts=</strong>(cts : CTS) : Nil</a>
+        <a href="#cts%3D%28cts%3ASerialPort%3A%3ACTS%29%3ANil-instance-method" class="signature"><strong>#cts=</strong>(cts : SerialPort::CTS) : Nil</a>
         
           <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
@@ -651,23 +651,23 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#dsr%3D%28dsr%3ADSR%29%3ANil-instance-method" class="signature"><strong>#dsr=</strong>(dsr : DSR) : Nil</a>
+        <a href="#dsr%3D%28dsr%3ASerialPort%3A%3ADSR%29%3ANil-instance-method" class="signature"><strong>#dsr=</strong>(dsr : SerialPort::DSR) : Nil</a>
         
           <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#dtr%3D%28dtr%3ADTR%29%3ANil-instance-method" class="signature"><strong>#dtr=</strong>(dtr : DTR) : Nil</a>
+        <a href="#dtr%3D%28dtr%3ASerialPort%3A%3ADTR%29%3ANil-instance-method" class="signature"><strong>#dtr=</strong>(dtr : SerialPort::DTR) : Nil</a>
         
           <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#dup%3Aself-instance-method" class="signature"><strong>#dup</strong> : <span class="k">self</span></a>
+        <a href="#dup%3APort-instance-method" class="signature"><strong>#dup</strong> : Port</a>
         
-          <div class="summary"><p>Copy the port identity, never the open handle.</p></div>
+          <div class="summary"><p>Copies the device identity into a closed Port, without the open handle or subclass-specific state.</p></div>
         
       </li>
     
@@ -742,7 +742,7 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#parity%3D%28parity%3AParity%29%3ANil-instance-method" class="signature"><strong>#parity=</strong>(parity : Parity) : Nil</a>
+        <a href="#parity%3D%28parity%3ASerialPort%3A%3AParity%29%3ANil-instance-method" class="signature"><strong>#parity=</strong>(parity : SerialPort::Parity) : Nil</a>
         
           <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
@@ -1120,7 +1120,7 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#rts%3D%28rts%3ARTS%29%3ANil-instance-method" class="signature"><strong>#rts=</strong>(rts : RTS) : Nil</a>
+        <a href="#rts%3D%28rts%3ASerialPort%3A%3ARTS%29%3ANil-instance-method" class="signature"><strong>#rts=</strong>(rts : SerialPort::RTS) : Nil</a>
         
           <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
@@ -1176,14 +1176,14 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#update_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2C%26%29%3ANil-instance-method" class="signature"><strong>#update_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>, &) : Nil</a>
+        <a href="#update_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2C%26%29%3ANil-instance-method" class="signature"><strong>#update_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>, &) : Nil</a>
         
           <div class="summary"><p>Yields a partial configuration initialized with the supplied keywords.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#update_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#update_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>) : Nil</a>
+        <a href="#update_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#update_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>) : Nil</a>
         
           <div class="summary"><p>Applies only the specified settings without reading a snapshot.</p></div>
         
@@ -1246,7 +1246,7 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#with_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%2C%26%29-instance-method" class="signature"><strong>#with_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>, flow_control : FlowControl | Nil = <span class="n">nil</span>, &)</a>
+        <a href="#with_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%2C%26%29-instance-method" class="signature"><strong>#with_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>, flow_control : FlowControl | Nil = <span class="n">nil</span>, &)</a>
         
           <div class="summary"><p>Temporarily applies settings, yields this port and returns the block result.</p></div>
         
@@ -1477,7 +1477,7 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#xon_xoff%3D%28xon_xoff%3AXonXoff%29%3ANil-instance-method" class="signature"><strong>#xon_xoff=</strong>(xon_xoff : XonXoff) : Nil</a>
+        <a href="#xon_xoff%3D%28xon_xoff%3ASerialPort%3A%3AXonXoff%29%3ANil-instance-method" class="signature"><strong>#xon_xoff=</strong>(xon_xoff : SerialPort::XonXoff) : Nil</a>
         
           <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
@@ -1540,24 +1540,24 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="copy_from(port:Pointer(LibSerialPort::Port)):self-class-method">
+    <div class="entry-detail" id="copy_from(port:Pointer(LibSerialPort::Port)):Port-class-method">
       <div class="signature">
         
-        def self.<strong>copy_from</strong>(port : Pointer(LibSerialPort::Port)) : <span class="k">self</span>
+        def self.<strong>copy_from</strong>(port : Pointer(LibSerialPort::Port)) : <a href="../SerialPort/Port.html">Port</a>
 
-        <a class="method-permalink" href="#copy_from%28port%3APointer%28LibSerialPort%3A%3APort%29%29%3Aself-class-method">#</a>
+        <a class="method-permalink" href="#copy_from%28port%3APointer%28LibSerialPort%3A%3APort%29%29%3APort-class-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>Returns an independent, closed copy of a borrowed native descriptor.
+          <p>Copies a borrowed native descriptor into an independent, closed base Port.
 The caller retains ownership of <em>port</em> and must keep it alive during the copy.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L95" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1578,7 +1578,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L106" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1599,7 +1599,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1632,7 +1632,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1653,7 +1653,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1675,7 +1675,7 @@ descriptors. The strings remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1696,7 +1696,7 @@ descriptors. The strings remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1718,7 +1718,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1739,7 +1739,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1760,7 +1760,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1782,7 +1782,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L11" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L11" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1803,7 +1803,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1838,7 +1838,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L25" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1859,7 +1859,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1880,7 +1880,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1902,7 +1902,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1923,7 +1923,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L236" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L236" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1944,7 +1944,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L242" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L242" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1965,7 +1965,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L171" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L171" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1986,7 +1986,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L118" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L118" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2009,17 +2009,17 @@ requires the individual handshake settings to be unspecified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L57" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="configure(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil,flow_control:FlowControl|Nil=nil,&amp;):Nil-instance-method">
+    <div class="entry-detail" id="configure(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil,flow_control:FlowControl|Nil=nil,&amp;):Nil-instance-method">
       <div class="signature">
         
-        def <strong>configure</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>, flow_control : <a href="../SerialPort/FlowControl.html">FlowControl</a> | Nil = <span class="n">nil</span>, &) : Nil
+        def <strong>configure</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>, flow_control : <a href="../SerialPort/FlowControl.html">FlowControl</a> | Nil = <span class="n">nil</span>, &) : Nil
 
-        <a class="method-permalink" href="#configure%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%2C%26%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#configure%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%2C%26%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -2031,7 +2031,7 @@ Applies the edited settings only if the block completes normally.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L40" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L49" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2054,17 +2054,17 @@ without a <em>flow_control</em> preset skips both the read and the write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L90" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L99" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="configure(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil,flow_control:FlowControl|Nil=nil):Nil-instance-method">
+    <div class="entry-detail" id="configure(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil,flow_control:FlowControl|Nil=nil):Nil-instance-method">
       <div class="signature">
         
-        def <strong>configure</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>, flow_control : <a href="../SerialPort/FlowControl.html">FlowControl</a> | Nil = <span class="n">nil</span>) : Nil
+        def <strong>configure</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>, flow_control : <a href="../SerialPort/FlowControl.html">FlowControl</a> | Nil = <span class="n">nil</span>) : Nil
 
-        <a class="method-permalink" href="#configure%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#configure%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -2076,17 +2076,17 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L82" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L91" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="cts=(cts:CTS):Nil-instance-method">
+    <div class="entry-detail" id="cts=(cts:SerialPort::CTS):Nil-instance-method">
       <div class="signature">
         
-        def <strong>cts=</strong>(cts : <a href="../SerialPort/CTS.html">CTS</a>) : Nil
+        def <strong>cts=</strong>(cts : <a href="../SerialPort/CTS.html">SerialPort::CTS</a>) : Nil
 
-        <a class="method-permalink" href="#cts%3D%28cts%3ACTS%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#cts%3D%28cts%3ASerialPort%3A%3ACTS%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -2097,7 +2097,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2118,7 +2118,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2139,7 +2139,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L43" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L43" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2160,7 +2160,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L248" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L248" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2181,17 +2181,17 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L255" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L255" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dsr=(dsr:DSR):Nil-instance-method">
+    <div class="entry-detail" id="dsr=(dsr:SerialPort::DSR):Nil-instance-method">
       <div class="signature">
         
-        def <strong>dsr=</strong>(dsr : <a href="../SerialPort/DSR.html">DSR</a>) : Nil
+        def <strong>dsr=</strong>(dsr : <a href="../SerialPort/DSR.html">SerialPort::DSR</a>) : Nil
 
-        <a class="method-permalink" href="#dsr%3D%28dsr%3ADSR%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#dsr%3D%28dsr%3ASerialPort%3A%3ADSR%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -2202,17 +2202,17 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dtr=(dtr:DTR):Nil-instance-method">
+    <div class="entry-detail" id="dtr=(dtr:SerialPort::DTR):Nil-instance-method">
       <div class="signature">
         
-        def <strong>dtr=</strong>(dtr : <a href="../SerialPort/DTR.html">DTR</a>) : Nil
+        def <strong>dtr=</strong>(dtr : <a href="../SerialPort/DTR.html">SerialPort::DTR</a>) : Nil
 
-        <a class="method-permalink" href="#dtr%3D%28dtr%3ADTR%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#dtr%3D%28dtr%3ASerialPort%3A%3ADTR%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -2223,28 +2223,29 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dup:self-instance-method">
+    <div class="entry-detail" id="dup:Port-instance-method">
       <div class="signature">
         
-        def <strong>dup</strong> : <span class="k">self</span>
+        def <strong>dup</strong> : <a href="../SerialPort/Port.html">Port</a>
 
-        <a class="method-permalink" href="#dup%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#dup%3APort-instance-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>Copy the port identity, never the open handle.</p>
+          <p>Copies the device identity into a closed Port, without the open handle
+or subclass-specific state.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/enumeration.cr#L88" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/enumeration.cr#L89" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2266,7 +2267,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2287,7 +2288,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L162" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L184" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2308,7 +2309,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L105" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2330,7 +2331,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L119" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L119" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2351,7 +2352,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2372,7 +2373,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L31" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L31" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2393,7 +2394,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2415,7 +2416,7 @@ leaving the current mode unchanged even if <em>mode</em> differs.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L124" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L124" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2437,7 +2438,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L138" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L138" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2458,17 +2459,17 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L46" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L46" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="parity=(parity:Parity):Nil-instance-method">
+    <div class="entry-detail" id="parity=(parity:SerialPort::Parity):Nil-instance-method">
       <div class="signature">
         
-        def <strong>parity=</strong>(parity : <a href="../SerialPort/Parity.html">Parity</a>) : Nil
+        def <strong>parity=</strong>(parity : <a href="../SerialPort/Parity.html">SerialPort::Parity</a>) : Nil
 
-        <a class="method-permalink" href="#parity%3D%28parity%3AParity%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#parity%3D%28parity%3ASerialPort%3A%3AParity%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -2479,7 +2480,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2502,7 +2503,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L133" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L133" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2525,7 +2526,7 @@ limit the allocation, or zero to return an empty slice without I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L196" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L196" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2547,7 +2548,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L209" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L209" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2570,7 +2571,7 @@ smaller, and returns the actual number of bytes read. An empty buffer skips I/O.
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L216" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L216" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2591,7 +2592,7 @@ smaller, and returns the actual number of bytes read. An empty buffer skips I/O.
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2613,7 +2614,7 @@ An unexpected short indefinite read raises <code><a href="../SerialPort/Incomple
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L54" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L54" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2634,7 +2635,7 @@ An unexpected short indefinite read raises <code><a href="../SerialPort/Incomple
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L59" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L59" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2656,7 +2657,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2678,7 +2679,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2700,7 +2701,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2722,7 +2723,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2744,7 +2745,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2766,7 +2767,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2788,7 +2789,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2810,7 +2811,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2832,7 +2833,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2854,7 +2855,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2876,7 +2877,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2898,7 +2899,7 @@ raises a transfer failure with the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2921,7 +2922,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2944,7 +2945,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2967,7 +2968,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2990,7 +2991,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3013,7 +3014,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3036,7 +3037,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3059,7 +3060,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3082,7 +3083,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3105,7 +3106,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3128,7 +3129,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3151,7 +3152,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3174,7 +3175,7 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3189,13 +3190,15 @@ prefix in <code>partial</code>. A short indefinite read raises <code><a href="..
       
         <div class="doc">
           
-          <p>A fresh snapshot. Changes take effect only when explicitly applied.</p>
+          <p>A fresh snapshot. Changes take effect only when explicitly applied.
+Raises <code><a href="../SerialPort/UnsupportedOperationError.html">UnsupportedOperationError</a></code> if a known setting is outside the
+wrapper's supported range.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L8" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L10" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3218,7 +3221,7 @@ property.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L6" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L6" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3240,7 +3243,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L24" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L24" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3262,7 +3265,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L38" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L38" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3287,7 +3290,7 @@ the received prefix in <code>partial</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L15" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L15" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3309,7 +3312,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L31" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L31" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3333,7 +3336,7 @@ raise <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTrans
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L46" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L46" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3355,7 +3358,7 @@ when nothing is ready. A writable buffer receives the bytes in place.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3377,7 +3380,7 @@ when nothing is ready. A writable buffer receives the bytes in place.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3399,7 +3402,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L129" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L129" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3422,7 +3425,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L133" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L133" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3445,7 +3448,7 @@ Returns the bytes read, or their count when given a writable buffer.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3468,7 +3471,7 @@ Returns the bytes read, or their count when given a writable buffer.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3490,7 +3493,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L122" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L122" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3513,7 +3516,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L133" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L133" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3536,7 +3539,7 @@ Returns the bytes read, or their count when given a writable buffer.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3559,7 +3562,7 @@ Returns the bytes read, or their count when given a writable buffer.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L69" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3581,7 +3584,7 @@ nonnegative Int32. Invalid timeouts take precedence over invalid counts.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L115" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L115" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3604,7 +3607,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L133" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L133" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3625,7 +3628,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3646,7 +3649,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L51" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L51" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3667,17 +3670,17 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L56" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L56" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="rts=(rts:RTS):Nil-instance-method">
+    <div class="entry-detail" id="rts=(rts:SerialPort::RTS):Nil-instance-method">
       <div class="signature">
         
-        def <strong>rts=</strong>(rts : <a href="../SerialPort/RTS.html">RTS</a>) : Nil
+        def <strong>rts=</strong>(rts : <a href="../SerialPort/RTS.html">SerialPort::RTS</a>) : Nil
 
-        <a class="method-permalink" href="#rts%3D%28rts%3ARTS%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#rts%3D%28rts%3ASerialPort%3A%3ARTS%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -3688,7 +3691,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3710,7 +3713,7 @@ The caller must serialize access to the port while sleeping.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3731,7 +3734,7 @@ The caller must serialize access to the port while sleeping.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3753,7 +3756,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3774,7 +3777,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3795,7 +3798,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3816,7 +3819,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L22" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L22" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3837,17 +3840,17 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="update_config(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil,&amp;):Nil-instance-method">
+    <div class="entry-detail" id="update_config(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil,&amp;):Nil-instance-method">
       <div class="signature">
         
-        def <strong>update_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>, &) : Nil
+        def <strong>update_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>, &) : Nil
 
-        <a class="method-permalink" href="#update_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2C%26%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#update_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2C%26%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -3861,17 +3864,17 @@ on the existing RTS and DTR settings.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L72" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L81" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="update_config(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil):Nil-instance-method">
+    <div class="entry-detail" id="update_config(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil):Nil-instance-method">
       <div class="signature">
         
-        def <strong>update_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>) : Nil
+        def <strong>update_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>) : Nil
 
-        <a class="method-permalink" href="#update_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#update_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -3883,7 +3886,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L134" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L151" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3904,7 +3907,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L73" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L73" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3925,7 +3928,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L53" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L53" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3946,7 +3949,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L85" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L85" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3967,7 +3970,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L90" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L90" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3988,7 +3991,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port.cr#L95" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port.cr#L95" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4010,7 +4013,7 @@ operation afterwards because the native API does not distinguish them.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L176" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L176" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4032,7 +4035,7 @@ Releases only the original connection's break, even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4056,17 +4059,17 @@ handshake fields specified in <em>settings</em>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L113" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L122" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="with_config(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil,flow_control:FlowControl|Nil=nil,&amp;)-instance-method">
+    <div class="entry-detail" id="with_config(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil,flow_control:FlowControl|Nil=nil,&amp;)-instance-method">
       <div class="signature">
         
-        def <strong>with_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>, flow_control : <a href="../SerialPort/FlowControl.html">FlowControl</a> | Nil = <span class="n">nil</span>, &)
+        def <strong>with_config</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>, flow_control : <a href="../SerialPort/FlowControl.html">FlowControl</a> | Nil = <span class="n">nil</span>, &)
 
-        <a class="method-permalink" href="#with_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%2C%26%29-instance-method">#</a>
+        <a class="method-permalink" href="#with_config%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2Cflow_control%3AFlowControl%7CNil%3Dnil%2C%26%29-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -4080,7 +4083,7 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L104" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L113" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4101,7 +4104,7 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/handling.cr#L39" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/handling.cr#L39" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4123,7 +4126,7 @@ Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L66" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L66" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4146,7 +4149,7 @@ Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L73" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L73" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4168,7 +4171,7 @@ false if no output space was available.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L79" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L79" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4190,7 +4193,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4212,7 +4215,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4234,7 +4237,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4256,7 +4259,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4278,7 +4281,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4300,7 +4303,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4322,7 +4325,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4344,7 +4347,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4366,7 +4369,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4388,7 +4391,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4410,7 +4413,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4432,7 +4435,7 @@ all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-m
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4456,7 +4459,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4480,7 +4483,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4504,7 +4507,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4528,7 +4531,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4552,7 +4555,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4576,7 +4579,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4600,7 +4603,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4624,7 +4627,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4648,7 +4651,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4672,7 +4675,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4696,7 +4699,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4720,7 +4723,7 @@ timeout expires before any bytes are accepted. A partial write raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4742,7 +4745,7 @@ raises <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutEr
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L52" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L52" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4766,7 +4769,7 @@ raise <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTrans
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/transfers.cr#L63" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/transfers.cr#L63" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4787,7 +4790,7 @@ raise <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTrans
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L155" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L155" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4808,17 +4811,17 @@ raise <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTrans
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/data.cr#L146" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/data.cr#L146" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="xon_xoff=(xon_xoff:XonXoff):Nil-instance-method">
+    <div class="entry-detail" id="xon_xoff=(xon_xoff:SerialPort::XonXoff):Nil-instance-method">
       <div class="signature">
         
-        def <strong>xon_xoff=</strong>(xon_xoff : <a href="../SerialPort/XonXoff.html">XonXoff</a>) : Nil
+        def <strong>xon_xoff=</strong>(xon_xoff : <a href="../SerialPort/XonXoff.html">SerialPort::XonXoff</a>) : Nil
 
-        <a class="method-permalink" href="#xon_xoff%3D%28xon_xoff%3AXonXoff%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#xon_xoff%3D%28xon_xoff%3ASerialPort%3A%3AXonXoff%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -4829,7 +4832,7 @@ raise <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTrans
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/configuration.cr#L174" target="_blank">View source</a>]
         
       </div>
     </div>

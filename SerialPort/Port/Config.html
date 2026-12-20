@@ -318,7 +318,7 @@
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L8" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L8" target="_blank">
         serialport/port/config.cr
       </a>
     
@@ -341,7 +341,7 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>)</a>
+        <a href="#new%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>)</a>
         
           <div class="summary"><p>Creates a configuration with only the supplied non-nil settings.</p></div>
         
@@ -387,14 +387,14 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#cts%3ACTS%7CNil-instance-method" class="signature"><strong>#cts</strong> : CTS | Nil</a>
+        <a href="#cts%3ASerialPort%3A%3ACTS%7CNil-instance-method" class="signature"><strong>#cts</strong> : SerialPort::CTS | Nil</a>
         
           <div class="summary"><p>Returns nil when this setting is unspecified.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#cts%3D%28cts%3ACTS%7CNil%29%3ANil-instance-method" class="signature"><strong>#cts=</strong>(cts : CTS | Nil) : Nil</a>
+        <a href="#cts%3D%28cts%3ASerialPort%3A%3ACTS%7CNil%29%3ANil-instance-method" class="signature"><strong>#cts=</strong>(cts : SerialPort::CTS | Nil) : Nil</a>
         
           <div class="summary"><p>Assigning <code>nil</code> removes this field from the configuration.</p></div>
         
@@ -415,35 +415,35 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#dsr%3ADSR%7CNil-instance-method" class="signature"><strong>#dsr</strong> : DSR | Nil</a>
+        <a href="#dsr%3ASerialPort%3A%3ADSR%7CNil-instance-method" class="signature"><strong>#dsr</strong> : SerialPort::DSR | Nil</a>
         
           <div class="summary"><p>Returns nil when this setting is unspecified.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#dsr%3D%28dsr%3ADSR%7CNil%29%3ANil-instance-method" class="signature"><strong>#dsr=</strong>(dsr : DSR | Nil) : Nil</a>
+        <a href="#dsr%3D%28dsr%3ASerialPort%3A%3ADSR%7CNil%29%3ANil-instance-method" class="signature"><strong>#dsr=</strong>(dsr : SerialPort::DSR | Nil) : Nil</a>
         
           <div class="summary"><p>Assigning <code>nil</code> removes this field from the configuration.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#dtr%3ADTR%7CNil-instance-method" class="signature"><strong>#dtr</strong> : DTR | Nil</a>
+        <a href="#dtr%3ASerialPort%3A%3ADTR%7CNil-instance-method" class="signature"><strong>#dtr</strong> : SerialPort::DTR | Nil</a>
         
           <div class="summary"><p>Returns nil when this setting is unspecified.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#dtr%3D%28dtr%3ADTR%7CNil%29%3ANil-instance-method" class="signature"><strong>#dtr=</strong>(dtr : DTR | Nil) : Nil</a>
+        <a href="#dtr%3D%28dtr%3ASerialPort%3A%3ADTR%7CNil%29%3ANil-instance-method" class="signature"><strong>#dtr=</strong>(dtr : SerialPort::DTR | Nil) : Nil</a>
         
           <div class="summary"><p>Assigning <code>nil</code> removes this field from the configuration.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#dup%3Aself-instance-method" class="signature"><strong>#dup</strong> : <span class="k">self</span></a>
+        <a href="#dup%3AConfig-instance-method" class="signature"><strong>#dup</strong> : Config</a>
         
           <div class="summary"><p>Copies all settings into an independent native allocation.</p></div>
         
@@ -478,37 +478,37 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#matches%3F%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#matches?</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>) : Bool</a>
+        <a href="#matches%3F%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#matches?</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>) : Bool</a>
         
           <div class="summary"><p>Compares only non-nil expectations without allocating a second config.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#merge%28other%3AConfig%29%3Aself-instance-method" class="signature"><strong>#merge</strong>(other : Config) : <span class="k">self</span></a>
+        <a href="#merge%28other%3AConfig%29%3AConfig-instance-method" class="signature"><strong>#merge</strong>(other : Config) : Config</a>
         
-          <div class="summary"><p>Returns an independent copy with specified settings from <em>other</em> taking precedence.</p></div>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#merge%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29%3Aself-instance-method" class="signature"><strong>#merge</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>) : <span class="k">self</span></a>
-        
-          <div class="summary"><p>Returns an independent copy.</p></div>
+          <div class="summary"><p>Returns an independent base Config with specified settings from <em>other</em> taking precedence.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#merge%28other%3AConfig%2C%26%29%3Aself-instance-method" class="signature"><strong>#merge</strong>(other : Config, &) : <span class="k">self</span></a>
+        <a href="#merge%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29%3AConfig-instance-method" class="signature"><strong>#merge</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>) : Config</a>
+        
+          <div class="summary"><p>Returns an independent base Config.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#merge%28other%3AConfig%2C%26%29%3AConfig-instance-method" class="signature"><strong>#merge</strong>(other : Config, &) : Config</a>
         
           <div class="summary"><p>Yields the field name and both values when both inputs specify a field.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#merge%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2C%26%29%3Aself-instance-method" class="signature"><strong>#merge</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>, &) : <span class="k">self</span></a>
+        <a href="#merge%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2C%26%29%3AConfig-instance-method" class="signature"><strong>#merge</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>, &) : Config</a>
         
-          <div class="summary"><p>Resolves conflicts with non-nil keyword settings in an independent copy.</p></div>
+          <div class="summary"><p>Resolves conflicts with non-nil keyword settings in an independent base Config.</p></div>
         
       </li>
     
@@ -520,7 +520,7 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#merge%21%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29%3Aself-instance-method" class="signature"><strong>#merge!</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>) : <span class="k">self</span></a>
+        <a href="#merge%21%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29%3Aself-instance-method" class="signature"><strong>#merge!</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>) : <span class="k">self</span></a>
         
           <div class="summary"><p>Validates all keywords, then overwrites only non-nil settings in place.</p></div>
         
@@ -529,40 +529,40 @@
       <li class="entry-summary">
         <a href="#merge%21%28other%3AConfig%2C%26%29%3Aself-instance-method" class="signature"><strong>#merge!</strong>(other : Config, &) : <span class="k">self</span></a>
         
-          <div class="summary"><p>Resolves overlapping settings as in <code><a href="../../SerialPort/Port/Config.html#merge%28other%3AConfig%29%3Aself-instance-method">#merge</a></code>, then updates and returns this configuration.</p></div>
+          <div class="summary"><p>Resolves overlapping settings as in <code><a href="../../SerialPort/Port/Config.html#merge%28other%3AConfig%29%3AConfig-instance-method">#merge</a></code>, then updates and returns this configuration.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#merge%21%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2C%26%29%3Aself-instance-method" class="signature"><strong>#merge!</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : RTS | Nil = <span class="n">nil</span>, cts : CTS | Nil = <span class="n">nil</span>, dtr : DTR | Nil = <span class="n">nil</span>, dsr : DSR | Nil = <span class="n">nil</span>, xon_xoff : XonXoff | Nil = <span class="n">nil</span>, &) : <span class="k">self</span></a>
+        <a href="#merge%21%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2C%26%29%3Aself-instance-method" class="signature"><strong>#merge!</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : SerialPort::Parity | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : SerialPort::RTS | Nil = <span class="n">nil</span>, cts : SerialPort::CTS | Nil = <span class="n">nil</span>, dtr : SerialPort::DTR | Nil = <span class="n">nil</span>, dsr : SerialPort::DSR | Nil = <span class="n">nil</span>, xon_xoff : SerialPort::XonXoff | Nil = <span class="n">nil</span>, &) : <span class="k">self</span></a>
         
           <div class="summary"><p>Resolves conflicts with non-nil keyword settings before writing in place.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#parity%3AParity%7CNil-instance-method" class="signature"><strong>#parity</strong> : Parity | Nil</a>
+        <a href="#parity%3ASerialPort%3A%3AParity%7CNil-instance-method" class="signature"><strong>#parity</strong> : SerialPort::Parity | Nil</a>
         
           <div class="summary"><p>Returns nil when this setting is unspecified.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#parity%3D%28parity%3AParity%7CNil%29%3ANil-instance-method" class="signature"><strong>#parity=</strong>(parity : Parity | Nil) : Nil</a>
+        <a href="#parity%3D%28parity%3ASerialPort%3A%3AParity%7CNil%29%3ANil-instance-method" class="signature"><strong>#parity=</strong>(parity : SerialPort::Parity | Nil) : Nil</a>
         
           <div class="summary"><p>Assigning <code>nil</code> removes this field from the configuration.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#rts%3ARTS%7CNil-instance-method" class="signature"><strong>#rts</strong> : RTS | Nil</a>
+        <a href="#rts%3ASerialPort%3A%3ARTS%7CNil-instance-method" class="signature"><strong>#rts</strong> : SerialPort::RTS | Nil</a>
         
           <div class="summary"><p>Returns nil when this setting is unspecified.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#rts%3D%28rts%3ARTS%7CNil%29%3ANil-instance-method" class="signature"><strong>#rts=</strong>(rts : RTS | Nil) : Nil</a>
+        <a href="#rts%3D%28rts%3ASerialPort%3A%3ARTS%7CNil%29%3ANil-instance-method" class="signature"><strong>#rts=</strong>(rts : SerialPort::RTS | Nil) : Nil</a>
         
           <div class="summary"><p>Assigning <code>nil</code> removes this field from the configuration.</p></div>
         
@@ -618,28 +618,28 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ARTS%7CNil%3Dself.rts%2Ccts%3ACTS%7CNil%3Dself.cts%2Cdtr%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3AXonXoff%7CNil%3Dself.xon_xoff%29%3Aself-instance-method" class="signature"><strong>#with</strong>(*, baud_rate : Int32 | Nil = <span class="k">self</span>.baud_rate, data_bits : Int32 | Nil = <span class="k">self</span>.data_bits, parity : Parity | Nil = <span class="k">self</span>.parity, stop_bits : Int32 | Nil = <span class="k">self</span>.stop_bits, rts : RTS | Nil = <span class="k">self</span>.rts, cts : CTS | Nil = <span class="k">self</span>.cts, dtr : DTR | Nil = <span class="k">self</span>.dtr, dsr : DSR | Nil = <span class="k">self</span>.dsr, xon_xoff : XonXoff | Nil = <span class="k">self</span>.xon_xoff) : <span class="k">self</span></a>
+        <a href="#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dself.rts%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dself.cts%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dself.xon_xoff%29%3AConfig-instance-method" class="signature"><strong>#with</strong>(*, baud_rate : Int32 | Nil = <span class="k">self</span>.baud_rate, data_bits : Int32 | Nil = <span class="k">self</span>.data_bits, parity : SerialPort::Parity | Nil = <span class="k">self</span>.parity, stop_bits : Int32 | Nil = <span class="k">self</span>.stop_bits, rts : SerialPort::RTS | Nil = <span class="k">self</span>.rts, cts : SerialPort::CTS | Nil = <span class="k">self</span>.cts, dtr : SerialPort::DTR | Nil = <span class="k">self</span>.dtr, dsr : SerialPort::DSR | Nil = <span class="k">self</span>.dsr, xon_xoff : SerialPort::XonXoff | Nil = <span class="k">self</span>.xon_xoff) : Config</a>
         
           <div class="summary"><p>Returns an independent copy.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ARTS%7CNil%3Dself.rts%2Ccts%3ACTS%7CNil%3Dself.cts%2Cdtr%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3AXonXoff%7CNil%3Dself.xon_xoff%2C%26%29%3Aself-instance-method" class="signature"><strong>#with</strong>(*, baud_rate : Int32 | Nil = <span class="k">self</span>.baud_rate, data_bits : Int32 | Nil = <span class="k">self</span>.data_bits, parity : Parity | Nil = <span class="k">self</span>.parity, stop_bits : Int32 | Nil = <span class="k">self</span>.stop_bits, rts : RTS | Nil = <span class="k">self</span>.rts, cts : CTS | Nil = <span class="k">self</span>.cts, dtr : DTR | Nil = <span class="k">self</span>.dtr, dsr : DSR | Nil = <span class="k">self</span>.dsr, xon_xoff : XonXoff | Nil = <span class="k">self</span>.xon_xoff, &) : <span class="k">self</span></a>
+        <a href="#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dself.rts%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dself.cts%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dself.xon_xoff%2C%26%29%3AConfig-instance-method" class="signature"><strong>#with</strong>(*, baud_rate : Int32 | Nil = <span class="k">self</span>.baud_rate, data_bits : Int32 | Nil = <span class="k">self</span>.data_bits, parity : SerialPort::Parity | Nil = <span class="k">self</span>.parity, stop_bits : Int32 | Nil = <span class="k">self</span>.stop_bits, rts : SerialPort::RTS | Nil = <span class="k">self</span>.rts, cts : SerialPort::CTS | Nil = <span class="k">self</span>.cts, dtr : SerialPort::DTR | Nil = <span class="k">self</span>.dtr, dsr : SerialPort::DSR | Nil = <span class="k">self</span>.dsr, xon_xoff : SerialPort::XonXoff | Nil = <span class="k">self</span>.xon_xoff, &) : Config</a>
         
-          <div class="summary"><p>Applies keyword overrides first, then yields and returns the independent copy.</p></div>
+          <div class="summary"><p>Applies keyword overrides first, then yields and returns the independent base Config.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#xon_xoff%3AXonXoff%7CNil-instance-method" class="signature"><strong>#xon_xoff</strong> : XonXoff | Nil</a>
+        <a href="#xon_xoff%3ASerialPort%3A%3AXonXoff%7CNil-instance-method" class="signature"><strong>#xon_xoff</strong> : SerialPort::XonXoff | Nil</a>
         
           <div class="summary"><p>Returns nil when this setting is unspecified.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#xon_xoff%3D%28xon_xoff%3AXonXoff%7CNil%29%3ANil-instance-method" class="signature"><strong>#xon_xoff=</strong>(xon_xoff : XonXoff | Nil) : Nil</a>
+        <a href="#xon_xoff%3D%28xon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%29%3ANil-instance-method" class="signature"><strong>#xon_xoff=</strong>(xon_xoff : SerialPort::XonXoff | Nil) : Nil</a>
         
           <div class="summary"><p>Assigning <code>nil</code> removes this field from the configuration.</p></div>
         
@@ -702,12 +702,12 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil)-class-method">
+    <div class="entry-detail" id="new(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>)
+        def self.<strong>new</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>)
 
-        <a class="method-permalink" href="#new%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29-class-method">#</a>
       </div>
       
         <div class="doc">
@@ -719,7 +719,7 @@ Omitted fields and explicit <code>nil</code> values are unspecified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L33" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -756,7 +756,7 @@ Omitted fields and explicit <code>nil</code> values are unspecified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -778,7 +778,7 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -800,17 +800,17 @@ This does not reset or write to the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L113" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L113" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="cts:CTS|Nil-instance-method">
+    <div class="entry-detail" id="cts:SerialPort::CTS|Nil-instance-method">
       <div class="signature">
         
-        def <strong>cts</strong> : <a href="../../SerialPort/CTS.html">CTS</a> | Nil
+        def <strong>cts</strong> : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil
 
-        <a class="method-permalink" href="#cts%3ACTS%7CNil-instance-method">#</a>
+        <a class="method-permalink" href="#cts%3ASerialPort%3A%3ACTS%7CNil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -821,17 +821,17 @@ This does not reset or write to the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="cts=(cts:CTS|Nil):Nil-instance-method">
+    <div class="entry-detail" id="cts=(cts:SerialPort::CTS|Nil):Nil-instance-method">
       <div class="signature">
         
-        def <strong>cts=</strong>(cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil) : Nil
+        def <strong>cts=</strong>(cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil) : Nil
 
-        <a class="method-permalink" href="#cts%3D%28cts%3ACTS%7CNil%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#cts%3D%28cts%3ASerialPort%3A%3ACTS%7CNil%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -843,7 +843,7 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -864,7 +864,7 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -886,17 +886,17 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dsr:DSR|Nil-instance-method">
+    <div class="entry-detail" id="dsr:SerialPort::DSR|Nil-instance-method">
       <div class="signature">
         
-        def <strong>dsr</strong> : <a href="../../SerialPort/DSR.html">DSR</a> | Nil
+        def <strong>dsr</strong> : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil
 
-        <a class="method-permalink" href="#dsr%3ADSR%7CNil-instance-method">#</a>
+        <a class="method-permalink" href="#dsr%3ASerialPort%3A%3ADSR%7CNil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -907,17 +907,17 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dsr=(dsr:DSR|Nil):Nil-instance-method">
+    <div class="entry-detail" id="dsr=(dsr:SerialPort::DSR|Nil):Nil-instance-method">
       <div class="signature">
         
-        def <strong>dsr=</strong>(dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil) : Nil
+        def <strong>dsr=</strong>(dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil) : Nil
 
-        <a class="method-permalink" href="#dsr%3D%28dsr%3ADSR%7CNil%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#dsr%3D%28dsr%3ASerialPort%3A%3ADSR%7CNil%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -929,17 +929,17 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dtr:DTR|Nil-instance-method">
+    <div class="entry-detail" id="dtr:SerialPort::DTR|Nil-instance-method">
       <div class="signature">
         
-        def <strong>dtr</strong> : <a href="../../SerialPort/DTR.html">DTR</a> | Nil
+        def <strong>dtr</strong> : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil
 
-        <a class="method-permalink" href="#dtr%3ADTR%7CNil-instance-method">#</a>
+        <a class="method-permalink" href="#dtr%3ASerialPort%3A%3ADTR%7CNil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -950,17 +950,17 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dtr=(dtr:DTR|Nil):Nil-instance-method">
+    <div class="entry-detail" id="dtr=(dtr:SerialPort::DTR|Nil):Nil-instance-method">
       <div class="signature">
         
-        def <strong>dtr=</strong>(dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil) : Nil
+        def <strong>dtr=</strong>(dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil) : Nil
 
-        <a class="method-permalink" href="#dtr%3D%28dtr%3ADTR%7CNil%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#dtr%3D%28dtr%3ASerialPort%3A%3ADTR%7CNil%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -972,28 +972,29 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dup:self-instance-method">
+    <div class="entry-detail" id="dup:Config-instance-method">
       <div class="signature">
         
-        def <strong>dup</strong> : <span class="k">self</span>
+        def <strong>dup</strong> : <a href="../../SerialPort/Port/Config.html">Config</a>
 
-        <a class="method-permalink" href="#dup%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#dup%3AConfig-instance-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>Copies all settings into an independent native allocation.</p>
+          <p>Copies all settings into an independent native allocation.
+Returns a base Config even when called on a subclass.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L174" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L175" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1014,7 +1015,7 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L104" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L104" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1036,7 +1037,7 @@ Start with a port snapshot to disable a previous hardware handshake.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L381" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L387" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1058,7 +1059,7 @@ Use <code>pp config.to_named_tuple</code> to inspect the settings explicitly.</p
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L333" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L339" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1080,17 +1081,17 @@ corresponding value. An empty expectation matches any usable configuration.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L129" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L129" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="matches?(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil):Bool-instance-method">
+    <div class="entry-detail" id="matches?(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil):Bool-instance-method">
       <div class="signature">
         
-        def <strong>matches?</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>) : Bool
+        def <strong>matches?</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>) : Bool
 
-        <a class="method-permalink" href="#matches%3F%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+        <a class="method-permalink" href="#matches%3F%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29%3ABool-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1102,93 +1103,93 @@ Validates all expectations before reading any settings.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L136" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L136" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="merge(other:Config):self-instance-method">
+    <div class="entry-detail" id="merge(other:Config):Config-instance-method">
       <div class="signature">
         
-        def <strong>merge</strong>(other : <a href="../../SerialPort/Port/Config.html">Config</a>) : <span class="k">self</span>
+        def <strong>merge</strong>(other : <a href="../../SerialPort/Port/Config.html">Config</a>) : <a href="../../SerialPort/Port/Config.html">Config</a>
 
-        <a class="method-permalink" href="#merge%28other%3AConfig%29%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#merge%28other%3AConfig%29%3AConfig-instance-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>Returns an independent copy with specified settings from <em>other</em> taking precedence.</p>
+          <p>Returns an independent base Config with specified settings from <em>other</em> taking precedence.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L191" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L192" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="merge(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil):self-instance-method">
+    <div class="entry-detail" id="merge(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil):Config-instance-method">
       <div class="signature">
         
-        def <strong>merge</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>) : <span class="k">self</span>
+        def <strong>merge</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>) : <a href="../../SerialPort/Port/Config.html">Config</a>
 
-        <a class="method-permalink" href="#merge%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#merge%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29%3AConfig-instance-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>Returns an independent copy. Unlike <code><a href="../../SerialPort/Port/Config.html#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ARTS%7CNil%3Dself.rts%2Ccts%3ACTS%7CNil%3Dself.cts%2Cdtr%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3AXonXoff%7CNil%3Dself.xon_xoff%29%3Aself-instance-method">#with</a></code>, nil overrides are ignored.</p>
+          <p>Returns an independent base Config. Unlike <code><a href="../../SerialPort/Port/Config.html#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dself.rts%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dself.cts%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dself.xon_xoff%29%3AConfig-instance-method">#with</a></code>, nil overrides are ignored.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L198" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L199" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="merge(other:Config,&amp;):self-instance-method">
+    <div class="entry-detail" id="merge(other:Config,&amp;):Config-instance-method">
       <div class="signature">
         
-        def <strong>merge</strong>(other : <a href="../../SerialPort/Port/Config.html">Config</a>, &) : <span class="k">self</span>
+        def <strong>merge</strong>(other : <a href="../../SerialPort/Port/Config.html">Config</a>, &) : <a href="../../SerialPort/Port/Config.html">Config</a>
 
-        <a class="method-permalink" href="#merge%28other%3AConfig%2C%26%29%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#merge%28other%3AConfig%2C%26%29%3AConfig-instance-method">#</a>
       </div>
       
         <div class="doc">
           
           <p>Yields the field name and both values when both inputs specify a field.
-Return a value of that field's type or nil to clear it in the new copy.</p>
+Return a value of that field's type or nil to clear it in the new base Config.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L230" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L236" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="merge(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil,&amp;):self-instance-method">
+    <div class="entry-detail" id="merge(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil,&amp;):Config-instance-method">
       <div class="signature">
         
-        def <strong>merge</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>, &) : <span class="k">self</span>
+        def <strong>merge</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>, &) : <a href="../../SerialPort/Port/Config.html">Config</a>
 
-        <a class="method-permalink" href="#merge%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2C%26%29%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#merge%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2C%26%29%3AConfig-instance-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>Resolves conflicts with non-nil keyword settings in an independent copy.
+          <p>Resolves conflicts with non-nil keyword settings in an independent base Config.
 Return nil to clear a conflicting field.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L239" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L245" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1209,17 +1210,17 @@ Return nil to clear a conflicting field.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L285" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L291" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="merge!(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil):self-instance-method">
+    <div class="entry-detail" id="merge!(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil):self-instance-method">
       <div class="signature">
         
-        def <strong>merge!</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>) : <span class="k">self</span>
+        def <strong>merge!</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>) : <span class="k">self</span>
 
-        <a class="method-permalink" href="#merge%21%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%29%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#merge%21%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%29%3Aself-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1230,7 +1231,7 @@ Return nil to clear a conflicting field.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L292" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L298" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1245,7 +1246,7 @@ Return nil to clear a conflicting field.</p>
       
         <div class="doc">
           
-          <p>Resolves overlapping settings as in <code><a href="../../SerialPort/Port/Config.html#merge%28other%3AConfig%29%3Aself-instance-method">#merge</a></code>, then updates and returns
+          <p>Resolves overlapping settings as in <code><a href="../../SerialPort/Port/Config.html#merge%28other%3AConfig%29%3AConfig-instance-method">#merge</a></code>, then updates and returns
 this configuration. Returning nil clears the corresponding field.
 No fields are written by this method if the resolver fails.</p>
         </div>
@@ -1253,17 +1254,17 @@ No fields are written by this method if the resolver fails.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L306" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L312" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="merge!(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:RTS|Nil=nil,cts:CTS|Nil=nil,dtr:DTR|Nil=nil,dsr:DSR|Nil=nil,xon_xoff:XonXoff|Nil=nil,&amp;):self-instance-method">
+    <div class="entry-detail" id="merge!(*,baud_rate:Int32|Nil=nil,data_bits:Int32|Nil=nil,parity:SerialPort::Parity|Nil=nil,stop_bits:Int32|Nil=nil,rts:SerialPort::RTS|Nil=nil,cts:SerialPort::CTS|Nil=nil,dtr:SerialPort::DTR|Nil=nil,dsr:SerialPort::DSR|Nil=nil,xon_xoff:SerialPort::XonXoff|Nil=nil,&amp;):self-instance-method">
       <div class="signature">
         
-        def <strong>merge!</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="n">nil</span>, &) : <span class="k">self</span>
+        def <strong>merge!</strong>(*, baud_rate : Int32 | Nil = <span class="n">nil</span>, data_bits : Int32 | Nil = <span class="n">nil</span>, parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="n">nil</span>, stop_bits : Int32 | Nil = <span class="n">nil</span>, rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="n">nil</span>, cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="n">nil</span>, dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="n">nil</span>, dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="n">nil</span>, xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="n">nil</span>, &) : <span class="k">self</span>
 
-        <a class="method-permalink" href="#merge%21%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ARTS%7CNil%3Dnil%2Ccts%3ACTS%7CNil%3Dnil%2Cdtr%3ADTR%7CNil%3Dnil%2Cdsr%3ADSR%7CNil%3Dnil%2Cxon_xoff%3AXonXoff%7CNil%3Dnil%2C%26%29%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#merge%21%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dnil%2Cdata_bits%3AInt32%7CNil%3Dnil%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dnil%2Cstop_bits%3AInt32%7CNil%3Dnil%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dnil%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dnil%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dnil%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dnil%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dnil%2C%26%29%3Aself-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1275,17 +1276,17 @@ Return nil to clear a conflicting field.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L315" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L321" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="parity:Parity|Nil-instance-method">
+    <div class="entry-detail" id="parity:SerialPort::Parity|Nil-instance-method">
       <div class="signature">
         
-        def <strong>parity</strong> : <a href="../../SerialPort/Parity.html">Parity</a> | Nil
+        def <strong>parity</strong> : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil
 
-        <a class="method-permalink" href="#parity%3AParity%7CNil-instance-method">#</a>
+        <a class="method-permalink" href="#parity%3ASerialPort%3A%3AParity%7CNil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1296,17 +1297,17 @@ Return nil to clear a conflicting field.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="parity=(parity:Parity|Nil):Nil-instance-method">
+    <div class="entry-detail" id="parity=(parity:SerialPort::Parity|Nil):Nil-instance-method">
       <div class="signature">
         
-        def <strong>parity=</strong>(parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil) : Nil
+        def <strong>parity=</strong>(parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil) : Nil
 
-        <a class="method-permalink" href="#parity%3D%28parity%3AParity%7CNil%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#parity%3D%28parity%3ASerialPort%3A%3AParity%7CNil%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1318,17 +1319,17 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="rts:RTS|Nil-instance-method">
+    <div class="entry-detail" id="rts:SerialPort::RTS|Nil-instance-method">
       <div class="signature">
         
-        def <strong>rts</strong> : <a href="../../SerialPort/RTS.html">RTS</a> | Nil
+        def <strong>rts</strong> : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil
 
-        <a class="method-permalink" href="#rts%3ARTS%7CNil-instance-method">#</a>
+        <a class="method-permalink" href="#rts%3ASerialPort%3A%3ARTS%7CNil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1339,17 +1340,17 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="rts=(rts:RTS|Nil):Nil-instance-method">
+    <div class="entry-detail" id="rts=(rts:SerialPort::RTS|Nil):Nil-instance-method">
       <div class="signature">
         
-        def <strong>rts=</strong>(rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil) : Nil
+        def <strong>rts=</strong>(rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil) : Nil
 
-        <a class="method-permalink" href="#rts%3D%28rts%3ARTS%7CNil%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#rts%3D%28rts%3ASerialPort%3A%3ARTS%7CNil%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1361,7 +1362,7 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1383,7 +1384,7 @@ neither configuration acts as a partial expectation.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L122" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L122" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1404,7 +1405,7 @@ neither configuration acts as a partial expectation.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1426,7 +1427,7 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1448,7 +1449,7 @@ fields. Use <code>to_h.compact</code> to keep only the specified settings.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L159" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L159" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1469,7 +1470,7 @@ fields. Use <code>to_h.compact</code> to keep only the specified settings.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L153" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L153" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1490,7 +1491,7 @@ fields. Use <code>to_h.compact</code> to keep only the specified settings.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L338" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L344" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1511,60 +1512,60 @@ fields. Use <code>to_h.compact</code> to keep only the specified settings.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L343" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L349" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="with(*,baud_rate:Int32|Nil=self.baud_rate,data_bits:Int32|Nil=self.data_bits,parity:Parity|Nil=self.parity,stop_bits:Int32|Nil=self.stop_bits,rts:RTS|Nil=self.rts,cts:CTS|Nil=self.cts,dtr:DTR|Nil=self.dtr,dsr:DSR|Nil=self.dsr,xon_xoff:XonXoff|Nil=self.xon_xoff):self-instance-method">
+    <div class="entry-detail" id="with(*,baud_rate:Int32|Nil=self.baud_rate,data_bits:Int32|Nil=self.data_bits,parity:SerialPort::Parity|Nil=self.parity,stop_bits:Int32|Nil=self.stop_bits,rts:SerialPort::RTS|Nil=self.rts,cts:SerialPort::CTS|Nil=self.cts,dtr:SerialPort::DTR|Nil=self.dtr,dsr:SerialPort::DSR|Nil=self.dsr,xon_xoff:SerialPort::XonXoff|Nil=self.xon_xoff):Config-instance-method">
       <div class="signature">
         
-        def <strong>with</strong>(*, baud_rate : Int32 | Nil = <span class="k">self</span>.baud_rate, data_bits : Int32 | Nil = <span class="k">self</span>.data_bits, parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil = <span class="k">self</span>.parity, stop_bits : Int32 | Nil = <span class="k">self</span>.stop_bits, rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil = <span class="k">self</span>.rts, cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil = <span class="k">self</span>.cts, dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil = <span class="k">self</span>.dtr, dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil = <span class="k">self</span>.dsr, xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="k">self</span>.xon_xoff) : <span class="k">self</span>
+        def <strong>with</strong>(*, baud_rate : Int32 | Nil = <span class="k">self</span>.baud_rate, data_bits : Int32 | Nil = <span class="k">self</span>.data_bits, parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="k">self</span>.parity, stop_bits : Int32 | Nil = <span class="k">self</span>.stop_bits, rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="k">self</span>.rts, cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="k">self</span>.cts, dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="k">self</span>.dtr, dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="k">self</span>.dsr, xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="k">self</span>.xon_xoff) : <a href="../../SerialPort/Port/Config.html">Config</a>
 
-        <a class="method-permalink" href="#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ARTS%7CNil%3Dself.rts%2Ccts%3ACTS%7CNil%3Dself.cts%2Cdtr%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3AXonXoff%7CNil%3Dself.xon_xoff%29%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dself.rts%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dself.cts%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dself.xon_xoff%29%3AConfig-instance-method">#</a>
       </div>
       
         <div class="doc">
           
           <p>Returns an independent copy. Omitted fields keep their current values;
-passing nil explicitly clears a setting in the copy.</p>
+passing nil explicitly clears a setting in the copy. The result is a base Config.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L180" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L181" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="with(*,baud_rate:Int32|Nil=self.baud_rate,data_bits:Int32|Nil=self.data_bits,parity:Parity|Nil=self.parity,stop_bits:Int32|Nil=self.stop_bits,rts:RTS|Nil=self.rts,cts:CTS|Nil=self.cts,dtr:DTR|Nil=self.dtr,dsr:DSR|Nil=self.dsr,xon_xoff:XonXoff|Nil=self.xon_xoff,&amp;):self-instance-method">
+    <div class="entry-detail" id="with(*,baud_rate:Int32|Nil=self.baud_rate,data_bits:Int32|Nil=self.data_bits,parity:SerialPort::Parity|Nil=self.parity,stop_bits:Int32|Nil=self.stop_bits,rts:SerialPort::RTS|Nil=self.rts,cts:SerialPort::CTS|Nil=self.cts,dtr:SerialPort::DTR|Nil=self.dtr,dsr:SerialPort::DSR|Nil=self.dsr,xon_xoff:SerialPort::XonXoff|Nil=self.xon_xoff,&amp;):Config-instance-method">
       <div class="signature">
         
-        def <strong>with</strong>(*, baud_rate : Int32 | Nil = <span class="k">self</span>.baud_rate, data_bits : Int32 | Nil = <span class="k">self</span>.data_bits, parity : <a href="../../SerialPort/Parity.html">Parity</a> | Nil = <span class="k">self</span>.parity, stop_bits : Int32 | Nil = <span class="k">self</span>.stop_bits, rts : <a href="../../SerialPort/RTS.html">RTS</a> | Nil = <span class="k">self</span>.rts, cts : <a href="../../SerialPort/CTS.html">CTS</a> | Nil = <span class="k">self</span>.cts, dtr : <a href="../../SerialPort/DTR.html">DTR</a> | Nil = <span class="k">self</span>.dtr, dsr : <a href="../../SerialPort/DSR.html">DSR</a> | Nil = <span class="k">self</span>.dsr, xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil = <span class="k">self</span>.xon_xoff, &) : <span class="k">self</span>
+        def <strong>with</strong>(*, baud_rate : Int32 | Nil = <span class="k">self</span>.baud_rate, data_bits : Int32 | Nil = <span class="k">self</span>.data_bits, parity : <a href="../../SerialPort/Parity.html">SerialPort::Parity</a> | Nil = <span class="k">self</span>.parity, stop_bits : Int32 | Nil = <span class="k">self</span>.stop_bits, rts : <a href="../../SerialPort/RTS.html">SerialPort::RTS</a> | Nil = <span class="k">self</span>.rts, cts : <a href="../../SerialPort/CTS.html">SerialPort::CTS</a> | Nil = <span class="k">self</span>.cts, dtr : <a href="../../SerialPort/DTR.html">SerialPort::DTR</a> | Nil = <span class="k">self</span>.dtr, dsr : <a href="../../SerialPort/DSR.html">SerialPort::DSR</a> | Nil = <span class="k">self</span>.dsr, xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil = <span class="k">self</span>.xon_xoff, &) : <a href="../../SerialPort/Port/Config.html">Config</a>
 
-        <a class="method-permalink" href="#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ARTS%7CNil%3Dself.rts%2Ccts%3ACTS%7CNil%3Dself.cts%2Cdtr%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3AXonXoff%7CNil%3Dself.xon_xoff%2C%26%29%3Aself-instance-method">#</a>
+        <a class="method-permalink" href="#with%28%2A%2Cbaud_rate%3AInt32%7CNil%3Dself.baud_rate%2Cdata_bits%3AInt32%7CNil%3Dself.data_bits%2Cparity%3ASerialPort%3A%3AParity%7CNil%3Dself.parity%2Cstop_bits%3AInt32%7CNil%3Dself.stop_bits%2Crts%3ASerialPort%3A%3ARTS%7CNil%3Dself.rts%2Ccts%3ASerialPort%3A%3ACTS%7CNil%3Dself.cts%2Cdtr%3ASerialPort%3A%3ADTR%7CNil%3Dself.dtr%2Cdsr%3ASerialPort%3A%3ADSR%7CNil%3Dself.dsr%2Cxon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%3Dself.xon_xoff%2C%26%29%3AConfig-instance-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>Applies keyword overrides first, then yields and returns the independent copy.</p>
+          <p>Applies keyword overrides first, then yields and returns the independent base Config.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L186" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L187" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="xon_xoff:XonXoff|Nil-instance-method">
+    <div class="entry-detail" id="xon_xoff:SerialPort::XonXoff|Nil-instance-method">
       <div class="signature">
         
-        def <strong>xon_xoff</strong> : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil
+        def <strong>xon_xoff</strong> : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil
 
-        <a class="method-permalink" href="#xon_xoff%3AXonXoff%7CNil-instance-method">#</a>
+        <a class="method-permalink" href="#xon_xoff%3ASerialPort%3A%3AXonXoff%7CNil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1575,17 +1576,17 @@ passing nil explicitly clears a setting in the copy.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="xon_xoff=(xon_xoff:XonXoff|Nil):Nil-instance-method">
+    <div class="entry-detail" id="xon_xoff=(xon_xoff:SerialPort::XonXoff|Nil):Nil-instance-method">
       <div class="signature">
         
-        def <strong>xon_xoff=</strong>(xon_xoff : <a href="../../SerialPort/XonXoff.html">XonXoff</a> | Nil) : Nil
+        def <strong>xon_xoff=</strong>(xon_xoff : <a href="../../SerialPort/XonXoff.html">SerialPort::XonXoff</a> | Nil) : Nil
 
-        <a class="method-permalink" href="#xon_xoff%3D%28xon_xoff%3AXonXoff%7CNil%29%3ANil-instance-method">#</a>
+        <a class="method-permalink" href="#xon_xoff%3D%28xon_xoff%3ASerialPort%3A%3AXonXoff%7CNil%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
@@ -1597,7 +1598,7 @@ the configuration then leaves this device setting unchanged.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/3beee5c/src/serialport/port/config.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/d18247b/src/serialport/port/config.cr#L369" target="_blank">View source</a>]
         
       </div>
     </div>
