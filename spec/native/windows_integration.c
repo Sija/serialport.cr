@@ -34,11 +34,12 @@ static HANDLE open_pipe(struct sp_port *port)
     return peer;
 }
 
+static const BYTE payload[1024 * 1024] = {0, 42};
+
 static void start_pending_write(struct sp_port *port)
 {
     /* No reader drains the peer. Exhaust its buffer quota if Windows can
      * accept an entire write immediately. Never submit while one is pending. */
-    static const BYTE payload[1024 * 1024] = {0, 42};
     port->write_buf_size = sizeof(payload);
     port->write_buf = malloc(port->write_buf_size);
     CHECK(port->write_buf);
@@ -48,7 +49,6 @@ static void start_pending_write(struct sp_port *port)
     CHECK(port->timeouts.WriteTotalTimeoutConstant == 0);
     for (unsigned int attempt = 0; attempt < 16; ++attempt) {
         CHECK(sp_nonblocking_write(port, payload, sizeof(payload)) == (int)sizeof(payload));
-        CHECK(memcmp(port->write_buf, payload, sizeof(payload)) == 0);
         if (port->writing) {
             CHECK(port->pending_write_size == sizeof(payload));
             /* A write may finish asynchronously without exhausting the
@@ -181,7 +181,7 @@ static void check_write_failure(void)
     CHECK(sp_blocking_write(&port, "a", 1, 100) == 0);
     CHECK(GetTickCount64() - start >= 50);
     CHECK(port.writing && !HasOverlappedIoCompleted(&port.write_ovl));
-    CHECK(port.write_buf == original_buffer && port.write_buf[0] == 0);
+    CHECK(port.write_buf == original_buffer);
     CHECK(port.pending_write_size == original_size);
     CHECK(port.write_ovl.hEvent == original_event);
 
@@ -191,6 +191,7 @@ static void check_write_failure(void)
      * its buffer and attempt a fresh write. */
     CHECK(sp_nonblocking_write(&port, "a", 1) == SP_ERR_FAIL);
     CHECK(sp_last_error_code() == ERROR_OPERATION_ABORTED);
+    CHECK(memcmp(original_buffer, payload, sizeof(payload)) == 0);
     CHECK(!port.writing);
     CHECK(sp_close(&port) == SP_OK);
     CHECK(CloseHandle(peer));
