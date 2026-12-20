@@ -52,6 +52,21 @@ describe SerialPort::EventSet do
     port.close
   end
 
+  it "closes the registered set on early exit or exception without closing the port" do
+    port = TestPort.new
+    port.open
+    result = TrackedRegistrationSet.open(port, :rx_ready) { break :done }
+    result.should eq(:done)
+    TrackedRegistrationSet.last_created.should_not(be_nil).closed?.should be_true
+
+    expect_raises(Exception, "cancel") do
+      TrackedRegistrationSet.open(port, :rx_ready) { raise "cancel" }
+    end
+    TrackedRegistrationSet.last_created.should_not(be_nil).closed?.should be_true
+    port.open?.should be_true
+    port.close
+  end
+
   it "closes the scoped set without yielding if initial registration fails" do
     port = TestPort.new
     previous = TrackedRegistrationSet.last_created
