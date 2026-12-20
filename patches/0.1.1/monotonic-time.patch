@@ -1,0 +1,128 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -717,6 +717,21 @@
+ #endif
+ }
+ 
++#ifndef _WIN32
++#include <time.h>
++
++/* Keep the select() loops in timeval units, independent of wall-clock changes. */
++static int monotonic_time(struct timeval *tv)
++{
++	struct timespec now;
++	if (clock_gettime(CLOCK_MONOTONIC, &now) < 0)
++		return -1;
++	tv->tv_sec = now.tv_sec;
++	tv->tv_usec = now.tv_nsec / 1000;
++	return 0;
++}
++#endif
++
+ SP_API enum sp_return sp_blocking_write(struct sp_port *port, const void *buf,
+                                         size_t count, unsigned int timeout_ms)
+ {
+@@ -787,7 +802,8 @@
+ 
+ 	if (timeout_ms) {
+ 		/* Get time at start of operation. */
+-		gettimeofday(&start, NULL);
++		if (monotonic_time(&start) < 0)
++			RETURN_FAIL("clock_gettime() failed");
+ 		/* Define duration of timeout. */
+ 		delta.tv_sec = timeout_ms / 1000;
+ 		delta.tv_usec = (timeout_ms % 1000) * 1000;
+@@ -806,8 +822,9 @@
+ 		 * select() is even run.
+ 		 */
+ 		if (timeout_ms && started) {
+-			gettimeofday(&now, NULL);
+-			if (timercmp(&now, &end, >))
++			if (monotonic_time(&now) < 0)
++				RETURN_FAIL("clock_gettime() failed");
++			if (!timercmp(&now, &end, <))
+ 				/* Timeout has expired. */
+ 				break;
+ 			timersub(&end, &now, &delta);
+@@ -1053,7 +1070,8 @@
+ 
+ 	if (timeout_ms) {
+ 		/* Get time at start of operation. */
+-		gettimeofday(&start, NULL);
++		if (monotonic_time(&start) < 0)
++			RETURN_FAIL("clock_gettime() failed");
+ 		/* Define duration of timeout. */
+ 		delta.tv_sec = timeout_ms / 1000;
+ 		delta.tv_usec = (timeout_ms % 1000) * 1000;
+@@ -1072,8 +1090,9 @@
+ 		 * select() is even run.
+ 		 */
+ 		if (timeout_ms && started) {
+-			gettimeofday(&now, NULL);
+-			if (timercmp(&now, &end, >))
++			if (monotonic_time(&now) < 0)
++				RETURN_FAIL("clock_gettime() failed");
++			if (!timercmp(&now, &end, <))
+ 				/* Timeout has expired. */
+ 				break;
+ 			timersub(&end, &now, &delta);
+@@ -1194,7 +1213,8 @@
+ 
+ 	if (timeout_ms) {
+ 		/* Get time at start of operation. */
+-		gettimeofday(&start, NULL);
++		if (monotonic_time(&start) < 0)
++			RETURN_FAIL("clock_gettime() failed");
+ 		/* Define duration of timeout. */
+ 		delta.tv_sec = timeout_ms / 1000;
+ 		delta.tv_usec = (timeout_ms % 1000) * 1000;
+@@ -1213,8 +1233,9 @@
+ 		 * select() is even run.
+ 		 */
+ 		if (timeout_ms && started) {
+-			gettimeofday(&now, NULL);
+-			if (timercmp(&now, &end, >))
++			if (monotonic_time(&now) < 0)
++				RETURN_FAIL("clock_gettime() failed");
++			if (!timercmp(&now, &end, <))
+ 				/* Timeout has expired. */
+ 				break;
+ 			timersub(&end, &now, &delta);
+@@ -1498,7 +1519,12 @@
+ 
+ 	if (timeout_ms) {
+ 		/* Get time at start of operation. */
+-		gettimeofday(&start, NULL);
++		if (monotonic_time(&start) < 0) {
++			int error = errno;
++			free(pollfds);
++			errno = error;
++			RETURN_FAIL("clock_gettime() failed");
++		}
+ 		/* Define duration of timeout. */
+ 		delta.tv_sec = timeout_ms / 1000;
+ 		delta.tv_usec = (timeout_ms % 1000) * 1000;
+@@ -1519,15 +1545,20 @@
+ 			timeout_overflow = (timeout_ms > INT_MAX);
+ 			timeout_remaining_ms = timeout_overflow ? INT_MAX : timeout_ms;
+ 		} else {
+-			gettimeofday(&now, NULL);
+-			if (timercmp(&now, &end, >)) {
++			if (monotonic_time(&now) < 0) {
++				int error = errno;
++				free(pollfds);
++				errno = error;
++				RETURN_FAIL("clock_gettime() failed");
++			}
++			if (!timercmp(&now, &end, <)) {
+ 				DEBUG("Wait timed out");
+ 				break;
+ 			}
+ 			timersub(&end, &now, &delta);
+ 			if ((timeout_overflow = timercmp(&delta, &max_delta, >)))
+ 				delta = max_delta;
+-			timeout_remaining_ms = delta.tv_sec * 1000 + delta.tv_usec / 1000;
++			timeout_remaining_ms = delta.tv_sec * 1000 + (delta.tv_usec + 999) / 1000;
+ 		}
+ 
+ 		result = poll(pollfds, event_set->count, timeout_remaining_ms);

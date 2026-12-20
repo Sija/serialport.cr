@@ -92,6 +92,7 @@ jobs:
           patches="$GITHUB_WORKSPACE/patches"
           probes=(handshake disconnected_read)
           if [[ "${{ matrix.libserialport }}" == 0.1.1 ]]; then
+            probes+=(monotonic_time)
             git apply "$patches/posix-disconnected-read.patch" "$patches/termiox-handshake.patch" "$patches"/0.1.1/*.patch
           else
             git apply "$patches"/*.patch

@@ -30,7 +30,10 @@ calls, which Windows 7 does not support.
 
 For 0.1.1, apply `posix-disconnected-read.patch` and
 `termiox-handshake.patch`, followed by `patches/0.1.1/*.patch`. The
-version-specific patches preserve OS errors across native debug callbacks.
+version-specific patches preserve OS errors across native debug callbacks
+and use a monotonic clock for POSIX timeouts. Stock 0.1.1 measures blocking
+transfers against the wall clock, so a clock adjustment can change how long
+a transfer waits.
 
 To install the latest libserialport, you can use `homebrew` or `apt-get`, depending on the platform:
 

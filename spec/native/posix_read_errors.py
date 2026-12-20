@@ -10,6 +10,8 @@ source = read_source()
 functions = extract(
     source, "#ifndef _WIN32\n/* With VMIN=VTIME=0", "SP_API enum sp_return sp_input_waiting("
 )
+if "monotonic_time(" in functions:
+    functions = extract(source, "static int monotonic_time(", "#endif") + functions
 
 probe = r"""
 #define _DEFAULT_SOURCE
@@ -22,6 +24,7 @@ probe = r"""
 #include <string.h>
 #include <sys/select.h>
 #include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "Failed: %s\n", #test); exit(1); } } while (0)
