@@ -1,6 +1,36 @@
 --- a/serialport.c
 +++ b/serialport.c
-@@ -986,6 +986,9 @@
+@@ -806,6 +806,10 @@
+ 	RETURN_OK();
+ }
+ 
++#ifdef _WIN32
++static enum sp_return await_write_completion(struct sp_port *port);
++#endif
++
+ SP_API enum sp_return sp_drain(struct sp_port *port)
+ {
+ 	TRACE("%p", port);
+@@ -815,6 +819,7 @@
+ 	DEBUG_FMT("Draining port %s", port->name);
+ 
+ #ifdef _WIN32
++	TRY(await_write_completion(port));
+ 	/* Returns non-zero upon success, 0 upon failure. */
+ 	if (FlushFileBuffers(port->hdl) == 0)
+ 		RETURN_FAIL("FlushFileBuffers() failed");
+@@ -904,6 +909,10 @@
+ 		port->writing = 0;
+ 		if (!result)
+ 			RETURN_FAIL("Previous write failed to complete");
++		if (bytes_written != port->pending_write_size) {
++			SetLastError(ERROR_WRITE_FAULT);
++			RETURN_FAIL("Previous write was incomplete");
++		}
+ 		DEBUG("Previous write completed");
+ 	}
+ 
+@@ -986,6 +995,9 @@
  			break;
  
  		TRY(set_write_timeout(port, remaining_ms));
@@ -10,7 +40,7 @@
  
  		/* Reduce write size if it exceeds the WriteFile limit. */
  		remaining_bytes = count - total_bytes_written;
-@@ -998,26 +1001,20 @@
+@@ -998,26 +1010,20 @@
  
  		result = WriteFile(port->hdl, write_ptr, write_size, NULL, &port->write_ovl);
  
@@ -46,3 +76,70 @@
  	}
  
  	RETURN_INT((int) total_bytes_written);
+@@ -1096,17 +1102,10 @@
+ #ifdef _WIN32
+ 	size_t buf_bytes;
+ 
+-	/* Check whether previous write is complete. */
+-	if (port->writing) {
+-		if (HasOverlappedIoCompleted(&port->write_ovl)) {
+-			DEBUG("Previous write completed");
+-			port->writing = 0;
+-		} else {
+-			DEBUG("Previous write not complete");
+-			/* Can't take a new write until the previous one finishes. */
+-			RETURN_INT(0);
+-		}
+-	}
++	/* A completed request may have failed. Check it before reusing its buffer. */
++	if (port->writing && !HasOverlappedIoCompleted(&port->write_ovl))
++		RETURN_INT(0);
++	TRY(await_write_completion(port));
+ 
+ 	/* Set timeout. */
+ 	TRY(set_write_timeout(port, 0));
+@@ -1119,21 +1118,19 @@
+ 	buf_bytes = min(port->write_buf_size, count);
+ 	memcpy(port->write_buf, buf, buf_bytes);
+ 
+-	/* Start asynchronous write. */
+-	if (WriteFile(port->hdl, port->write_buf, (DWORD) buf_bytes, NULL, &port->write_ovl) == 0) {
+-		if (GetLastError() == ERROR_IO_PENDING) {
+-			if ((port->writing = !HasOverlappedIoCompleted(&port->write_ovl)))
+-				DEBUG("Asynchronous write completed immediately");
+-			else
+-				DEBUG("Asynchronous write running");
+-		} else {
+-			/* Actual failure of some kind. */
+-			RETURN_FAIL("WriteFile() failed");
+-		}
+-	}
+-
+-	DEBUG("All bytes written immediately");
+-
++	/* Only a genuinely pending write transfers ownership to the port. */
++	DWORD accepted;
++	if (!WriteFile(port->hdl, port->write_buf, (DWORD) buf_bytes, NULL, &port->write_ovl)
++			&& GetLastError() != ERROR_IO_PENDING)
++		RETURN_FAIL("WriteFile() failed");
++
++	if (GetOverlappedResult(port->hdl, &port->write_ovl, &accepted, FALSE))
++		RETURN_INT((int) accepted);
++	if (GetLastError() != ERROR_IO_INCOMPLETE)
++		RETURN_FAIL("GetOverlappedResult() failed");
++
++	port->pending_write_size = (DWORD) buf_bytes;
++	port->writing = TRUE;
+ 	RETURN_INT((int) buf_bytes);
+ #else
+ 	/* Returns the number of bytes written, or -1 upon failure. */
+--- a/libserialport_internal.h
++++ b/libserialport_internal.h
+@@ -157,6 +157,7 @@
+ 	DWORD events;
+ 	BYTE *write_buf;
+ 	DWORD write_buf_size;
++	DWORD pending_write_size;
+ 	BOOL writing;
+ 	BOOL wait_running;
+ 	BOOL last_wait_thread_exited;

@@ -7,9 +7,8 @@ waits are necessary.
 from native_probe import extract, read_source, run_probe
 
 source = read_source()
-functions = "#ifdef _WIN32\n" + extract(
-    source, "static enum sp_return set_io_timeouts(", "SP_API enum sp_return sp_nonblocking_write("
-)
+functions = extract(source, "SP_API enum sp_return sp_drain(", "SP_API enum sp_return sp_nonblocking_write(")
+functions += extract(source, "SP_API enum sp_return sp_nonblocking_write(", "\n}\n") + "\n}\n"
 clock = extract(read_source("timing.c"), "SP_PRIV void time_get(")
 definitions = extract(read_source("libserialport_internal.h"), "struct time {", "SP_PRIV void time_get(")
 
@@ -18,6 +17,11 @@ probe = r"""
 #include <stdio.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
+#define ERROR_WRITE_FAULT 29
+#define ERROR_IO_INCOMPLETE 996
+#define min(a,b) ((a) < (b) ? (a) : (b))
+#define HasOverlappedIoCompleted(ovl) (!busy)
 
 #define _WIN32 1
 #define SP_PRIV
@@ -53,12 +57,22 @@ typedef struct {
     DWORD WriteTotalTimeoutMultiplier, WriteTotalTimeoutConstant;
 } COMMTIMEOUTS;
 struct timeval { long tv_sec, tv_usec; };
-struct sp_port { HANDLE hdl; OVERLAPPED write_ovl; BOOL writing; int timeouts_lock; COMMTIMEOUTS timeouts; };
+struct sp_port {
+    HANDLE hdl;
+    OVERLAPPED write_ovl;
+    BOOL writing;
+    int timeouts_lock;
+    COMMTIMEOUTS timeouts;
+    unsigned char *write_buf;
+    DWORD write_buf_size, pending_write_size;
+};
 enum sp_return { SP_OK = 0, SP_ERR_ARG = -1, SP_ERR_FAIL = -2 };
 
 static DWORD transferred, completion_limit;
 static int submit_pending, setup_ticks;
-static void SetLastError(DWORD error);
+static enum sp_return await_write_completion(struct sp_port *port);
+static int busy, failed, flushes;
+static BOOL FlushFileBuffers(HANDLE h) { (void)h; ++flushes; return TRUE; }
 static void AcquireSRWLockExclusive(int *lock) { ++*lock; }
 static void ReleaseSRWLockExclusive(int *lock) { --*lock; }
 static int64_t ticks, previous_completion, first_write_ticks;
@@ -90,6 +104,15 @@ static DWORD WaitForSingleObject(HANDLE h, DWORD ms) {
 static BOOL GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, BOOL wait) {
     (void)h; (void)ovl;
     if (writes) {
+        if (busy && !wait) {
+            error_code = ERROR_IO_INCOMPLETE;
+            return FALSE;
+        }
+        busy = 0;
+        if (failed) {
+            error_code = 123;
+            return FALSE;
+        }
         *size = transferred;
         return TRUE;
     }
@@ -127,7 +150,12 @@ static BOOL WriteFile(HANDLE h, const void *buf, DWORD size, DWORD *written, OVE
 static struct sp_port port;
 
 static void reset(BOOL writing, int64_t completes_at) {
-    port = (struct sp_port){ .writing = writing };
+    static unsigned char buffer[4];
+    port = (struct sp_port){
+        .writing = writing, .pending_write_size = writing ? 2 : 0,
+        .write_buf = buffer, .write_buf_size = sizeof(buffer)
+    };
+    busy = failed = flushes = 0;
     active_port = &port;
     previous_completion = completes_at;
     previous_completed = !writing;
@@ -139,6 +167,36 @@ static void reset(BOOL writing, int64_t completes_at) {
 
 int main(void) {
     const char data[8] = {0};
+
+    reset(FALSE, 0);
+    completion_limit = 2;
+    CHECK(sp_nonblocking_write(&port, data, 4) == 2 && !port.writing);
+
+    reset(FALSE, 0);
+    busy = submit_pending = 1;
+    CHECK(sp_nonblocking_write(&port, data, 4) == 4 && port.writing);
+    CHECK(sp_nonblocking_write(&port, data, 4) == 0 && writes == 1);
+    busy = 0;
+    failed = 1;
+    CHECK(sp_nonblocking_write(&port, data, 4) == SP_ERR_FAIL && !port.writing);
+    CHECK(error_code == 123 && writes == 1);
+
+    reset(FALSE, 0);
+    busy = submit_pending = 1;
+    CHECK(sp_nonblocking_write(&port, data, 4) == 4);
+    failed = 1;
+    CHECK(sp_drain(&port) == SP_ERR_FAIL && !port.writing && !flushes);
+
+    reset(FALSE, 0);
+    busy = submit_pending = 1;
+    completion_limit = 2;
+    CHECK(sp_nonblocking_write(&port, data, 4) == 4);
+    CHECK(sp_drain(&port) == SP_ERR_FAIL && error_code == ERROR_WRITE_FAULT);
+
+    reset(FALSE, 0);
+    busy = submit_pending = 1;
+    CHECK(sp_nonblocking_write(&port, data, 4) == 4);
+    CHECK(sp_drain(&port) == SP_OK && !port.writing && flushes == 1);
 
     for (int pending = 0; pending <= 1; ++pending) {
         reset(FALSE, 0);
