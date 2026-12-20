@@ -1,13 +1,14 @@
 module SerialPort
   class Port
-    # Opens a port. The caller is responsible for closing it.
-    def self.open(name : String, mode : Mode = :read_write) : self
-      new(name).tap(&.open(mode))
+    # Opens a port by device name or path. The caller is responsible for closing it.
+    def self.open(name : String | Path, mode : Mode = :read_write) : self
+      new(name.to_s).tap(&.open(mode))
     end
 
     # Yields a newly opened instance of the receiving class and returns the
     # block's result. Closes the original connection even if the block raises.
-    def self.open(name : String, mode : Mode = :read_write, &)
+    def self.open(name : String | Path, mode : Mode = :read_write, &)
+      name = name.to_s
       new(name).with_open(mode, name) { |port| yield port }
     end
 

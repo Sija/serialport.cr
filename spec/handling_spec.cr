@@ -1,8 +1,19 @@
 require "./spec_helper"
 
 private class NamedTestPort < TestPort
-  def initialize(name : String)
+  getter name : String
+
+  def initialize(@name : String)
     super()
+  end
+end
+
+private class LookupPort < SerialPort::Port
+  getter requested_name : String?
+
+  private def native_lookup_port(name : String) : LibSerialPort::Port*
+    @requested_name = name
+    Pointer(LibSerialPort::Port).null
   end
 end
 
@@ -127,6 +138,54 @@ describe SerialPort::Port do
     end
     result.closed?.should be_true
     result.mode.should be_nil
+  end
+
+  it "looks up a path without normalizing its device name or opening it" do
+    path = Path.new("devices//../test")
+    port = LookupPort.new(path)
+    port.requested_name.should eq("devices//../test")
+    port.closed?.should be_true
+    port.mode.should be_nil
+  end
+
+  it "opens ports by path through the receiving class's string constructor" do
+    path = Path.new("devices//../test")
+    port = NamedTestPort.open(path, :write)
+    port.name.should eq(path.to_s)
+    port.open?.should be_true
+    port.mode.should eq(SerialPort::Mode::Write)
+    port.close.should be_true
+
+    opened = NamedTestPort.open(path, :read) do |connection|
+      connection.name.should eq(path.to_s)
+      connection.mode.should eq(SerialPort::Mode::Read)
+      connection
+    end
+    opened.closed?.should be_true
+    opened.mode.should be_nil
+  end
+
+  it "closes path-opened ports even when the block raises" do
+    opened = nil
+    original = Exception.new("read failed")
+    failure = expect_raises(Exception) do
+      NamedTestPort.open(Path.new("test")) do |port|
+        opened = port
+        raise original
+      end
+    end
+    failure.should be(original)
+    opened.should_not(be_nil).closed?.should be_true
+  end
+
+  it "rejects empty and NUL-containing device paths" do
+    empty = Path.new("")
+    expect_raises(ArgumentError, "Empty port name") { SerialPort::Port.new(empty) }
+    expect_raises(ArgumentError, "Empty port name") { SerialPort::Port.open(empty) }
+    expect_raises(ArgumentError, "Empty port name") { SerialPort::Port.open(empty) { fail "yielded" } }
+    # Path itself rejects NUL bytes before lookup.
+    expect_raises(ArgumentError) { SerialPort::Port.new(Path.new("test\0ignored")) }
+    expect_raises(ArgumentError, "NUL") { SerialPort::Port.open("test\0ignored") }
   end
 
   it "is reopenable only while closed and not retired" do
