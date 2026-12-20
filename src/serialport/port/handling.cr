@@ -59,6 +59,12 @@ module SerialPort
       open? && open_generation == generation
     end
 
+    private def check_connection!(generation : UInt64, operation : String) : Nil
+      unless same_connection?(generation)
+        raise ClosedError.new("Port connection changed while #{operation}")
+      end
+    end
+
     private def check_usable!
       raise ClosedError.new("Port has been finalized") if @state.finalized?
       raise ClosedError.new("Close failed, create a new port") if @state.close_failed?

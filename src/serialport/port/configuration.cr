@@ -95,7 +95,7 @@ module SerialPort
       # Applying can fail after modifying the device, so include it in the scope.
       with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
         apply_edited_config(temporary, generation) if temporary
-        check_config_connection!(generation)
+        check_connection!(generation, "editing configuration")
         yield
       end
     end
@@ -109,14 +109,8 @@ module SerialPort
     end
 
     private def apply_edited_config(settings : Config, generation : UInt64) : Nil
-      check_config_connection!(generation)
+      check_connection!(generation, "editing configuration")
       apply_config(settings)
-    end
-
-    private def check_config_connection!(generation : UInt64) : Nil
-      unless same_connection?(generation)
-        raise ClosedError.new("Port connection changed while editing configuration")
-      end
     end
 
     private def check_config_write!
