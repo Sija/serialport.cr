@@ -122,6 +122,11 @@
       
     </li>
   
+  <li class=" " data-id="serialport/SerialPort/IncompleteTransferError" data-name="serialport::incompletetransfererror">
+      <a href="SerialPort/IncompleteTransferError.html">IncompleteTransferError</a>
+      
+    </li>
+  
   <li class=" " data-id="serialport/SerialPort/InvalidArgumentError" data-name="serialport::invalidargumenterror">
       <a href="SerialPort/InvalidArgumentError.html">InvalidArgumentError</a>
       
@@ -194,6 +199,26 @@
   
   <li class=" " data-id="serialport/SerialPort/Signal" data-name="serialport::signal">
       <a href="SerialPort/Signal.html">Signal</a>
+      
+    </li>
+  
+  <li class="parent " data-id="serialport/SerialPort/TransferFailure" data-name="serialport::transferfailure">
+      <a href="SerialPort/TransferFailure.html">TransferFailure</a>
+      
+        <ul>
+  
+  <li class=" " data-id="serialport/SerialPort/TransferFailure/Operation" data-name="serialport::transferfailure::operation">
+      <a href="SerialPort/TransferFailure/Operation.html">Operation</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="serialport/SerialPort/TransferTimeoutError" data-name="serialport::transfertimeouterror">
+      <a href="SerialPort/TransferTimeoutError.html">TransferTimeoutError</a>
       
     </li>
   
@@ -303,6 +328,11 @@ use this string to select behavior.</p>
 | Verify requested settings | <code>Config#matches?</code> |
 | Read immediately into a buffer or collect queued input | <code>read_nonblock</code>, <code>read_available</code> |
 | Wait for any input or collect up to a requested size | <code>read_some</code>, <code>read_up_to</code> |
+| Exchange a single byte | <code>read_byte</code>, <code>read_byte?</code>, <code>write_byte</code>, <code>write_byte?</code> |
+| Try a single byte immediately | <code>read_byte_nonblock</code>, <code>write_byte_nonblock</code> |
+| Exchange fixed-width numbers with explicit byte order | <code>read_bytes</code>, <code>read_bytes?</code>, <code>write_bytes</code>, <code>write_bytes?</code> |
+| Require an exact transfer | <code>read_fully</code>, <code>write_fully</code> |
+| Allow an exact transfer to time out without progress | <code>read_fully?</code>, <code>write_fully?</code> |
 | Accept a partial write | <code>write_up_to</code>, <code>write_nonblock</code> |
 | Wait for transmission or discard queued bytes | <code>drain</code>, <code>discard</code> |</p>
 <h3><a id="opening-and-discovering-ports" class="anchor" href="#opening-and-discovering-ports">
@@ -558,12 +588,12 @@ recover.</p>
 <p>Use <code>with_config</code> to change settings for one operation. It accepts the same
 keywords as <code>configure</code>, yields the open port and returns the block result:</p>
 <pre><code class="language-crystal">reply <span class="o">=</span> port.with_config(baud_rate: <span class="n">9600</span>, parity: <span class="n">:even</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
-  connection.read_some(<span class="n">1</span>, timeout: <span class="n">1</span>.second)
+  connection.read_byte(timeout: <span class="n">1</span>.second)
 <span class="k">end</span></code></pre>
 <p>You can also pass a reusable configuration. Only specified fields override
 the current settings, and the configuration itself stays unchanged:</p>
 <pre><code class="language-crystal">slow <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(baud_rate: <span class="n">9600</span>)
-port.with_config(slow, flow_control: <span class="n">:none</span>) { <span class="o">|</span>connection<span class="o">|</span> connection.write_up_to(<span class="t">Bytes</span>[<span class="n">0x55_u8</span>]) }</code></pre>
+port.with_config(slow, flow_control: <span class="n">:none</span>) { <span class="o">|</span>connection<span class="o">|</span> connection.write_byte(<span class="n">0x55_u8</span>) }</code></pre>
 <p>Each scope reads one snapshot. Nested scopes restore the enclosing settings.
 Without overrides, <code>with_config</code> skips the initial write but still reapplies
 a nonempty snapshot once on exit, even if the block made no changes. This
@@ -631,6 +661,30 @@ while the fiber sleeps.</p>
     <use href="#octicon-link"/>
   </svg>
 </a>Reading and writing</h3>
+<p>For one-byte commands, <code>port.write_byte(0x06_u8, timeout: 1.second)</code> and
+<code>port.read_byte(timeout: 1.second)</code> require an exact transfer. To try once
+without waiting, use <code>read_byte_nonblock</code> (<code>nil</code> if no byte is available)
+or <code>write_byte_nonblock</code> (<code>false</code> if the byte was not accepted). A zero
+byte is valid data.</p>
+<p>The optional methods below wait for a complete transfer. A finite timeout
+returns <code>nil</code> or <code>false</code> <strong>only if no bytes were transferred</strong>.</p>
+<p>| Method | Success | Timeout without progress | Partial timeout |
+| --- | --- | --- | --- |
+| <code>read_fully?(count)</code> | <code>Bytes</code> | <code>nil</code> | Raises with received prefix |
+| <code>read_fully?(buffer)</code> | Byte count | <code>nil</code> | Raises with progress in the buffer |
+| <code>write_fully?</code> | <code>true</code> | <code>false</code> | Raises with accepted count |
+| <code>read_byte?</code> | <code>UInt8</code> | <code>nil</code> | Not applicable |
+| <code>read_bytes?</code> | Decoded number | <code>nil</code> | Raises with received prefix |
+| <code>write_byte?</code> | <code>true</code> | <code>false</code> | Not applicable |
+| <code>write_bytes?</code> | <code>true</code> | <code>false</code> | Raises with accepted count |</p>
+<p>A partial timeout raises <code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code>. Without a
+timeout these methods wait indefinitely and raise
+<code><a href="SerialPort/IncompleteTransferError.html">SerialPort::IncompleteTransferError</a></code> on a short transfer. Native errors
+always propagate. A successful write means acceptance, not transmission.</p>
+<pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
+<span class="k">unless</span> port.write_bytes?(<span class="n">42_u16</span>, format, timeout: <span class="n">100</span>.milliseconds)
+  <span class="t">Log</span>.warn { <span class="s">&quot;No bytes of the record ID were accepted&quot;</span> }
+<span class="k">end</span></code></pre>
 <p><code>port.read_available(max: 4096)</code> takes a snapshot of the input queue size,
 then reads at most that many bytes without waiting, capped at 4096 bytes.
 Omit <code>max</code> to use the full queue size. The result can be shorter, including
@@ -652,24 +706,66 @@ finish and what happens if only part of the input arrives:</p>
 | --- | --- | --- | --- |
 | <code>read_nonblock</code> | Immediately | No timeout | Returns available bytes or count |
 | <code>read_some</code> | First available data | Empty slice or zero | Returns bytes or count immediately |
-| <code>read_up_to</code> | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |</p>
-<p>An expired <code>deadline.remaining</code> raises
+| <code>read_up_to</code> | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |
+| <code>read_bytes</code> | Complete number or timeout | Raises | Raises with received prefix |
+| <code>read_fully</code> | Full request or timeout | Raises | Raises with progress |
+| <code>read_fully?</code> | Full request or timeout | <code>nil</code> | Raises with progress |</p>
+<p>These read timeouts raise <code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code> where indicated.
+An expired <code>deadline.remaining</code> raises
 <code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> before the read starts.</p>
+<p>If the port might be busy or the device might not reply, use the optional
+forms. Neither retries, and both raise on a partial transfer:</p>
+<pre><code class="language-crystal"><span class="k">if</span> port.write_fully?(<span class="s">&quot;PING&quot;</span>, timeout: <span class="n">100</span>.milliseconds)
+  <span class="k">if</span> reply <span class="o">=</span> port.read_fully?(<span class="n">4</span>, timeout: <span class="n">1</span>.second)
+    <span class="t">STDOUT</span>.write(reply)
+  <span class="k">end</span>
+<span class="k">end</span></code></pre>
 <p><code>write_up_to</code> waits for the OS to accept all bytes or a timeout.
 <code>write_nonblock</code> returns immediately. Both return the accepted byte count.
-A full output buffer returns zero from <code>write_nonblock</code>. Check for partial transfers. Use <code>bytes_available</code> and <code>bytes_to_write</code> to
+A full output buffer returns <code>0</code> from <code>write_nonblock</code> (<code>false</code> from
+<code>write_byte_nonblock</code>), including on POSIX with libserialport 0.1.1.
+Check for partial transfers. Use <code>bytes_available</code> and <code>bytes_to_write</code> to
 inspect the input and output queue sizes.</p>
+<p>For exact transfers, <code>port.read_fully(16)</code> returns 16 bytes, while
+<code>port.read_fully(buffer)</code> and <code>port.write_fully(data)</code> return the full byte
+count on success. Each makes at most one blocking call.
+A short transfer raises without retrying. Rescue <code><a href="SerialPort/TransferFailure.html">SerialPort::TransferFailure</a></code>
+to inspect progress for both timeouts and incomplete indefinite transfers.
+Use <code>error.read?</code> or <code>error.write?</code> to identify the operation. <code>transferred</code>,
+<code>expected</code> and <code>remaining</code> count bytes, not characters. Received bytes remain in the
+buffer, and writes may have partially succeeded. When the port owns the
+destination (allocating or typed reads), <code>error.partial</code>
+contains just the received bytes. It is empty if nothing arrived, including
+on a single-byte timeout. For writes and reads into caller-provided buffers,
+it is <code>nil</code>. Use <code>error.progress?</code> to check whether any bytes were transferred.</p>
+<p>Use a byte slice, not a character index, to identify the unaccepted suffix
+of a timed-out write. A timeout can occur in the middle of a UTF-8 character:</p>
+<pre><code class="language-crystal">payload <span class="o">=</span> <span class="s">&quot;café&quot;</span>.to_slice
+<span class="k">begin</span>
+  port.write_fully(payload, timeout: <span class="n">1</span>.second)
+<span class="k">rescue</span> error : <span class="t">SerialPort</span><span class="t">::</span><span class="t">TransferTimeoutError</span>
+  remaining <span class="o">=</span> payload[error.transferred..]
+  <span class="t">Log</span>.warn { <span class="s">&quot;Accepted </span><span class="i">#{</span>error.transferred<span class="i">}</span><span class="s"> bytes; </span><span class="i">#{</span>remaining.size<span class="i">}</span><span class="s"> remain&quot;</span> }
+  raise error
+<span class="k">end</span></code></pre>
+<p>Accepted bytes may already have been transmitted. Resending the entire
+payload can duplicate data. Retry only if the protocol permits it, and
+choose a new timeout or use the time left before your original deadline.</p>
 <p>Call <code>port.drain</code> to wait for physical transmission. It has no timeout and
 does not confirm receipt. <strong><code>discard</code> drops queued data.</strong> Explicitly select
-<code>port.discard(:input)</code>, <code>port.discard(:output)</code> or <code>port.discard(:both)</code>.</p>
-<p>Zero-length transfers have no data to move, so they skip I/O and do not
+<code>port.discard(:input)</code>, <code>port.discard(:output)</code> or <code>port.discard(:both)</code>.
+Zero-length transfers have no data to move, so they skip I/O and do not
 require an open port. Explicit timeouts are still validated first.
 Configuration changes always check that the connection is open and permits
 configuration, even when there is nothing to write.</p>
 <p>| Request on a closed port | Result |
 | --- | --- |
-| <code>read_up_to(0)</code>, <code>read_available(max: 0)</code> | Empty slice |
-| <code>read_nonblock(Bytes.empty)</code>, <code>write_up_to(&quot;&quot;)</code> | <code>0</code> |
+| <code>read_fully(0)</code>, <code>read_available(max: 0)</code> | Empty slice |
+| <code>read_nonblock(Bytes.empty)</code>, <code>write_fully(&quot;&quot;)</code> | <code>0</code> |
+| <code>read_fully?(0)</code> | Empty slice |
+| <code>read_fully?(Bytes.empty)</code> | <code>0</code> |
+| <code>write_fully?(&quot;&quot;)</code> | <code>true</code> |
+| <code>read_fully(0, Time::Span::ZERO)</code> | <code>ArgumentError</code> |
 | <code>apply_config(empty_config)</code>, <code>update_config</code>, <code>configure</code> | <code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> |</p>
 <p>Blocking reads and writes take a <code>Time::Span?</code> timeout. Omitting it or
 passing <code>nil</code> waits indefinitely.
@@ -685,15 +781,107 @@ Windows and identical elsewhere. For example, cap a long wait with
 raise <code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code>; use nonblocking I/O instead.</p>
 <p>Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.</p>
-<p>Allocating reads accept any integer width for byte counts and for
-<code>read_available(max:)</code>. Values outside <code>0..Int32::MAX</code> raise <code>ArgumentError</code>.
-Use a smaller protocol-specific limit before allocating from a wire length.</p>
-<h3><a id="sharing-a-deadline" class="anchor" href="#sharing-a-deadline">
+<h3><a id="binary-protocols" class="anchor" href="#binary-protocols">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Sharing a deadline</h3>
-<p>Use <code>SerialPort::Deadline.new(1.second)</code> and pass <code>deadline.remaining</code> to each transfer for one monotonic budget. Never pass <code>remaining?</code> directly as a timeout because its expiration result, <code>nil</code>, requests an indefinite wait.</p>
+</a>Binary protocols</h3>
+<p><code>read_bytes</code> and <code>write_bytes</code> transfer one fixed-width number exactly. Both
+require an explicit <code>IO::ByteFormat</code>. Supported types are signed and unsigned
+8-, 16-, 32-, 64- and 128-bit integers, plus <code>Float32</code> and <code>Float64</code>.
+The type of the value determines the number of bytes written. Unsuffixed
+<code>1</code> is an <code>Int32</code> and <code>1.0</code> is a <code>Float64</code>. Match the suffix to the protocol:</p>
+<pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">BigEndian</span>
+port.write_bytes(<span class="n">1</span>, format)       <span class="c"># 4 bytes</span>
+port.write_bytes(<span class="n">1_u8</span>, format)    <span class="c"># 1 byte</span>
+port.write_bytes(<span class="n">1_u16</span>, format)   <span class="c"># 2 bytes</span>
+port.write_bytes(<span class="n">1.0</span>, format)     <span class="c"># 8 bytes</span>
+port.write_bytes(<span class="n">1.0_f32</span>, format) <span class="c"># 4 bytes</span></code></pre>
+<p>Allocating reads accept any integer width for byte counts and for
+<code>read_available(max:)</code>. Values outside <code>0..Int32::MAX</code> raise <code>ArgumentError</code>.
+Use a smaller protocol-specific limit before allocating from a wire length.</p>
+<p>For example, suppose a device accepts a one-byte command followed by a
+little-endian 16-bit record ID. Its reply starts with a little-endian 32-bit
+payload length. Check that length before allocating the payload:</p>
+<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(<span class="s">&quot;/dev/ttyUSB0&quot;</span>) <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
+  port.configure(baud_rate: <span class="n">115200</span>, data_bits: <span class="n">8</span>, parity: <span class="n">:none</span>,
+    stop_bits: <span class="n">1</span>, flow_control: <span class="n">:none</span>)
+
+  format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
+  port.write_byte(<span class="n">0x01_u8</span>, timeout: <span class="n">1</span>.second)
+  port.write_bytes(<span class="n">42_u16</span>, format, timeout: <span class="n">1</span>.second)
+
+  length <span class="o">=</span> port.read_bytes(<span class="t">UInt32</span>, format, timeout: <span class="n">1</span>.second)
+  raise <span class="s">&quot;Unexpected frame size: </span><span class="i">#{</span>length<span class="i">}</span><span class="s">&quot;</span> <span class="k">if</span> length <span class="o">&gt;</span> <span class="n">4096</span>
+  payload <span class="o">=</span> port.read_fully(length, timeout: <span class="n">1</span>.second)
+  <span class="t">STDOUT</span>.write(payload)
+<span class="k">end</span></code></pre>
+<p>Each transfer has its own one-second timeout, not a shared deadline for
+the exchange. A short typed read raises before decoding. Its <code>partial</code>
+contains the bytes received in wire order, not a decoded number.</p>
+<p>If a missing reply is expected, use <code>read_bytes?</code>. It returns <code>nil</code> only
+when a finite timeout expires <strong>before the first byte</strong>. For a two-byte
+value, receiving just one byte still raises <code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code>
+with that byte in <code>partial</code>. A short indefinite read raises
+<code><a href="SerialPort/IncompleteTransferError.html">SerialPort::IncompleteTransferError</a></code>, and native errors still propagate.</p>
+<pre><code class="language-crystal"><span class="k">if</span> id <span class="o">=</span> port.read_bytes?(<span class="t">UInt16</span>, <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>, timeout: <span class="n">500</span>.milliseconds)
+  puts <span class="s">&quot;Received record </span><span class="i">#{</span>id<span class="i">}</span><span class="s">&quot;</span>
+<span class="k">end</span></code></pre>
+<h4><a id="structured-packets" class="anchor" href="#structured-packets">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Structured packets</h4>
+<p>Use <code>IO::Memory</code> to encode several fields before sending them. This gives
+the entire packet one write timeout and one byte count on failure. In this
+example the reply is a fixed six-byte record: a 16-bit ID and a 32-bit float.</p>
+<pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
+packet <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">Memory</span>.new
+packet.write_byte(<span class="n">0x02_u8</span>)
+packet.write_bytes(<span class="n">42_u16</span>, format)
+packet.write_bytes(<span class="n">1.25_f32</span>, format)
+port.write_fully(packet.to_slice, timeout: <span class="n">1</span>.second)
+
+response <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">Memory</span>.new(port.read_fully(<span class="n">6</span>, timeout: <span class="n">1</span>.second))
+id <span class="o">=</span> response.read_bytes(<span class="t">UInt16</span>, format)
+value <span class="o">=</span> response.read_bytes(<span class="t">Float32</span>, format)</code></pre>
+<p>A single write does not guarantee atomic delivery. The receiver still
+needs to identify packet boundaries according to the protocol.</p>
+<h4><a id="sharing-a-deadline" class="anchor" href="#sharing-a-deadline">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Sharing a deadline</h4>
+<p>Use <code><a href="SerialPort/Deadline.html">SerialPort::Deadline</a></code> to share a positive time budget across transfers.
+It measures elapsed time with a monotonic clock. Read <code>remaining</code> before
+each operation to get a positive <code>Time::Span</code> or raise
+<code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> before starting I/O. Pass a positive
+<code>max:</code> to limit an individual operation without extending the shared budget.
+Both <code>remaining</code> and <code>remaining?</code> accept <code>max: nil</code> for no additional limit.
+The shared deadline still applies. Here the length field has a 100 ms limit
+within the one-second exchange:</p>
+<pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
+deadline <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Deadline</span>.new(<span class="n">1</span>.second)
+
+port.write_byte(<span class="n">0x01_u8</span>, timeout: deadline.remaining)
+port.write_bytes(<span class="n">42_u16</span>, format, timeout: deadline.remaining)
+length <span class="o">=</span> port.read_bytes(<span class="t">UInt32</span>, format, timeout: deadline.remaining(max: <span class="n">100</span>.milliseconds))
+raise <span class="s">&quot;Unexpected frame size: </span><span class="i">#{</span>length<span class="i">}</span><span class="s">&quot;</span> <span class="k">if</span> length <span class="o">&gt;</span> <span class="n">4096</span>
+payload <span class="o">=</span> port.read_fully(length, timeout: deadline.remaining)</code></pre>
+<p><code>duration</code> reports the original budget. <code>elapsed</code> keeps increasing after
+expiration. Inspecting a deadline shows the budget and either the remaining
+time or <code>expired=true</code>.</p>
+<p>To skip an operation when the budget has run out, check the result of
+<code>remaining?</code> first. Like <code>remaining</code>, it accepts a positive <code>max:</code> limit:</p>
+<pre><code class="language-crystal"><span class="k">if</span> timeout <span class="o">=</span> deadline.remaining?(max: <span class="n">100</span>.milliseconds)
+  port.read_byte?(timeout: timeout)
+<span class="k">end</span></code></pre>
+<p><strong>Never pass <code>remaining?</code> directly as a timeout:</strong> it returns <code>nil</code> on
+expiration, which requests an indefinite wait.</p>
+<p>Each operation still enforces its native timeout range. A deadline is not
+a hard real-time limit: timeouts round up to milliseconds and scheduling
+can delay completion. Rescue <code>IO::TimeoutError</code> to handle both deadline
+expiration and transfer timeouts.</p>
 <h3><a id="ownership-and-concurrency" class="anchor" href="#ownership-and-concurrency">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -736,13 +924,21 @@ read. Copy just the received bytes if you need to keep them independently.</p>
     <use href="#octicon-link"/>
   </svg>
 </a>Errors</h3>
-<p>Rescue <code><a href="SerialPort/Failure.html">SerialPort::Failure</a></code> to handle port errors and expired deadlines without catching unrelated I/O or argument errors.</p>
+<p>Rescue <code><a href="SerialPort/Failure.html">SerialPort::Failure</a></code> to handle port errors, short exact transfers
+and expired deadlines without catching unrelated I/O or argument errors.</p>
 <ul>
 <li>Rescue <code>::ArgumentError</code> for invalid wrapper inputs such as a nonpositive
 timeout, a read-only destination or an invalid buffer selection.</li>
 <li>Rescue <code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> (an <code>IO::TimeoutError</code>) when the
 shared budget expires before the next operation. Its <code>duration</code> and <code>elapsed</code>
 are fixed at the time expiration was detected. It carries no transfer progress.</li>
+<li>Rescue <code><a href="SerialPort/TransferFailure.html">SerialPort::TransferFailure</a></code> for short exact transfers:
+<ul>
+<li><code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code> (an <code>IO::TimeoutError</code>) for a timeout.</li>
+<li><code><a href="SerialPort/IncompleteTransferError.html">SerialPort::IncompleteTransferError</a></code> (an <code>IO::Error</code>) for an unexpected
+short count without a timeout.</li>
+</ul>
+</li>
 <li>Rescue <code><a href="SerialPort/Error.html">SerialPort::Error</a></code> for port state and native errors, or a specific subclass:
 <ul>
 <li><code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code> for a scoped open on an open port or

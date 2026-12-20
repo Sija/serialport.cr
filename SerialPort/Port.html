@@ -122,6 +122,11 @@
       
     </li>
   
+  <li class=" " data-id="serialport/SerialPort/IncompleteTransferError" data-name="serialport::incompletetransfererror">
+      <a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a>
+      
+    </li>
+  
   <li class=" " data-id="serialport/SerialPort/InvalidArgumentError" data-name="serialport::invalidargumenterror">
       <a href="../SerialPort/InvalidArgumentError.html">InvalidArgumentError</a>
       
@@ -194,6 +199,26 @@
   
   <li class=" " data-id="serialport/SerialPort/Signal" data-name="serialport::signal">
       <a href="../SerialPort/Signal.html">Signal</a>
+      
+    </li>
+  
+  <li class="parent " data-id="serialport/SerialPort/TransferFailure" data-name="serialport::transferfailure">
+      <a href="../SerialPort/TransferFailure.html">TransferFailure</a>
+      
+        <ul>
+  
+  <li class=" " data-id="serialport/SerialPort/TransferFailure/Operation" data-name="serialport::transferfailure::operation">
+      <a href="../SerialPort/TransferFailure/Operation.html">Operation</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="serialport/SerialPort/TransferTimeoutError" data-name="serialport::transfertimeouterror">
+      <a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a>
       
     </li>
   
@@ -302,57 +327,71 @@
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L5" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L5" target="_blank">
         serialport/port.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/config.cr#L4" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L2" target="_blank">
+        serialport/port/binary.cr
+      </a>
+    
+    <br/>
+  
+    
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/config.cr#L4" target="_blank">
         serialport/port/config.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/config_keywords.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/config_keywords.cr#L2" target="_blank">
         serialport/port/config_keywords.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L4" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L4" target="_blank">
         serialport/port/configuration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L6" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L6" target="_blank">
         serialport/port/data.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L2" target="_blank">
         serialport/port/enumeration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L2" target="_blank">
         serialport/port/handling.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/signals.cr#L2" target="_blank">
         serialport/port/signals.cr
+      </a>
+    
+    <br/>
+  
+    
+      <a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L2" target="_blank">
+        serialport/port/transfers.cr
       </a>
     
     <br/>
@@ -733,9 +772,240 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#read_byte%28timeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt8-instance-method" class="signature"><strong>#read_byte</strong>(timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt8</a>
+        
+          <div class="summary"><p>Reads one byte, raising <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code> on timeout.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_byte%3F%28timeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt8%7CNil-instance-method" class="signature"><strong>#read_byte?</strong>(timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt8 | Nil</a>
+        
+          <div class="summary"><p>Reads one byte, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_byte_nonblock%3AUInt8%7CNil-instance-method" class="signature"><strong>#read_byte_nonblock</strong> : UInt8 | Nil</a>
+        
+          <div class="summary"><p>Reads one byte immediately, or returns nil when none is available.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AInt8.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt8-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">Int8</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int8</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AUInt8.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt8-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">UInt8</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt8</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AInt16.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt16-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">Int16</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int16</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AUInt16.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt16-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">UInt16</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt16</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AInt32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">Int32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AUInt32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt32-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">UInt32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt32</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AInt64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt64-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">Int64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int64</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AUInt64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt64-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">UInt64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt64</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AInt128.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt128-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">Int128</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int128</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AUInt128.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt128-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">UInt128</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt128</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AFloat32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AFloat32-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">Float32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Float32</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%28type%3AFloat64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AFloat64-instance-method" class="signature"><strong>#read_bytes</strong>(type : <span class="t">Float64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Float64</a>
+        
+          <div class="summary"><p>Reads one fixed-width number in the specified byte order.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AInt8.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt8%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">Int8</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int8 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AUInt8.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt8%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">UInt8</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt8 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AInt16.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt16%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">Int16</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int16 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AUInt16.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt16%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">UInt16</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt16 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AInt32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">Int32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AUInt32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt32%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">UInt32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt32 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AInt64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt64%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">Int64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int64 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AUInt64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt64%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">UInt64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt64 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AInt128.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt128%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">Int128</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int128 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AUInt128.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt128%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">UInt128</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt128 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AFloat32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AFloat32%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">Float32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Float32 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_bytes%3F%28type%3AFloat64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AFloat64%7CNil-instance-method" class="signature"><strong>#read_bytes?</strong>(type : <span class="t">Float64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Float64 | Nil</a>
+        
+          <div class="summary"><p>Reads one fixed-width number, returning nil if a finite timeout expires without data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#read_config%3AConfig-instance-method" class="signature"><strong>#read_config</strong> : Config</a>
         
           <div class="summary"><p>A fresh snapshot.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_fully%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method" class="signature"><strong>#read_fully</strong>(count : Int32, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes</a>
+        
+          <div class="summary"><p>Blocks until <em>count</em> bytes are received or the timeout expires.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_fully%28count%3AInt%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method" class="signature"><strong>#read_fully</strong>(count : Int, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes</a>
+        
+          <div class="summary"><p>Like the Int32 overload, accepting any integer count representable as a nonnegative Int32.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_fully%28buffer%3ABytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method" class="signature"><strong>#read_fully</strong>(buffer : Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32</a>
+        
+          <div class="summary"><p>Blocks until <em>buffer</em> is full or the timeout expires.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_fully%3F%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes%7CNil-instance-method" class="signature"><strong>#read_fully?</strong>(count : Int32, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes | Nil</a>
+        
+          <div class="summary"><p>Reads exactly <em>count</em> bytes, returning nil only if a finite timeout expires without receiving any data.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_fully%3F%28count%3AInt%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes%7CNil-instance-method" class="signature"><strong>#read_fully?</strong>(count : Int, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes | Nil</a>
+        
+          <div class="summary"><p>Like the Int32 overload, accepting any integer count representable as a nonnegative Int32.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_fully%3F%28buffer%3ABytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32%7CNil-instance-method" class="signature"><strong>#read_fully?</strong>(buffer : Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32 | Nil</a>
+        
+          <div class="summary"><p>Fills <em>buffer</em> and returns its size (including zero for an empty buffer).</p></div>
         
       </li>
     
@@ -978,6 +1248,209 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#write_byte%28byte%3AUInt8%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_byte</strong>(byte : UInt8, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Writes one byte, raising <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code> on timeout.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_byte%3F%28byte%3AUInt8%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_byte?</strong>(byte : UInt8, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Writes one byte, returning false if a finite timeout expires without accepting it.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_byte_nonblock%28byte%3AUInt8%29%3ABool-instance-method" class="signature"><strong>#write_byte_nonblock</strong>(byte : UInt8) : Bool</a>
+        
+          <div class="summary"><p>Attempts to write one byte immediately.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AInt8%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : Int8, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AUInt8%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : UInt8, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AInt16%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : Int16, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AUInt16%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : UInt16, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AInt32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : Int32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AUInt32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : UInt32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AInt64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : Int64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AUInt64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : UInt64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AInt128%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : Int128, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AUInt128%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : UInt128, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AFloat32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : Float32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%28value%3AFloat64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#write_bytes</strong>(value : Float64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
+        
+          <div class="summary"><p>Encodes one fixed-width number in the specified byte order and writes all its bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AInt8%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : Int8, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AUInt8%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : UInt8, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AInt16%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : Int16, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AUInt16%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : UInt16, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AInt32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : Int32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AUInt32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : UInt32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AInt64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : Int64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AUInt64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : UInt64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AInt128%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : Int128, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AUInt128%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : UInt128, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AFloat32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : Float32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_bytes%3F%28value%3AFloat64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_bytes?</strong>(value : Float64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Encodes and writes one fixed-width number.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_fully%28data%3AString%7CBytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method" class="signature"><strong>#write_fully</strong>(data : String | Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32</a>
+        
+          <div class="summary"><p>Blocks until all bytes are accepted or the timeout expires.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_fully%3F%28data%3AString%7CBytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method" class="signature"><strong>#write_fully?</strong>(data : String | Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool</a>
+        
+          <div class="summary"><p>Returns true if all bytes are accepted, including empty input.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#write_nonblock%28data%3AString%7CBytes%29%3AInt32-instance-method" class="signature"><strong>#write_nonblock</strong>(data : String | Bytes) : Int32</a>
         
           <div class="summary"><p>Returns the number of bytes accepted without waiting for space.</p></div>
@@ -1072,7 +1545,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1093,7 +1566,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L105" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1114,7 +1587,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1147,7 +1620,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1168,7 +1641,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1190,7 +1663,7 @@ descriptors. The strings remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1211,7 +1684,7 @@ descriptors. The strings remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1233,7 +1706,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1254,7 +1727,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1275,7 +1748,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1297,7 +1770,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L10" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L10" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1318,7 +1791,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1353,7 +1826,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L25" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L25" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1374,7 +1847,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1395,7 +1868,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1417,7 +1890,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1438,7 +1911,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L190" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L190" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1459,7 +1932,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L196" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L196" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1480,7 +1953,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L147" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L147" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1501,7 +1974,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1524,7 +1997,7 @@ requires the individual handshake settings to be unspecified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1546,7 +2019,7 @@ Applies the edited settings only if the block completes normally.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L40" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L40" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1569,7 +2042,7 @@ without a <em>flow_control</em> preset skips both the read and the write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L90" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L90" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1591,7 +2064,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L82" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L82" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1612,7 +2085,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1633,7 +2106,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1654,7 +2127,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L43" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L43" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1675,7 +2148,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L202" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L202" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1696,7 +2169,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L209" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L209" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1717,7 +2190,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1738,7 +2211,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1759,7 +2232,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L88" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/enumeration.cr#L88" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1781,7 +2254,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1802,7 +2275,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L162" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L162" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1823,7 +2296,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L105" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1845,7 +2318,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L119" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L119" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1866,7 +2339,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1887,7 +2360,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L25" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L25" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1908,7 +2381,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1930,7 +2403,7 @@ leaving the current mode unchanged even if <em>mode</em> differs.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1952,7 +2425,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L114" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L114" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1973,7 +2446,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L40" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L40" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1994,7 +2467,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2017,7 +2490,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2040,7 +2513,7 @@ limit the allocation, or zero to return an empty slice without I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L150" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L150" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2062,7 +2535,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L163" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L163" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2085,7 +2558,611 @@ smaller, and returns the actual number of bytes read. An empty buffer skips I/O.
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L170" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L170" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_byte(timeout:Time::Span|Nil=nil):UInt8-instance-method">
+      <div class="signature">
+        
+        def <strong>read_byte</strong>(timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt8
+
+        <a class="method-permalink" href="#read_byte%28timeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt8-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one byte, raising <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code> on timeout.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L48" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_byte?(timeout:Time::Span|Nil=nil):UInt8|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_byte?</strong>(timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt8 | Nil
+
+        <a class="method-permalink" href="#read_byte%3F%28timeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt8%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one byte, returning nil if a finite timeout expires without data.
+An unexpected short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L54" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_byte_nonblock:UInt8|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_byte_nonblock</strong> : UInt8 | Nil
+
+        <a class="method-permalink" href="#read_byte_nonblock%3AUInt8%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one byte immediately, or returns nil when none is available.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L59" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:Int8.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int8-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">Int8</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int8
+
+        <a class="method-permalink" href="#read_bytes%28type%3AInt8.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt8-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:UInt8.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt8-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">UInt8</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt8
+
+        <a class="method-permalink" href="#read_bytes%28type%3AUInt8.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt8-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:Int16.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int16-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">Int16</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int16
+
+        <a class="method-permalink" href="#read_bytes%28type%3AInt16.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt16-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:UInt16.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt16-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">UInt16</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt16
+
+        <a class="method-permalink" href="#read_bytes%28type%3AUInt16.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt16-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:Int32.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">Int32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32
+
+        <a class="method-permalink" href="#read_bytes%28type%3AInt32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:UInt32.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">UInt32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt32
+
+        <a class="method-permalink" href="#read_bytes%28type%3AUInt32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:Int64.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int64-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">Int64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int64
+
+        <a class="method-permalink" href="#read_bytes%28type%3AInt64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt64-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:UInt64.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt64-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">UInt64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt64
+
+        <a class="method-permalink" href="#read_bytes%28type%3AUInt64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt64-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:Int128.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int128-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">Int128</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int128
+
+        <a class="method-permalink" href="#read_bytes%28type%3AInt128.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt128-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:UInt128.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt128-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">UInt128</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt128
+
+        <a class="method-permalink" href="#read_bytes%28type%3AUInt128.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt128-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:Float32.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Float32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">Float32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Float32
+
+        <a class="method-permalink" href="#read_bytes%28type%3AFloat32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AFloat32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes(type:Float64.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Float64-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes</strong>(type : <span class="t">Float64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Float64
+
+        <a class="method-permalink" href="#read_bytes%28type%3AFloat64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AFloat64-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number in the specified byte order. A short read
+raises a transfer failure with the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:Int8.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int8|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">Int8</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int8 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AInt8.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt8%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:UInt8.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt8|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">UInt8</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt8 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AUInt8.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt8%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:Int16.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int16|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">Int16</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int16 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AInt16.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt16%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:UInt16.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt16|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">UInt16</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt16 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AUInt16.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt16%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:Int32.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int32|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">Int32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AInt32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:UInt32.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt32|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">UInt32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt32 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AUInt32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt32%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:Int64.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int64|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">Int64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int64 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AInt64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt64%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:UInt64.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt64|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">UInt64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt64 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AUInt64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt64%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:Int128.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Int128|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">Int128</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int128 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AInt128.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt128%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:UInt128.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):UInt128|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">UInt128</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : UInt128 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AUInt128.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AUInt128%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:Float32.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Float32|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">Float32</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Float32 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AFloat32.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AFloat32%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_bytes?(type:Float64.class,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Float64|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_bytes?</strong>(type : <span class="t">Float64</span>.<span class="k">class</span>, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Float64 | Nil
+
+        <a class="method-permalink" href="#read_bytes%3F%28type%3AFloat64.class%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AFloat64%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads one fixed-width number, returning nil if a finite timeout expires
+without data. Partial input raises a transfer failure with the received
+prefix in <code>partial</code>. A short indefinite read raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2106,7 +3183,145 @@ smaller, and returns the actual number of bytes read. An empty buffer skips I/O.
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L8" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L8" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_fully(count:Int32,timeout:Time::Span|Nil=nil):Bytes-instance-method">
+      <div class="signature">
+        
+        def <strong>read_fully</strong>(count : Int32, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes
+
+        <a class="method-permalink" href="#read_fully%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Blocks until <em>count</em> bytes are received or the timeout expires. A timeout
+raises <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code> with the received bytes in its <code>partial</code>
+property.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L6" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_fully(count:Int,timeout:Time::Span|Nil=nil):Bytes-instance-method">
+      <div class="signature">
+        
+        def <strong>read_fully</strong>(count : Int, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes
+
+        <a class="method-permalink" href="#read_fully%28count%3AInt%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Like the Int32 overload, accepting any integer count representable as a
+nonnegative Int32.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L24" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_fully(buffer:Bytes,timeout:Time::Span|Nil=nil):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_fully</strong>(buffer : Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32
+
+        <a class="method-permalink" href="#read_fully%28buffer%3ABytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Blocks until <em>buffer</em> is full or the timeout expires. A timeout raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>; bytes already received remain in <em>buffer</em>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L38" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_fully?(count:Int32,timeout:Time::Span|Nil=nil):Bytes|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_fully?</strong>(count : Int32, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes | Nil
+
+        <a class="method-permalink" href="#read_fully%3F%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads exactly <em>count</em> bytes, returning nil only if a finite timeout
+expires without receiving any data. Returns an empty slice for a
+zero-length request. Partial reads raise <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and
+short indefinite reads raise <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Both retain
+the received prefix in <code>partial</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L15" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_fully?(count:Int,timeout:Time::Span|Nil=nil):Bytes|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_fully?</strong>(count : Int, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes | Nil
+
+        <a class="method-permalink" href="#read_fully%3F%28count%3AInt%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Like the Int32 overload, accepting any integer count representable as a
+nonnegative Int32.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L31" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_fully?(buffer:Bytes,timeout:Time::Span|Nil=nil):Int32|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>read_fully?</strong>(buffer : Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32 | Nil
+
+        <a class="method-permalink" href="#read_fully%3F%28buffer%3ABytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Fills <em>buffer</em> and returns its size (including zero for an empty buffer).
+Returns nil only if a finite timeout expires without receiving any bytes.
+Partial reads raise <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and short indefinite reads
+raise <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Bytes already received remain in <em>buffer</em>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L46" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2128,7 +3343,7 @@ when nothing is ready. A writable buffer receives the bytes in place.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2150,7 +3365,7 @@ when nothing is ready. A writable buffer receives the bytes in place.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2172,7 +3387,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L106" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L106" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2195,7 +3410,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2218,7 +3433,7 @@ Returns the bytes read, or their count when given a writable buffer.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2241,7 +3456,7 @@ Returns the bytes read, or their count when given a writable buffer.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2263,7 +3478,7 @@ nonnegative Int32.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L99" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L99" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2286,7 +3501,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2302,14 +3517,14 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
         <div class="doc">
           
           <p>Waits for the full request, unlike <code><a href="../SerialPort/Port.html#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">#read_some</a></code>. On timeout returns
-the partial result.
+the partial result rather than raising like <code><a href="../SerialPort/Port.html#read_fully%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method">#read_fully</a></code>.
 Returns the bytes read, or their count when given a writable buffer.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2325,14 +3540,14 @@ Returns the bytes read, or their count when given a writable buffer.</p>
         <div class="doc">
           
           <p>Waits for the full request, unlike <code><a href="../SerialPort/Port.html#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">#read_some</a></code>. On timeout returns
-the partial result.
+the partial result rather than raising like <code><a href="../SerialPort/Port.html#read_fully%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method">#read_fully</a></code>.
 Returns the bytes read, or their count when given a writable buffer.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2354,7 +3569,7 @@ nonnegative Int32. Invalid timeouts take precedence over invalid counts.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L92" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L92" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2377,7 +3592,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2398,7 +3613,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L28" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2419,7 +3634,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2440,7 +3655,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L50" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L50" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2461,7 +3676,7 @@ buffer if the received bytes must be retained. Returns the byte count.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2483,7 +3698,7 @@ The caller must serialize access to the port while sleeping.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2504,7 +3719,7 @@ The caller must serialize access to the port while sleeping.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2526,7 +3741,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2547,7 +3762,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2568,7 +3783,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2589,7 +3804,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L22" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L22" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2610,7 +3825,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2634,7 +3849,7 @@ on the existing RTS and DTR settings.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L72" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L72" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2656,7 +3871,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L134" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L134" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2677,7 +3892,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L73" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L73" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2698,7 +3913,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L53" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L53" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2719,7 +3934,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L85" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L85" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2740,7 +3955,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L90" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L90" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2761,7 +3976,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L95" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port.cr#L95" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2783,7 +3998,7 @@ Releases only the original connection's break, even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2807,7 +4022,7 @@ handshake fields specified in <em>settings</em>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L113" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L113" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2831,7 +4046,7 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L104" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L104" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2852,7 +4067,672 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/handling.cr#L33" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_byte(byte:UInt8,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_byte</strong>(byte : UInt8, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_byte%28byte%3AUInt8%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Writes one byte, raising <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code> on timeout.
+Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L66" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_byte?(byte:UInt8,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_byte?</strong>(byte : UInt8, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_byte%3F%28byte%3AUInt8%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Writes one byte, returning false if a finite timeout expires without
+accepting it. A short indefinite write raises <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>.
+Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L73" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_byte_nonblock(byte:UInt8):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_byte_nonblock</strong>(byte : UInt8) : Bool
+
+        <a class="method-permalink" href="#write_byte_nonblock%28byte%3AUInt8%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Attempts to write one byte immediately. Returns true if it was accepted,
+false if no output space was available.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L79" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:Int8,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : Int8, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AInt8%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:UInt8,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : UInt8, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AUInt8%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:Int16,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : Int16, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AInt16%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:UInt16,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : UInt16, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AUInt16%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:Int32,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : Int32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AInt32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:UInt32,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : UInt32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AUInt32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:Int64,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : Int64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AInt64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:UInt64,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : UInt64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AUInt64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:Int128,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : Int128, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AInt128%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:UInt128,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : UInt128, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AUInt128%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:Float32,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : Float32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AFloat32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes(value:Float64,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes</strong>(value : Float64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil
+
+        <a class="method-permalink" href="#write_bytes%28value%3AFloat64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes one fixed-width number in the specified byte order and writes
+all its bytes. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:Int8,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : Int8, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AInt8%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:UInt8,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : UInt8, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AUInt8%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:Int16,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : Int16, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AInt16%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:UInt16,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : UInt16, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AUInt16%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:Int32,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : Int32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AInt32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:UInt32,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : UInt32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AUInt32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:Int64,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : Int64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AInt64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:UInt64,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : UInt64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AUInt64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:Int128,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : Int128, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AInt128%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:UInt128,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : UInt128, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AUInt128%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:Float32,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : Float32, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AFloat32%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_bytes?(value:Float64,format:IO::ByteFormat,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_bytes?</strong>(value : Float64, format : IO::ByteFormat, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_bytes%3F%28value%3AFloat64%2Cformat%3AIO%3A%3AByteFormat%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Encodes and writes one fixed-width number. Returns false only if a finite
+timeout expires before any bytes are accepted. A partial write raises
+<code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and a short indefinite write raises
+<code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/binary.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_fully(data:String|Bytes,timeout:Time::Span|Nil=nil):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>write_fully</strong>(data : String | Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32
+
+        <a class="method-permalink" href="#write_fully%28data%3AString%7CBytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Blocks until all bytes are accepted or the timeout expires. A timeout
+raises <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L52" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_fully?(data:String|Bytes,timeout:Time::Span|Nil=nil):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>write_fully?</strong>(data : String | Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bool
+
+        <a class="method-permalink" href="#write_fully%3F%28data%3AString%7CBytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns true if all bytes are accepted, including empty input. Returns
+false only if a finite timeout expires without accepting any bytes.
+Partial writes raise <code><a href="../SerialPort/TransferTimeoutError.html">TransferTimeoutError</a></code>, and short indefinite writes
+raise <code><a href="../SerialPort/IncompleteTransferError.html">IncompleteTransferError</a></code>. Use <code><a href="../SerialPort/Port.html#drain%3ANil-instance-method">#drain</a></code> to wait for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/transfers.cr#L63" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2873,7 +4753,7 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L132" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L132" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2894,7 +4774,7 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L123" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/data.cr#L123" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2915,7 +4795,7 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/39e8a1a/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
