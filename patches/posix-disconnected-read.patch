@@ -1,0 +1,45 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -1062,6 +1062,16 @@
+ }
+ #endif
+ 
++#ifndef _WIN32
++/* With VMIN=VTIME=0, a zero-byte read does not by itself mean EOF.
++ * A hangup, however, remains readable and must not be retried forever. */
++static bool read_hung_up(struct sp_port *port)
++{
++	struct pollfd pfd = { port->fd, POLLIN, 0 };
++	return poll(&pfd, 1, 0) > 0 && (pfd.revents & POLLHUP);
++}
++#endif
++
+ SP_API enum sp_return sp_blocking_read(struct sp_port *port, void *buf,
+                                        size_t count, unsigned int timeout_ms)
+ {
+@@ -1163,6 +1173,14 @@
+ 				RETURN_FAIL("read() failed");
+ 		}
+ 
++		if (result == 0 && read_hung_up(port)) {
++			/* Preserve any bytes already received before the hangup. */
++			if (bytes_read > 0)
++				RETURN_INT(bytes_read);
++			errno = EIO;
++			RETURN_FAIL("Port hung up");
++		}
++
+ 		bytes_read += result;
+ 		ptr += result;
+ 	}
+@@ -1283,5 +1301,10 @@
+ 				RETURN_FAIL("read() failed");
+ 		}
+ 
++		if (result == 0 && read_hung_up(port)) {
++			errno = EIO;
++			RETURN_FAIL("Port hung up");
++		}
++
+ 		bytes_read = result;
+ 	}
