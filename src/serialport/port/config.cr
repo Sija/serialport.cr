@@ -1,0 +1,247 @@
+require "./config_keywords"
+
+module SerialPort
+  class Port
+    include ConfigKeywords
+
+    # An independent configuration. Only specified settings are applied to a port.
+    class Config
+      include ConfigKeywords
+
+      @ptr : LibSerialPort::PortConfig*
+
+      # :nodoc:
+      FIELDS = {
+        baud_rate: {type: Int32, unset: -1},
+        data_bits: {type: Int32, unset: -1},
+        parity:    {type: Parity, unset: Parity::Invalid},
+        stop_bits: {type: Int32, unset: -1},
+        rts:       {type: RTS, unset: RTS::Invalid, handshake: true},
+        cts:       {type: CTS, unset: CTS::Invalid, handshake: true},
+        dtr:       {type: DTR, unset: DTR::Invalid, handshake: true},
+        dsr:       {type: DSR, unset: DSR::Invalid, handshake: true},
+        xon_xoff:  {type: XonXoff, unset: XonXoff::Invalid, handshake: true},
+      }
+
+      private def allocate_config : LibSerialPort::PortConfig*
+        SerialPort.check! LibSerialPort.new_config(out ptr)
+        ptr
+      end
+
+      # Creates a configuration with only the supplied non-nil settings.
+      # Omitted fields and explicit `nil` values are unspecified.
+      def_config_keywords :initialize, Nil do |settings|
+        Config.validate_settings!(settings)
+        @ptr = allocate_config
+        begin
+          assign_settings(settings)
+          # libserialport 0.1.1 leaves XON/XOFF uninitialized on allocation.
+          self.xon_xoff = nil if settings[:xon_xoff].nil?
+        rescue ex
+          release_config
+          raise ex
+        end
+      end
+
+      protected def self.validate!(field : Symbol, value : Int32) : Nil
+        raise ::ArgumentError.new("Negative #{field}: #{value}") if value.negative?
+
+        case field
+        when :data_bits
+          raise ::ArgumentError.new("Invalid data_bits: #{value} (expected 5..8)") unless (5..8).includes?(value)
+        when :stop_bits
+          raise ::ArgumentError.new("Invalid stop_bits: #{value} (expected 1..2)") unless (1..2).includes?(value)
+        end
+      end
+
+      protected def self.validate!(field : Symbol, value : Enum) : Nil
+        if value.value.negative? || !value.class.valid?(value)
+          raise ::ArgumentError.new("Invalid #{field}: #{value}")
+        end
+      end
+
+      protected def self.validate_settings!(settings : NamedTuple) : Nil
+        {% for field in FIELDS.keys %}
+          if value = settings[:{{ field.id }}]
+            validate!(:{{ field.id }}, value)
+          end
+        {% end %}
+      end
+
+      protected def self.empty_update?(settings : NamedTuple, flow_control : FlowControl? = nil) : Bool
+        flow_control.nil? && settings.values.all?(Nil)
+      end
+
+      # Reject invalid input before a device error can mask it.
+      protected def self.validate_update!(settings : NamedTuple, flow_control : FlowControl?) : Nil
+        if flow_control && handshake_settings?(settings)
+          raise ::ArgumentError.new("Cannot combine flow_control with individual handshake settings")
+        end
+
+        validate_settings!(settings)
+        validate!(:flow_control, flow_control) if flow_control
+      end
+
+      private def self.handshake_settings?(settings : NamedTuple) : Bool
+        {% for field, definition in FIELDS %}
+          {% if definition[:handshake] %}
+            return true if settings[:{{ field.id }}]
+          {% end %}
+        {% end %}
+        false
+      end
+
+      protected def assign_settings(settings : NamedTuple, flow_control : FlowControl? = nil) : Nil
+        {% for field in FIELDS.keys %}
+          if value = settings[:{{ field.id }}]
+            self.{{ field.id }} = value
+          end
+        {% end %}
+        self.flow_control = flow_control if flow_control
+      end
+
+      # Whether all settings are unspecified.
+      def empty? : Bool
+        {% for field in FIELDS.keys %}
+          return false unless {{ field.id }}.nil?
+        {% end %}
+        true
+      end
+
+      # Unsets every field in place and returns this configuration.
+      # This does not reset or write to the device.
+      def clear : self
+        {% for field in FIELDS.keys %}
+          self.{{ field.id }} = nil
+        {% end %}
+        self
+      end
+
+      # Compares all fields, including unspecified values. Unlike `matches?`,
+      # neither configuration acts as a partial expectation.
+      def same_settings?(other : Config) : Bool
+        check_usable!
+        same?(other) || settings_match?(other, exact: true)
+      end
+
+      # Whether every setting specified in *expected* equals this configuration's
+      # corresponding value. An empty expectation matches any usable configuration.
+      def matches?(expected : Config) : Bool
+        check_usable!
+        same?(expected) || settings_match?(expected, exact: false)
+      end
+
+      # Compares only non-nil expectations without allocating a second config.
+      # Validates all expectations before reading any settings.
+      def_config_keywords :matches?, Bool do |settings|
+        check_usable!
+        Config.validate_settings!(settings)
+        settings_match?(settings, exact: false)
+      end
+
+      private def settings_match?(expected : Config | NamedTuple, *, exact : Bool) : Bool
+        {% for field in FIELDS.keys %}
+          value = expected.is_a?(Config) ? expected.{{ field.id }} : expected[:{{ field.id }}]
+          if exact || !value.nil?
+            return false unless self.{{ field.id }} == value
+          end
+        {% end %}
+        true
+      end
+
+      # Returns an independent value snapshot, including nil for unspecified fields.
+      def to_named_tuple
+        snapshot_settings
+      end
+
+      # Returns an independent symbol-keyed snapshot, including nil for unspecified
+      # fields. Use `to_h.compact` to keep only the specified settings.
+      def to_h
+        to_named_tuple.to_h
+      end
+
+      private def snapshot_settings(*, only : NamedTuple? = nil)
+        {% begin %}
+          {
+            {% for field in FIELDS.keys %}
+              {{ field.id }}: (self.{{ field.id }} if only.nil? || only[:{{ field.id }}]),
+            {% end %}
+          }
+        {% end %}
+      end
+
+      # Copies all settings into an independent native allocation.
+      def dup : self
+        self.class.new(**to_named_tuple)
+      end
+
+      # Returns an independent copy. Omitted fields keep their current values;
+      # passing nil explicitly clears a setting in the copy.
+      def_config_keywords :with, self, preserve_omitted: true do |settings|
+        check_usable!
+        self.class.new(**settings)
+      end
+
+      # Applies keyword overrides first, then yields and returns the independent copy.
+      def_config_keywords :with, self, preserve_omitted: true, accepts_block: true do |settings|
+        self.with(**settings).tap { |copy| yield copy }
+      end
+
+      # Shows whether the native allocation is still owned, without reading it.
+      # Use `pp config.to_named_tuple` to inspect the settings explicitly.
+      def inspect(io : IO) : Nil
+        io << "#<" << self.class << " finalized=" << @ptr.null? << '>'
+      end
+
+      # Formats the same local state as `inspect` without native queries.
+      def to_s(io : IO) : Nil
+        inspect(io)
+      end
+
+      # Returns a borrowed pointer valid only while this configuration is alive.
+      def to_unsafe : LibSerialPort::PortConfig*
+        check_usable!
+        @ptr
+      end
+
+      private def check_usable! : Nil
+        raise ClosedError.new("Configuration has been finalized") if @ptr.null?
+      end
+
+      # :nodoc:
+      def finalize
+        release_config
+      end
+
+      protected def release_config : Nil
+        return if @ptr.null?
+        LibSerialPort.free_config(@ptr)
+        @ptr = Pointer(LibSerialPort::PortConfig).null
+      end
+
+      {% for field, definition in FIELDS %}
+        # Returns nil when this setting is unspecified.
+        def {{ field.id }} : {{ definition[:type] }}?
+          SerialPort.check! LibSerialPort.get_config_{{ field.id }}(self, out value)
+          value unless value == {{ definition[:unset] }}
+        end
+
+        # Assigning `nil` removes this field from the configuration. Applying
+        # the configuration then leaves this device setting unchanged.
+        def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
+          ptr = to_unsafe
+          Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
+          SerialPort.check! LibSerialPort.set_config_{{ field.id }}(ptr, {{ field.id }} || {{ definition[:unset] }})
+        end
+      {% end %}
+
+      # Apply a preset using this configuration's current line settings.
+      # Start with a port snapshot to disable a previous hardware handshake.
+      def flow_control=(flow_control : FlowControl) : Nil
+        ptr = to_unsafe
+        Config.validate!(:flow_control, flow_control)
+        SerialPort.check! LibSerialPort.set_config_flow_control(ptr, flow_control)
+      end
+    end
+  end
+end
