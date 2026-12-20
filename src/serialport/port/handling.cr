@@ -2,14 +2,20 @@ module SerialPort
   class Port
     # Opens a port by device name or path. The caller is responsible for closing it.
     def self.open(name : String | Path, mode : Mode = :read_write) : self
+      validate_mode!(mode)
       new(name.to_s).tap(&.open(mode))
     end
 
     # Yields a newly opened instance of the receiving class and returns the
     # block's result. Closes the original connection even if the block raises.
     def self.open(name : String | Path, mode : Mode = :read_write, &)
+      validate_mode!(mode)
       name = name.to_s
       new(name).with_open(mode, name) { |port| yield port }
+    end
+
+    protected def self.validate_mode!(mode : Mode) : Nil
+      SerialPort.validate_flags!(mode, "Invalid port mode")
     end
 
     private enum State
@@ -116,7 +122,7 @@ module SerialPort
     # Opens the device synchronously. Returns `false` if already open,
     # leaving the current mode unchanged even if *mode* differs.
     def open(mode : Mode = :read_write) : Bool
-      SerialPort.validate_flags!(mode, "Invalid port mode")
+      Port.validate_mode!(mode)
       return false if open?
       check_usable!
       SerialPort.check! native_open(mode)
