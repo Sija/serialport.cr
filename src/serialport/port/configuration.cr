@@ -119,6 +119,7 @@ module SerialPort
       Config.validate_update!(settings, flow_control)
       generation = open_generation
       original = read_config
+      check_connection!(generation, "editing configuration")
       temporary = original.temporary_copy?(settings, flow_control)
 
       # Applying can fail after modifying the device, so include it in the scope.

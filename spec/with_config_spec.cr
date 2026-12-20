@@ -434,6 +434,23 @@ describe SerialPort::Port, "#with_config" do
     end
   end
 
+  it "does not read or copy a stale snapshot when temporary overrides are supplied" do
+    [false, true].each do |reopen|
+      port = TemporaryConfigPort.new
+      port.open
+      port.after_read = ->(target : TemporaryConfigPort) { target.change_connection(reopen: reopen) }
+      before = SerialPort::Port::Config.allocations
+      expect_raises(SerialPort::ClosedError, "Port connection changed") do
+        port.with_config(baud_rate: 4800) { fail "yielded" }
+      end
+      SerialPort::Port::Config.allocations.should eq(before + 1)
+      port.snapshot_reads.should be_empty
+      port.writes.should eq(0)
+      port.open?.should eq(reopen)
+      port.close
+    end
+  end
+
   it "does not yield or restore if the connection changes during the initial write" do
     [false, true].each do |reopen|
       port = TemporaryConfigPort.new
