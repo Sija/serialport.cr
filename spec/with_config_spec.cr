@@ -5,8 +5,8 @@ private class TemporaryConfigPort < TestPort
   getter reads = 0
   getter snapshot_reads = [] of Symbol
   getter writes = 0
-  property after_read : Proc(Nil)?
-  property after_write : Proc(Nil)?
+  property after_read : Proc(TemporaryConfigPort, Nil)?
+  property after_write : Proc(TemporaryConfigPort, Nil)?
   getter failures = {} of Int32 => Exception
 
   def change_connection(*, reopen : Bool) : Nil
@@ -18,7 +18,7 @@ private class TemporaryConfigPort < TestPort
     @reads += 1
     snapshot = current.dup
     snapshot.read_trace = snapshot_reads
-    after_read.try(&.call)
+    after_read.try(&.call(self))
     snapshot
   end
 
@@ -30,7 +30,7 @@ private class TemporaryConfigPort < TestPort
       raise error
     end
     current.merge!(config)
-    after_write.try(&.call)
+    after_write.try(&.call(self))
     SerialPort::ReturnCode::Ok
   end
 end
@@ -252,7 +252,7 @@ describe SerialPort::Port, "#with_config" do
     [false, true].each do |reopen|
       port = TemporaryConfigPort.new
       port.open
-      port.after_read = -> { port.change_connection(reopen: reopen) }
+      port.after_read = ->(target : TemporaryConfigPort) { target.change_connection(reopen: reopen) }
       expect_raises(SerialPort::ClosedError, "Port connection changed") do
         port.with_config { fail "yielded" }
       end
@@ -265,7 +265,7 @@ describe SerialPort::Port, "#with_config" do
     [false, true].each do |reopen|
       port = TemporaryConfigPort.new
       port.open
-      port.after_write = -> { port.change_connection(reopen: reopen) }
+      port.after_write = ->(target : TemporaryConfigPort) { target.change_connection(reopen: reopen) }
       expect_raises(SerialPort::ClosedError, "Port connection changed") do
         port.with_config(baud_rate: 4800) { fail "yielded" }
       end
