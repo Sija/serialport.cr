@@ -108,10 +108,14 @@ module SerialPort
     end
 
     private def apply_edited_config(settings : Config, generation : UInt64) : Nil
+      check_config_connection!(generation)
+      apply_config(settings)
+    end
+
+    private def check_config_connection!(generation : UInt64) : Nil
       unless same_connection?(generation)
         raise ClosedError.new("Port connection changed while editing configuration")
       end
-      apply_config(settings)
     end
 
     private def check_config_write!
