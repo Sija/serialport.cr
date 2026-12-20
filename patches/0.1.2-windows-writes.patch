@@ -180,7 +180,7 @@
 +
 +		/* Success can mean a partial transfer, even on immediate completion. */
 +		if (!GetOverlappedResult(port->hdl, &port->write_ovl, &bytes_written, TRUE)) {
-+			if (GetLastError() == ERROR_SEM_TIMEOUT)
++			if (timeout_ms && GetLastError() == ERROR_SEM_TIMEOUT)
 +				break;
 +			RETURN_FAIL("GetOverlappedResult() failed");
  		}
