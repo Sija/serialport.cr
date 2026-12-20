@@ -1,3 +1,7 @@
+{% if flag?(:unix) %}
+  require "c/sys/select"
+{% end %}
+
 module SerialPort
   class Port
     private def perform_read(count : Int32, & : Bytes -> Int32) : Bytes
@@ -13,6 +17,17 @@ module SerialPort
       check_writable_buffer!(buffer)
       check_open!
       SerialPort.check!(yield buffer)
+    end
+
+    # libserialport's POSIX blocking transfers use FD_SET without checking
+    # whether the descriptor fits the platform's fd_set bitmap.
+    private def check_selectable_handle! : Nil
+      {% if flag?(:unix) %}
+        fd = handle
+        unless 0 <= fd < sizeof(LibC::FdSet) * 8
+          raise UnsupportedOperationError.new("File descriptor #{fd} is outside FD_SETSIZE; use nonblocking I/O")
+        end
+      {% end %}
     end
 
     private def checked_byte_count(count : Int) : Int32
@@ -47,6 +62,7 @@ module SerialPort
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.transfer_ms(timeout)
         perform_read({{ arg.id }}) do |dest|
+          check_selectable_handle!
           LibSerialPort.blocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
       end
@@ -57,6 +73,7 @@ module SerialPort
       def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.readiness_ms(timeout)
         perform_read({{ arg.id }}) do |dest|
+          check_selectable_handle!
           LibSerialPort.blocking_read_next(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
       end
@@ -106,6 +123,7 @@ module SerialPort
     def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
       ms = Timeout.transfer_ms(timeout)
       perform_write(data) do |ptr, size|
+        check_selectable_handle!
         LibSerialPort.blocking_write(self, ptr, size, ms)
       end
     end
