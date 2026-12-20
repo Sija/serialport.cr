@@ -773,8 +773,14 @@ closes the set. Sets cannot be duplicated.
 Each port owns its native descriptor. `port.dup` creates an independent closed
 port for the same device. Use `SerialPort::Port.copy_from(ptr)` to copy a
 borrowed native descriptor without taking ownership of it. `config.dup`
-copies all settings. Keep the owner
-alive while using a borrowed pointer from `to_unsafe` or a native handle.
+copies all settings.
+
+`port.handle` borrows the open connection’s OS handle. Use `port.handle?` to
+get `nil` instead of raising when the port is closed or retired. Native
+errors still raise. Keep the owner alive while using a borrowed pointer from
+`to_unsafe` or a handle. Never close the borrowed handle or use it after the
+connection closes.
+
 Close ports explicitly or use block-scoped `Port.open`. If the operation and
 cleanup both fail, the library propagates the operation exception and tries
 to log the close failure. A failed close retires that port permanently because the OS may
