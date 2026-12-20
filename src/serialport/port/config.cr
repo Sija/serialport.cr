@@ -170,13 +170,13 @@ module SerialPort
 
       # Returns an independent copy. Omitted fields keep their current values;
       # passing nil explicitly clears a setting in the copy.
-      def_config_keywords :with, self, preserve: true do |settings|
+      def_config_keywords :with, self, preserve_omitted: true do |settings|
         check_usable!
         self.class.new(**settings)
       end
 
       # Applies keyword overrides first, then yields and returns the independent copy.
-      def_config_keywords :with, self, preserve: true, scoped: true do |settings|
+      def_config_keywords :with, self, preserve_omitted: true, accepts_block: true do |settings|
         self.with(**settings).tap { |copy| yield copy }
       end
 
@@ -229,7 +229,7 @@ module SerialPort
 
       # Resolves conflicts with non-nil keyword settings in an independent copy.
       # Return nil to clear a conflicting field.
-      def_config_keywords :merge, self, scoped: true do |settings|
+      def_config_keywords :merge, self, accepts_block: true do |settings|
         check_usable!
         Config.validate_settings!(settings)
         resolved_copy(settings) { |field, left, right| yield field, left, right }
@@ -301,7 +301,7 @@ module SerialPort
 
       # Resolves conflicts with non-nil keyword settings before writing in place.
       # Return nil to clear a conflicting field.
-      def_config_keywords :merge!, self, scoped: true do |settings|
+      def_config_keywords :merge!, self, accepts_block: true do |settings|
         check_usable!
         Config.validate_settings!(settings)
         merge_resolved!(settings) { |field, left, right| yield field, left, right }

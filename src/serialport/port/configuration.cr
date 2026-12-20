@@ -28,7 +28,7 @@ module SerialPort
 
     # Apply keyword overrides to a fresh snapshot, then yield it for editing.
     # Applies the edited settings only if the block completes normally.
-    def_config_keywords :configure, Nil, flow_control: true, scoped: true do |settings|
+    def_config_keywords :configure, Nil, flow_control: true, accepts_block: true do |settings|
       check_config_write!
       configure_snapshot(settings, flow_control) { |snapshot| yield snapshot }
     end
@@ -60,7 +60,7 @@ module SerialPort
     # Applies only the remaining specified fields if the block completes normally.
     # Use `configure` for flow-control presets because switching modes depends
     # on the existing RTS and DTR settings.
-    def_config_keywords :update_config, Nil, scoped: true do |settings|
+    def_config_keywords :update_config, Nil, accepts_block: true do |settings|
       check_config_write!
       generation = open_generation
       changes = Config.new(**settings)
@@ -92,7 +92,7 @@ module SerialPort
     # Restores known settings on the original connection only, even after errors.
     # If the device reports nil for a setting, a change to it can persist.
     # Without overrides, skips the initial write but still restores on exit.
-    def_config_keywords :with_config, flow_control: true, scoped: true do |settings|
+    def_config_keywords :with_config, flow_control: true, accepts_block: true do |settings|
       check_config_write!
       with_temporary_config(settings, flow_control) { yield self }
     end
