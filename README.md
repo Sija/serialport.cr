@@ -915,7 +915,10 @@ closes the set. Sets cannot be duplicated.
 
 Each port owns its native descriptor. `port.dup` creates an independent closed
 port for the same device. Use `SerialPort::Port.copy_from(ptr)` to copy a
-borrowed native descriptor without taking ownership of it. `config.dup`
+borrowed native descriptor without taking ownership of it. Discovery and
+`copy_from` return base ports by default, even on a subclass. Override
+`copy_from` to customize how a subclass constructs discovered ports.
+`config.dup`
 copies all settings. These copies represent the device or its settings,
 not subclass-specific state: `dup` returns a base `Port` or `Port::Config`.
 The same applies to the new configurations returned by `with` and `merge`.
