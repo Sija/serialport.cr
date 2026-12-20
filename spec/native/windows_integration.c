@@ -38,20 +38,31 @@ static void start_pending_write(struct sp_port *port)
 {
     /* No reader drains the peer. Exhaust its buffer quota if Windows can
      * accept an entire write immediately. Never submit while one is pending. */
-    port->write_buf_size = 1024 * 1024;
-    port->write_buf = calloc(port->write_buf_size, 1);
+    static const BYTE payload[1024 * 1024] = {0, 42};
+    port->write_buf_size = sizeof(payload);
+    port->write_buf = malloc(port->write_buf_size);
     CHECK(port->write_buf);
+    memset(port->write_buf, 0xff, port->write_buf_size);
+    /* A named pipe has no COMMTIMEOUTS ioctl. Keep the initialized cache
+     * at the nonblocking write setting so the actual write path can run. */
+    CHECK(port->timeouts.WriteTotalTimeoutConstant == 0);
     for (unsigned int attempt = 0; attempt < 16; ++attempt) {
-        if (!WriteFile(port->hdl, port->write_buf, port->write_buf_size,
-                       NULL, &port->write_ovl)) {
-            CHECK(GetLastError() == ERROR_IO_PENDING);
-            CHECK(!HasOverlappedIoCompleted(&port->write_ovl));
-            port->pending_write_size = port->write_buf_size;
-            port->writing = TRUE;
-            return;
+        CHECK(sp_nonblocking_write(port, payload, sizeof(payload)) == (int)sizeof(payload));
+        CHECK(memcmp(port->write_buf, payload, sizeof(payload)) == 0);
+        if (port->writing) {
+            CHECK(port->pending_write_size == sizeof(payload));
+            /* A write may finish asynchronously without exhausting the
+             * quota. Allow those completions instead of treating them as
+             * the pending request which the later probes will cancel. */
+            DWORD status = WaitForSingleObject(port->write_ovl.hEvent, 50);
+            if (status == WAIT_TIMEOUT) {
+                CHECK(!HasOverlappedIoCompleted(&port->write_ovl));
+                return;
+            }
+            CHECK(status == WAIT_OBJECT_0);
         }
     }
-    CHECK(port->writing); /* quota was not exhausted within the bounded writes */
+    CHECK(0 && "pipe quota was not exhausted within the bounded writes");
 }
 
 static void start_pending_receive(struct sp_port *port)
