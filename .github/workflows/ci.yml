@@ -86,12 +86,13 @@ jobs:
         run: |
           git apply "$GITHUB_WORKSPACE"/patches/*.patch
           make -j2
-          for probe in failed_open handshake; do
+          for probe in failed_open handshake disconnected_read; do
             cc -I. -DNDEBUG -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/$probe.c" .libs/libserialport.a -o "check-$probe"
             "./check-$probe"
           done
-          python3 "$GITHUB_WORKSPACE/spec/native/windows_failed_open.py" .
-          python3 "$GITHUB_WORKSPACE/spec/native/windows_write_buffer.py" .
+          for probe in "$GITHUB_WORKSPACE"/spec/native/windows_*.py; do
+            python3 -B "$probe" .
+          done
 
       - name: Run Crystal specs against the patched shared library
         if: matrix.libserialport == '0.1.2'
