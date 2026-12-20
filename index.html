@@ -1019,7 +1019,9 @@ an empty hash means timeout. Both forms of <code>wait_result</code> raise
 <code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code> on non-POSIX platforms. Use <code>wait</code>
 for portable code.</p>
 <p>For repeated waits, register one or more open ports once. The set retains
-each port until the set closes. Combine flags in one registration per port.</p>
+each port until the set closes. Combine flags in one registration per port.
+During registration, nested additions and waits raise <code>InvalidStateError</code>.
+The new registration is visible only after setup succeeds.</p>
 <pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">EventSet</span>.open(port, <span class="n">:rx_ready</span>) <span class="k">do</span> <span class="o">|</span>events<span class="o">|</span>
   buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
   <span class="n">10</span>.times <span class="k">do</span>
