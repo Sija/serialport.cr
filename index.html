@@ -162,16 +162,6 @@
       
     </li>
   
-  <li class=" " data-id="serialport/SerialPort/Port/Handling" data-name="serialport::port::handling">
-      <a href="SerialPort/Port/Handling.html">Handling</a>
-      
-    </li>
-  
-  <li class=" " data-id="serialport/SerialPort/Port/Signals" data-name="serialport::port::signals">
-      <a href="SerialPort/Port/Signals.html">Signals</a>
-      
-    </li>
-  
 </ul>
 
       
@@ -274,12 +264,108 @@ use this string to select behavior.</p>
     <use href="#octicon-link"/>
   </svg>
 </a>Usage</h2>
-<pre><code class="language-crystal"><span class="k">require</span> <span class="s">&quot;serialport&quot;</span></code></pre>
+<pre><code class="language-crystal"><span class="k">require</span> <span class="s">&quot;serialport&quot;</span>
+
+<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.each_name { <span class="o">|</span>name<span class="o">|</span> puts name }</code></pre>
+<h3><a id="choosing-an-operation" class="anchor" href="#choosing-an-operation">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Choosing an operation</h3>
+<p>| Intent | API |
+| --- | --- |
+| Iterate names or get an array | <code>Port.each_name</code>, <code>Port.names</code> |
+| Discover ports with metadata | <code>Port.each</code>, <code>Port.find</code> |
+| Open for the duration of a block | <code>Port.open { ... }</code> |</p>
+<h3><a id="opening-and-discovering-ports" class="anchor" href="#opening-and-discovering-ports">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Opening and discovering ports</h3>
+<p><code>Port.new</code> and both forms of <code>Port.open</code> accept a device name as a <code>String</code>
+or a <code>Path</code>. A path is passed to the native library as written, without
+normalization by the wrapper. On POSIX, libserialport 0.1.2 resolves symlinks
+when <code>realpath</code> is available. The port's <code>name</code> is a <code>String</code> and may differ
+from the supplied path. A missing path can fail at lookup, before opening.</p>
+<pre><code class="language-crystal">device <span class="o">=</span> <span class="t">Path</span>[<span class="s">&quot;/dev&quot;</span>, <span class="s">&quot;ttyUSB0&quot;</span>]
+<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(device, <span class="n">:read</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
+  puts connection.name
+<span class="k">end</span></code></pre>
+<p><code>Port.open</code> closes the port when the block exits, even on an exception.
+Without a block, it returns an open port that you must close. <code>Port.new</code>
+returns a closed port. Use <code>port.open?</code> to check its state. <code>port.mode</code> reports
+the current access mode, not readiness, and is <code>nil</code> when closed.</p>
+<p>With libserialport 0.1.2, POSIX opens request exclusive access where
+supported. Reuse an open connection rather than opening the same device
+twice. On unpatched 0.1.2, failed lock attempts can leak descriptors.
+The wrapper cannot safely close an unowned handle after a failed open.</p>
+<p>When the OS reports a baud rate of zero at open, 0.1.2 substitutes 9600.
+Set the baud rate explicitly if your protocol requires a particular speed.</p>
+<p><code>port.readable?</code> and <code>port.writable?</code> report the access mode requested
+when opening the port. Both return <code>false</code> when closed. They do not check
+whether the device is still connected, whether data or output space is
+available, or whether the OS will accept the next operation.</p>
+<p><code>Port.each_name</code>, <code>Port.names</code>, <code>Port.size</code> and <code>Port.empty?</code> avoid copying
+native port descriptors. So do <code>Port.any?</code>, <code>Port.none?</code> and <code>Port.one?</code> without
+a block or pattern. Each call obtains a fresh list. If you need both
+names and a count, use <code>names = SerialPort::Port.names</code> and <code>names.size</code>.</p>
+<p>For an iterator, use <code>SerialPort::Port.names.each</code>. The array is built up
+front and the native list is released before iteration starts. Use
+<code>Port.each_name</code> with a block to stop early without building an array.</p>
+<p>Devices can appear or disappear between calls. Use <code>SerialPort::Port.first?</code>
+to select a port in one enumeration rather than checking <code>empty?</code> and then
+calling <code>first</code>. For several queries, keep one snapshot:</p>
+<pre><code class="language-crystal">ports <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.to_a
+puts ports.size
+ports.each { <span class="o">|</span>device<span class="o">|</span> puts device.name }</code></pre>
+<p><code>Port.each</code> yields independent, closed descriptors.</p>
+<p>Without a block, <code>port.open(mode)</code> returns <code>false</code> if already open, even when
+the requested mode differs. It never changes the current mode. Close and
+reopen the port to switch modes.</p>
+<p>A scoped open rejects an already-open port and closes only the connection
+it opened. If you close and reopen the device inside the block, you own the
+replacement connection.</p>
+<p>Missing descriptions, USB metadata and Bluetooth addresses return <code>nil</code>.
+Use <code>port.usb_ids</code> for <code>vendor_id</code> and <code>product_id</code>, <code>port.usb_location</code> for
+<code>bus</code> and <code>address</code>, and <code>port.usb_serial_number</code> for the serial number.</p>
+<p>Port cleanup never acts on a replacement connection. If a port block raises
+and cleanup also fails, the block exception takes precedence and the cleanup
+failure is logged.</p>
+<h3><a id="transport-and-signals" class="anchor" href="#transport-and-signals">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Transport and signals</h3>
+<p>Use <code>port.transport.usb?</code>, <code>port.transport.bluetooth?</code> or
+<code>port.transport.native?</code> to identify the transport without opening the port.
+On an open port, query the input lines once to check several flags from
+the same snapshot:</p>
+<pre><code class="language-crystal">signals <span class="o">=</span> port.signals
+puts <span class="s">&quot;Ready&quot;</span> <span class="k">if</span> signals.cts? <span class="o">&amp;&amp;</span> signals.dsr?
+puts <span class="s">&quot;Carrier detected&quot;</span> <span class="k">if</span> signals.dcd?
+puts <span class="s">&quot;Ringing&quot;</span> <span class="k">if</span> signals.ri?</code></pre>
+<h3><a id="break-conditions" class="anchor" href="#break-conditions">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Break conditions</h3>
+<p>Use <code>port.send_break(100.milliseconds)</code> for a timed break. The duration
+must be positive. To control the interval yourself, use
+<code>port.with_break { sleep 100.milliseconds }</code>. The block receives the port
+and returns its result to the caller. Both forms release the break on
+exceptions without touching a replacement connection.</p>
+<p><code>port.break_active?</code> reports whether this wrapper has asserted a break on
+the current connection. It does not query the hardware.</p>
+<p>Do not nest scoped breaks or manually start or end one inside a scoped
+break. Serialize access to the port while the scope is active, including
+while the fiber sleeps.</p>
 <h2><a id="development" class="anchor" href="#development">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
 </a>Development</h2>
+<p>The <code>serialport</code> log source reports cleanup failures while another exception
+is in flight.</p>
 <p>Run <code>crystal spec</code> with Crystal 1.19.0 and the latest supported 1.x version.</p>
 <h2><a id="contributing" class="anchor" href="#contributing">
   <svg class="octicon-link" aria-hidden="true">

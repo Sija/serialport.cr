@@ -162,16 +162,6 @@
       
     </li>
   
-  <li class=" " data-id="serialport/SerialPort/Port/Handling" data-name="serialport::port::handling">
-      <a href="../SerialPort/Port/Handling.html">Handling</a>
-      
-    </li>
-  
-  <li class=" " data-id="serialport/SerialPort/Port/Signals" data-name="serialport::port::signals">
-      <a href="../SerialPort/Port/Signals.html">Signals</a>
-      
-    </li>
-  
 </ul>
 
       
@@ -238,6 +228,19 @@
 
 
 
+  <h2>
+    <a id="overview" class="anchor" href="#overview">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Overview
+  </h2>
+
+  <p>Owns a port descriptor. Device operations run synchronously on the calling thread.</p>
+
+
+
 
 
 
@@ -245,22 +248,18 @@
 
 
   <h2>
-    <a id="included-modules" class="anchor" href="#included-modules">
+    <a id="extended-modules" class="anchor" href="#extended-modules">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
 </a>
-    Included Modules
+    Extended Modules
   </h2>
   <ul class="other-types-list">
     
-      <li class="other-type"><a href="../SerialPort/Port/Handling.html">SerialPort::Port::Handling</a></li>
-    
-      <li class="other-type"><a href="../SerialPort/Port/Signals.html">SerialPort::Port::Signals</a></li>
+      <li class="other-type">Enumerable(<a href="../SerialPort/Port.html">SerialPort::Port</a>)</li>
     
   </ul>
-
-
 
 
 
@@ -279,42 +278,42 @@
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L4" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L5" target="_blank">
         serialport/port.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L2" target="_blank">
         serialport/port/configuration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L2" target="_blank">
         serialport/port/data.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/enumeration.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L2" target="_blank">
         serialport/port/enumeration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/handling.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L2" target="_blank">
         serialport/port/handling.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/signals.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L2" target="_blank">
         serialport/port/signals.cr
       </a>
     
@@ -337,12 +336,23 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28port%3APointer%28LibSerialPort%3A%3APort%29%29-class-method" class="signature"><strong>.new</strong>(port : Pointer(LibSerialPort::Port))</a>
+        <a href="#copy_from%28port%3APointer%28LibSerialPort%3A%3APort%29%29%3Aself-class-method" class="signature"><strong>.copy_from</strong>(port : Pointer(LibSerialPort::Port)) : <span class="k">self</span></a>
+        
+          <div class="summary"><p>Returns an independent, closed copy of a borrowed native descriptor.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#new%28name%3AString%29-class-method" class="signature"><strong>.new</strong>(name : String)</a>
+        <a href="#new%28name%3AString%7CPath%29-class-method" class="signature"><strong>.new</strong>(name : String | Path)</a>
+        
+          <div class="summary"><p>Looks up the port by device name or path synchronously without opening it.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#open%28name%3AString%7CPath%2Cmode%3AMode%3D%3Aread_write%29%3Aself-class-method" class="signature"><strong>.open</strong>(name : String | Path, mode : Mode = <span class="n">:read_write</span>) : <span class="k">self</span></a>
+        
+          <div class="summary"><p>Opens a port by device name or path.</p></div>
         
       </li>
     
@@ -361,7 +371,65 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#list%3AArray%28Port%29-class-method" class="signature"><strong>.list</strong> : Array(Port)</a>
+        <a href="#any%3F%3ABool-class-method" class="signature"><strong>.any?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether at least one port is available, without copying native descriptors.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#each%28%26%3APort-%3E%29%3ANil-class-method" class="signature"><strong>.each</strong>(& : Port -> ) : Nil</a>
+        
+          <div class="summary"><p>Yields independent, closed ports.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#each_name%28%26%3AString-%3E%29%3ANil-class-method" class="signature"><strong>.each_name</strong>(& : String -> ) : Nil</a>
+        
+          <div class="summary"><p>Yields available device names in native list order without copying descriptors.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#empty%3F%3ABool-class-method" class="signature"><strong>.empty?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether there are no available ports, without copying a native descriptor.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#names%3AArray%28String%29-class-method" class="signature"><strong>.names</strong> : Array(String)</a>
+        
+          <div class="summary"><p>Returns available device names in native list order, without copying their descriptors.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#none%3F%3ABool-class-method" class="signature"><strong>.none?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether no ports are available, without copying native descriptors.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#one%3F%3ABool-class-method" class="signature"><strong>.one?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether exactly one port is available, without copying native descriptors.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#open%28name%3AString%7CPath%2Cmode%3AMode%3D%3Aread_write%2C%26%29-class-method" class="signature"><strong>.open</strong>(name : String | Path, mode : Mode = <span class="n">:read_write</span>, &)</a>
+        
+          <div class="summary"><p>Yields a newly opened instance of the receiving class and returns the block's result.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#size%3AInt32-class-method" class="signature"><strong>.size</strong> : Int32</a>
+        
+          <div class="summary"><p>Counts available ports without copying their native descriptors.</p></div>
         
       </li>
     
@@ -407,7 +475,30 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#bluetooth_address-instance-method" class="signature"><strong>#bluetooth_address</strong></a>
+        <a href="#bluetooth_address%3AString%7CNil-instance-method" class="signature"><strong>#bluetooth_address</strong> : String | Nil</a>
+        
+          <div class="summary"><p>Bluetooth device address, if available.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#break_active%3F%3ABool-instance-method" class="signature"><strong>#break_active?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether a break is active on the current open connection according to the wrapper's tracked state, without querying the device.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#close%3ABool-instance-method" class="signature"><strong>#close</strong> : Bool</a>
+        
+          <div class="summary"><p>Closes the connection synchronously.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#closed%3F%3ABool-instance-method" class="signature"><strong>#closed?</strong> : Bool</a>
+        
+          <div class="summary"><p>True for unopened, closed and retired ports.</p></div>
         
       </li>
     
@@ -422,7 +513,9 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#description-instance-method" class="signature"><strong>#description</strong></a>
+        <a href="#description%3AString%7CNil-instance-method" class="signature"><strong>#description</strong> : String | Nil</a>
+        
+          <div class="summary"><p>The device description, if provided by the system.</p></div>
         
       </li>
     
@@ -442,6 +535,20 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#dup%3Aself-instance-method" class="signature"><strong>#dup</strong> : <span class="k">self</span></a>
+        
+          <div class="summary"><p>Copy the port identity, never the open handle.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#end_break%3ANil-instance-method" class="signature"><strong>#end_break</strong> : Nil</a>
+        
+          <div class="summary"><p>Ends a break condition on the open port.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#flowcontrol%3D%28fc%3ASymbol%29-instance-method" class="signature"><strong>#flowcontrol=</strong>(fc : Symbol)</a>
         
       </li>
@@ -452,7 +559,16 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#handle-instance-method" class="signature"><strong>#handle</strong></a>
+        <a href="#handle%3AHandle-instance-method" class="signature"><strong>#handle</strong> : Handle</a>
+        
+          <div class="summary"><p>Borrows the open OS handle.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#handle%3F%3AHandle%7CNil-instance-method" class="signature"><strong>#handle?</strong> : Handle | Nil</a>
+        
+          <div class="summary"><p>Borrows the open OS handle, or returns nil when the port is closed or retired.</p></div>
         
       </li>
     
@@ -462,7 +578,23 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#name-instance-method" class="signature"><strong>#name</strong></a>
+        <a href="#inspect%28io%3AIO%29%3ANil-instance-method" class="signature"><strong>#inspect</strong>(io : IO) : Nil</a>
+        
+          <div class="summary"><p>Shows local lifecycle state without querying the device.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#mode%3AMode%7CNil-instance-method" class="signature"><strong>#mode</strong> : Mode | Nil</a>
+        
+          <div class="summary"><p>Access mode of the current open connection, or nil when closed or retired.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#name%3AString-instance-method" class="signature"><strong>#name</strong> : String</a>
+        
+          <div class="summary"><p>The system device name, such as <code>/dev/ttyUSB0</code>.</p></div>
         
       </li>
     
@@ -477,12 +609,54 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#open%28mode%3AMode%3D%3Aread_write%29%3ABool-instance-method" class="signature"><strong>#open</strong>(mode : Mode = <span class="n">:read_write</span>) : Bool</a>
+        
+          <div class="summary"><p>Opens the device synchronously.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#open%28mode%3AMode%3D%3Aread_write%2C%26%29-instance-method" class="signature"><strong>#open</strong>(mode : Mode = <span class="n">:read_write</span>, &)</a>
+        
+          <div class="summary"><p>Opens a new connection, yields <code>self</code> and returns the block's result.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#open%3F%3ABool-instance-method" class="signature"><strong>#open?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether this port currently owns an open connection.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#output_waiting%3AInt32-instance-method" class="signature"><strong>#output_waiting</strong> : Int32</a>
         
       </li>
     
       <li class="entry-summary">
         <a href="#parity%3D%28parity%3ASymbol%29-instance-method" class="signature"><strong>#parity=</strong>(parity : Symbol)</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#readable%3F%3ABool-instance-method" class="signature"><strong>#readable?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether the current connection permits reading, not whether data is ready.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#reopenable%3F%3ABool-instance-method" class="signature"><strong>#reopenable?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether this port is closed and can be opened again.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#retired%3F%3ABool-instance-method" class="signature"><strong>#retired?</strong> : Bool</a>
+        
+          <div class="summary"><p>A retired port can never be reopened.</p></div>
         
       </li>
     
@@ -497,42 +671,98 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#send_break%28duration%3ATime%3A%3ASpan%29%3ANil-instance-method" class="signature"><strong>#send_break</strong>(duration : Time::Span) : Nil</a>
+        
+          <div class="summary"><p>Asserts a break for a positive duration, then releases it.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#signals%3ASignal-instance-method" class="signature"><strong>#signals</strong> : Signal</a>
+        
+          <div class="summary"><p>Queries the input signal lines on the open port.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#start_break%3ANil-instance-method" class="signature"><strong>#start_break</strong> : Nil</a>
+        
+          <div class="summary"><p>Starts a break condition.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#stopbits%3D%28sb%3ALibC%3A%3AInt%29-instance-method" class="signature"><strong>#stopbits=</strong>(sb : LibC::Int)</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#to_s%28io%3AIO%29%3ANil-instance-method" class="signature"><strong>#to_s</strong>(io : IO) : Nil</a>
+        
+          <div class="summary"><p>Formats the same local state as <code><a href="../SerialPort/Port.html#inspect%28io%3AIO%29%3ANil-instance-method">#inspect</a></code> without native queries.</p></div>
         
       </li>
     
       <li class="entry-summary">
         <a href="#to_unsafe%3APointer%28LibSerialPort%3A%3APort%29-instance-method" class="signature"><strong>#to_unsafe</strong> : Pointer(LibSerialPort::Port)</a>
         
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#transport-instance-method" class="signature"><strong>#transport</strong></a>
+          <div class="summary"><p>Returns a borrowed pointer.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#usb_bus_address-instance-method" class="signature"><strong>#usb_bus_address</strong></a>
+        <a href="#transport%3ATransport-instance-method" class="signature"><strong>#transport</strong> : Transport</a>
+        
+          <div class="summary"><p>The transport used by the port, independent of its open state.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#usb_manufacturer-instance-method" class="signature"><strong>#usb_manufacturer</strong></a>
+        <a href="#usb_ids%3ANamedTuple%28vendor_id%3AInt32%2Cproduct_id%3AInt32%29%7CNil-instance-method" class="signature"><strong>#usb_ids</strong> : NamedTuple(vendor_id: Int32, product_id: Int32) | Nil</a>
+        
+          <div class="summary"><p>USB vendor and product IDs, or <code>nil</code> for non-USB ports or missing metadata.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#usb_product-instance-method" class="signature"><strong>#usb_product</strong></a>
+        <a href="#usb_location%3ANamedTuple%28bus%3AInt32%2Caddress%3AInt32%29%7CNil-instance-method" class="signature"><strong>#usb_location</strong> : NamedTuple(bus: Int32, address: Int32) | Nil</a>
+        
+          <div class="summary"><p>USB bus and device address, or <code>nil</code> for non-USB ports or missing metadata.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#usb_serial-instance-method" class="signature"><strong>#usb_serial</strong></a>
+        <a href="#usb_manufacturer%3AString%7CNil-instance-method" class="signature"><strong>#usb_manufacturer</strong> : String | Nil</a>
+        
+          <div class="summary"><p>USB manufacturer, if available.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#usb_vid_pid-instance-method" class="signature"><strong>#usb_vid_pid</strong></a>
+        <a href="#usb_product%3AString%7CNil-instance-method" class="signature"><strong>#usb_product</strong> : String | Nil</a>
+        
+          <div class="summary"><p>USB product name, if available.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#usb_serial_number%3AString%7CNil-instance-method" class="signature"><strong>#usb_serial_number</strong> : String | Nil</a>
+        
+          <div class="summary"><p>USB serial number, if available.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#with_break%28%26%29-instance-method" class="signature"><strong>#with_break</strong>(&)</a>
+        
+          <div class="summary"><p>Asserts a break, yields <code>self</code> and returns the block's result.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#writable%3F%3ABool-instance-method" class="signature"><strong>#writable?</strong> : Bool</a>
+        
+          <div class="summary"><p>Whether the current connection permits writing, not whether space is available.</p></div>
         
       </li>
     
@@ -546,80 +776,6 @@
 
 
   <div class="methods-inherited">
-    
-      
-
-  <h3>Instance methods inherited from module <code><a href="../SerialPort/Port/Signals.html">SerialPort::Port::Signals</a></code></h3>
-  
-  
-    <a href="../SerialPort/Port/Signals.html#end_break%3ANil-instance-method" class="tooltip">
-      <span>end_break : Nil</span>
-    end_break</a>, 
-    
-  
-    <a href="../SerialPort/Port/Signals.html#signals%3ALibSerialPort%3A%3ASignal-instance-method" class="tooltip">
-      <span>signals : LibSerialPort::Signal</span>
-    signals</a>, 
-    
-  
-    <a href="../SerialPort/Port/Signals.html#start_break%3ANil-instance-method" class="tooltip">
-      <span>start_break : Nil</span>
-    start_break</a>
-    
-  
-
-
-      
-
-
-      
-
-
-      
-
-
-    
-      
-
-  <h3>Instance methods inherited from module <code><a href="../SerialPort/Port/Handling.html">SerialPort::Port::Handling</a></code></h3>
-  
-  
-    <a href="../SerialPort/Port/Handling.html#close%3ABool-instance-method" class="tooltip">
-      <span>close : Bool</span>
-    close</a>, 
-    
-  
-    <a href="../SerialPort/Port/Handling.html#closed%3F-instance-method" class="tooltip">
-      <span>closed?</span>
-    closed?</a>, 
-    
-  
-    <a href="../SerialPort/Port/Handling.html#finalize-instance-method" class="tooltip">
-      <span>finalize</span>
-    finalize</a>, 
-    
-  
-    <a href="../SerialPort/Port/Handling.html#open%28mode%3ASymbol%29%3ABool-instance-method" class="tooltip">
-      <span>open(mode : Symbol) : Bool</span>
-    open</a>, 
-    
-  
-    <a href="../SerialPort/Port/Handling.html#opened%3F%3ABool-instance-method" class="tooltip">
-      <span>opened? : Bool</span>
-    opened?</a>
-    
-  
-
-
-      
-
-
-      
-
-
-      
-
-
     
       
 
@@ -659,34 +815,66 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(port:Pointer(LibSerialPort::Port))-class-method">
+    <div class="entry-detail" id="copy_from(port:Pointer(LibSerialPort::Port)):self-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(port : Pointer(LibSerialPort::Port))
+        def self.<strong>copy_from</strong>(port : Pointer(LibSerialPort::Port)) : <span class="k">self</span>
 
-        <a class="method-permalink" href="#new%28port%3APointer%28LibSerialPort%3A%3APort%29%29-class-method">#</a>
+        <a class="method-permalink" href="#copy_from%28port%3APointer%28LibSerialPort%3A%3APort%29%29%3Aself-class-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Returns an independent, closed copy of a borrowed native descriptor.
+The caller retains ownership of <em>port</em> and must keep it alive during the copy.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="new(name:String)-class-method">
+    <div class="entry-detail" id="new(name:String|Path)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(name : String)
+        def self.<strong>new</strong>(name : String | Path)
 
-        <a class="method-permalink" href="#new%28name%3AString%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28name%3AString%7CPath%29-class-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Looks up the port by device name or path synchronously without opening it.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L105" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="open(name:String|Path,mode:Mode=:read_write):self-class-method">
+      <div class="signature">
+        
+        def self.<strong>open</strong>(name : String | Path, mode : <a href="../SerialPort/Mode.html">Mode</a> = <span class="n">:read_write</span>) : <span class="k">self</span>
+
+        <a class="method-permalink" href="#open%28name%3AString%7CPath%2Cmode%3AMode%3D%3Aread_write%29%3Aself-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Opens a port by device name or path. The caller is responsible for closing it.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -703,18 +891,194 @@
     Class Method Detail
   </h2>
   
-    <div class="entry-detail" id="list:Array(Port)-class-method">
+    <div class="entry-detail" id="any?:Bool-class-method">
       <div class="signature">
         
-        def self.<strong>list</strong> : Array(<a href="../SerialPort/Port.html">Port</a>)
+        def self.<strong>any?</strong> : Bool
 
-        <a class="method-permalink" href="#list%3AArray%28Port%29-class-method">#</a>
+        <a class="method-permalink" href="#any%3F%3ABool-class-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Whether at least one port is available, without copying native descriptors.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/enumeration.cr#L3" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="each(&amp;:Port-&gt;):Nil-class-method">
+      <div class="signature">
+        
+        def self.<strong>each</strong>(& : <a href="../SerialPort/Port.html">Port</a> -> ) : Nil
+
+        <a class="method-permalink" href="#each%28%26%3APort-%3E%29%3ANil-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Yields independent, closed ports. The native list is released on early exit.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="each_name(&amp;:String-&gt;):Nil-class-method">
+      <div class="signature">
+        
+        def self.<strong>each_name</strong>(& : String -> ) : Nil
+
+        <a class="method-permalink" href="#each_name%28%26%3AString-%3E%29%3ANil-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Yields available device names in native list order without copying
+descriptors. The strings remain valid after the native list is freed.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="empty?:Bool-class-method">
+      <div class="signature">
+        
+        def self.<strong>empty?</strong> : Bool
+
+        <a class="method-permalink" href="#empty%3F%3ABool-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether there are no available ports, without copying a native descriptor.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="names:Array(String)-class-method">
+      <div class="signature">
+        
+        def self.<strong>names</strong> : Array(String)
+
+        <a class="method-permalink" href="#names%3AArray%28String%29-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns available device names in native list order, without copying
+their descriptors. The names remain valid after the native list is freed.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="none?:Bool-class-method">
+      <div class="signature">
+        
+        def self.<strong>none?</strong> : Bool
+
+        <a class="method-permalink" href="#none%3F%3ABool-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether no ports are available, without copying native descriptors.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="one?:Bool-class-method">
+      <div class="signature">
+        
+        def self.<strong>one?</strong> : Bool
+
+        <a class="method-permalink" href="#one%3F%3ABool-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether exactly one port is available, without copying native descriptors.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="open(name:String|Path,mode:Mode=:read_write,&amp;)-class-method">
+      <div class="signature">
+        
+        def self.<strong>open</strong>(name : String | Path, mode : <a href="../SerialPort/Mode.html">Mode</a> = <span class="n">:read_write</span>, &)
+
+        <a class="method-permalink" href="#open%28name%3AString%7CPath%2Cmode%3AMode%3D%3Aread_write%2C%26%29-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Yields a newly opened instance of the receiving class and returns the
+block's result. Closes the original connection even if the block raises.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L10" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="size:Int32-class-method">
+      <div class="signature">
+        
+        def self.<strong>size</strong> : Int32
+
+        <a class="method-permalink" href="#size%3AInt32-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Counts available ports without copying their native descriptors.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -744,7 +1108,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -760,7 +1124,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L26" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L26" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -776,7 +1140,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L3" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L3" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -792,7 +1156,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L10" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L10" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -808,23 +1172,92 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L24" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L24" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="bluetooth_address-instance-method">
+    <div class="entry-detail" id="bluetooth_address:String|Nil-instance-method">
       <div class="signature">
         
-        def <strong>bluetooth_address</strong>
+        def <strong>bluetooth_address</strong> : String | Nil
 
-        <a class="method-permalink" href="#bluetooth_address-instance-method">#</a>
+        <a class="method-permalink" href="#bluetooth_address%3AString%7CNil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Bluetooth device address, if available.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L58" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L100" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="break_active?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>break_active?</strong> : Bool
+
+        <a class="method-permalink" href="#break_active%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether a break is active on the current open connection according to
+the wrapper's tracked state, without querying the device.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="close:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>close</strong> : Bool
+
+        <a class="method-permalink" href="#close%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Closes the connection synchronously. Returns <code>false</code> if already closed.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L147" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="closed?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>closed?</strong> : Bool
+
+        <a class="method-permalink" href="#closed%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>True for unopened, closed and retired ports.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -840,7 +1273,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L5" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L5" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -856,23 +1289,28 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L39" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L39" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="description-instance-method">
+    <div class="entry-detail" id="description:String|Nil-instance-method">
       <div class="signature">
         
-        def <strong>description</strong>
+        def <strong>description</strong> : String | Nil
 
-        <a class="method-permalink" href="#description-instance-method">#</a>
+        <a class="method-permalink" href="#description%3AString%7CNil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>The device description, if provided by the system.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L43" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -888,7 +1326,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L53" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L53" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -904,7 +1342,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L49" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L49" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -920,7 +1358,50 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L44" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L44" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="dup:self-instance-method">
+      <div class="signature">
+        
+        def <strong>dup</strong> : <span class="k">self</span>
+
+        <a class="method-permalink" href="#dup%3Aself-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Copy the port identity, never the open handle.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L88" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="end_break:Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>end_break</strong> : Nil
+
+        <a class="method-permalink" href="#end_break%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Ends a break condition on the open port.
+Cannot be used while a scoped break owns the connection.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -936,7 +1417,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L59" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L59" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -952,23 +1433,50 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="handle-instance-method">
+    <div class="entry-detail" id="handle:Handle-instance-method">
       <div class="signature">
         
-        def <strong>handle</strong>
+        def <strong>handle</strong> : <a href="../SerialPort/Port/Handle.html">Handle</a>
 
-        <a class="method-permalink" href="#handle-instance-method">#</a>
+        <a class="method-permalink" href="#handle%3AHandle-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Borrows the open OS handle. Do not close it or use it after the port closes.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L62" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L105" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="handle?:Handle|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>handle?</strong> : <a href="../SerialPort/Port/Handle.html">Handle</a> | Nil
+
+        <a class="method-permalink" href="#handle%3F%3AHandle%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Borrows the open OS handle, or returns nil when the port is closed or retired.
+Native errors still raise. Do not close the handle or use it after the port closes.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L119" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -984,23 +1492,70 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L36" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="name-instance-method">
+    <div class="entry-detail" id="inspect(io:IO):Nil-instance-method">
       <div class="signature">
         
-        def <strong>name</strong>
+        def <strong>inspect</strong>(io : IO) : Nil
 
-        <a class="method-permalink" href="#name-instance-method">#</a>
+        <a class="method-permalink" href="#inspect%28io%3AIO%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Shows local lifecycle state without querying the device.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L20" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L9" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="mode:Mode|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>mode</strong> : <a href="../SerialPort/Mode.html">Mode</a> | Nil
+
+        <a class="method-permalink" href="#mode%3AMode%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Access mode of the current open connection, or nil when closed or retired.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L25" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="name:String-instance-method">
+      <div class="signature">
+        
+        def <strong>name</strong> : String
+
+        <a class="method-permalink" href="#name%3AString-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The system device name, such as <code>/dev/ttyUSB0</code>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1016,7 +1571,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1032,7 +1587,72 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L30" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L30" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="open(mode:Mode=:read_write):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>open</strong>(mode : <a href="../SerialPort/Mode.html">Mode</a> = <span class="n">:read_write</span>) : Bool
+
+        <a class="method-permalink" href="#open%28mode%3AMode%3D%3Aread_write%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Opens the device synchronously. Returns <code>false</code> if already open,
+leaving the current mode unchanged even if <em>mode</em> differs.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L100" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="open(mode:Mode=:read_write,&amp;)-instance-method">
+      <div class="signature">
+        
+        def <strong>open</strong>(mode : <a href="../SerialPort/Mode.html">Mode</a> = <span class="n">:read_write</span>, &)
+
+        <a class="method-permalink" href="#open%28mode%3AMode%3D%3Aread_write%2C%26%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Opens a new connection, yields <code>self</code> and returns the block's result.
+An already-open port is rejected. Cleanup only closes this connection.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L114" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="open?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>open?</strong> : Bool
+
+        <a class="method-permalink" href="#open%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether this port currently owns an open connection.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L40" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1048,7 +1668,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/data.cr#L42" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L42" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1064,7 +1684,70 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L21" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L21" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="readable?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>readable?</strong> : Bool
+
+        <a class="method-permalink" href="#readable%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether the current connection permits reading, not whether data is ready.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L28" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="reopenable?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>reopenable?</strong> : Bool
+
+        <a class="method-permalink" href="#reopenable%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether this port is closed and can be opened again.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L45" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="retired?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>retired?</strong> : Bool
+
+        <a class="method-permalink" href="#retired%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>A retired port can never be reopened.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L50" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1080,7 +1763,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1096,7 +1779,72 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L13" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L13" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="send_break(duration:Time::Span):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>send_break</strong>(duration : Time::Span) : Nil
+
+        <a class="method-permalink" href="#send_break%28duration%3ATime%3A%3ASpan%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Asserts a break for a positive duration, then releases it.
+The caller must serialize access to the port while sleeping.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="signals:Signal-instance-method">
+      <div class="signature">
+        
+        def <strong>signals</strong> : <a href="../SerialPort/Signal.html">Signal</a>
+
+        <a class="method-permalink" href="#signals%3ASignal-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Queries the input signal lines on the open port.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="start_break:Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>start_break</strong> : Nil
+
+        <a class="method-permalink" href="#start_break%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Starts a break condition. Use <code><a href="../SerialPort/Port.html#end_break%3ANil-instance-method">#end_break</a></code> to release it.
+Cannot be used while a scoped break owns the connection.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1112,7 +1860,28 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L30" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L30" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="to_s(io:IO):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>to_s</strong>(io : IO) : Nil
+
+        <a class="method-permalink" href="#to_s%28io%3AIO%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Formats the same local state as <code><a href="../SerialPort/Port.html#inspect%28io%3AIO%29%3ANil-instance-method">#inspect</a></code> without native queries.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1125,106 +1894,184 @@
         <a class="method-permalink" href="#to_unsafe%3APointer%28LibSerialPort%3A%3APort%29-instance-method">#</a>
       </div>
       
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L7" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="transport-instance-method">
-      <div class="signature">
-        
-        def <strong>transport</strong>
-
-        <a class="method-permalink" href="#transport-instance-method">#</a>
-      </div>
+        <div class="doc">
+          
+          <p>Returns a borrowed pointer. Keep this port alive and never free the pointer.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L32" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L22" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="usb_bus_address-instance-method">
+    <div class="entry-detail" id="transport:Transport-instance-method">
       <div class="signature">
         
-        def <strong>usb_bus_address</strong>
+        def <strong>transport</strong> : <a href="../SerialPort/Transport.html">Transport</a>
 
-        <a class="method-permalink" href="#usb_bus_address-instance-method">#</a>
+        <a class="method-permalink" href="#transport%3ATransport-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>The transport used by the port, independent of its open state.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L36" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="usb_manufacturer-instance-method">
+    <div class="entry-detail" id="usb_ids:NamedTuple(vendor_id:Int32,product_id:Int32)|Nil-instance-method">
       <div class="signature">
         
-        def <strong>usb_manufacturer</strong>
+        def <strong>usb_ids</strong> : NamedTuple(vendor_id: Int32, product_id: Int32) | Nil
 
-        <a class="method-permalink" href="#usb_manufacturer-instance-method">#</a>
+        <a class="method-permalink" href="#usb_ids%3ANamedTuple%28vendor_id%3AInt32%2Cproduct_id%3AInt32%29%7CNil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>USB vendor and product IDs, or <code>nil</code> for non-USB ports or missing metadata.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L46" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L73" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="usb_product-instance-method">
+    <div class="entry-detail" id="usb_location:NamedTuple(bus:Int32,address:Int32)|Nil-instance-method">
       <div class="signature">
         
-        def <strong>usb_product</strong>
+        def <strong>usb_location</strong> : NamedTuple(bus: Int32, address: Int32) | Nil
 
-        <a class="method-permalink" href="#usb_product-instance-method">#</a>
+        <a class="method-permalink" href="#usb_location%3ANamedTuple%28bus%3AInt32%2Caddress%3AInt32%29%7CNil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>USB bus and device address, or <code>nil</code> for non-USB ports or missing metadata.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L50" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L53" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="usb_serial-instance-method">
+    <div class="entry-detail" id="usb_manufacturer:String|Nil-instance-method">
       <div class="signature">
         
-        def <strong>usb_serial</strong>
+        def <strong>usb_manufacturer</strong> : String | Nil
 
-        <a class="method-permalink" href="#usb_serial-instance-method">#</a>
+        <a class="method-permalink" href="#usb_manufacturer%3AString%7CNil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>USB manufacturer, if available.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L54" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L85" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="usb_vid_pid-instance-method">
+    <div class="entry-detail" id="usb_product:String|Nil-instance-method">
       <div class="signature">
         
-        def <strong>usb_vid_pid</strong>
+        def <strong>usb_product</strong> : String | Nil
 
-        <a class="method-permalink" href="#usb_vid_pid-instance-method">#</a>
+        <a class="method-permalink" href="#usb_product%3AString%7CNil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>USB product name, if available.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port.cr#L41" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L90" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="usb_serial_number:String|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>usb_serial_number</strong> : String | Nil
+
+        <a class="method-permalink" href="#usb_serial_number%3AString%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>USB serial number, if available.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L95" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="with_break(&amp;)-instance-method">
+      <div class="signature">
+        
+        def <strong>with_break</strong>(&)
+
+        <a class="method-permalink" href="#with_break%28%26%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Asserts a break, yields <code>self</code> and returns the block's result.
+Releases only the original connection's break, even if the block raises.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="writable?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>writable?</strong> : Bool
+
+        <a class="method-permalink" href="#writable%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether the current connection permits writing, not whether space is available.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L33" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1240,7 +2087,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/271c3bf/src/serialport/port/configuration.cr#L54" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L54" target="_blank">View source</a>]
         
       </div>
     </div>
