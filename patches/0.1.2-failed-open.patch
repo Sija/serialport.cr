@@ -1,6 +1,94 @@
 --- a/serialport.c
 +++ b/serialport.c
-@@ -586,8 +586,13 @@
+@@ -478,6 +478,13 @@
+ 	struct sp_port_config config;
+ 	enum sp_return ret;
+ 
++/* Preserve the native failure even if cleanup performs its own OS calls. */
++#define CLOSE_FAILED_OPEN() do { \
++	sp_os_error original_error = SP_GET_OS_ERROR(); \
++	sp_close(port); \
++	SP_SET_OS_ERROR(original_error); \
++} while (0)
++
+ 	TRACE("%p, 0x%x", port, flags);
+ 
+ 	CHECK_PORT();
+@@ -490,6 +497,7 @@
+ #ifdef _WIN32
+ 	DWORD desired_access = 0, flags_and_attributes = 0, errors;
+ 	char *escaped_port_name;
++	DWORD open_error;
+ 	COMSTAT status;
+ 
+ 	/* Prefix port name with '\\.\' to work with ports above COM9. */
+@@ -507,10 +515,21 @@
+ 	port->hdl = CreateFileA(escaped_port_name, desired_access, 0, 0,
+ 			 OPEN_EXISTING, flags_and_attributes, 0);
+ 
++	open_error = GetLastError();
+ 	free(escaped_port_name);
+ 
+-	if (port->hdl == INVALID_HANDLE_VALUE)
++	if (port->hdl == INVALID_HANDLE_VALUE) {
++		SetLastError(open_error);
+ 		RETURN_FAIL("Port CreateFile() failed");
++	}
++
++	/* sp_close may run before all event allocations have succeeded. */
++	memset(&port->read_ovl, 0, sizeof(port->read_ovl));
++	memset(&port->write_ovl, 0, sizeof(port->write_ovl));
++	memset(&port->wait_ovl, 0, sizeof(port->wait_ovl));
++	port->read_ovl.hEvent = INVALID_HANDLE_VALUE;
++	port->write_ovl.hEvent = INVALID_HANDLE_VALUE;
++	port->wait_ovl.hEvent = INVALID_HANDLE_VALUE;
+ 
+ 	/* All timeouts initially disabled. */
+ 	port->timeouts.ReadIntervalTimeout = 0;
+@@ -520,17 +539,15 @@
+ 	port->timeouts.WriteTotalTimeoutConstant = 0;
+ 
+ 	if (SetCommTimeouts(port->hdl, &port->timeouts) == 0) {
+-		sp_close(port);
++		CLOSE_FAILED_OPEN();
+ 		RETURN_FAIL("SetCommTimeouts() failed");
+ 	}
+ 
+ 	/* Prepare OVERLAPPED structures. */
+ #define INIT_OVERLAPPED(ovl) do { \
+-	memset(&port->ovl, 0, sizeof(port->ovl)); \
+-	port->ovl.hEvent = INVALID_HANDLE_VALUE; \
+-	if ((port->ovl.hEvent = CreateEvent(NULL, TRUE, TRUE, NULL)) \
+-			== INVALID_HANDLE_VALUE) { \
+-		sp_close(port); \
++	if (!(port->ovl.hEvent = CreateEvent(NULL, TRUE, TRUE, NULL))) { \
++		port->ovl.hEvent = INVALID_HANDLE_VALUE; \
++		CLOSE_FAILED_OPEN(); \
+ 		RETURN_FAIL(#ovl "CreateEvent() failed"); \
+ 	} \
+ } while (0)
+@@ -541,17 +558,18 @@
+ 
+ 	/* Set event mask for RX and error events. */
+ 	if (SetCommMask(port->hdl, EV_RXCHAR | EV_ERR) == 0) {
+-		sp_close(port);
++		CLOSE_FAILED_OPEN();
+ 		RETURN_FAIL("SetCommMask() failed");
+ 	}
+ 
+ 	port->writing = FALSE;
+ 	port->wait_running = FALSE;
++	port->last_wait_thread_exited = FALSE;
+ 
+ 	ret = restart_wait(port);
+ 
+ 	if (ret < 0) {
+-		sp_close(port);
++		CLOSE_FAILED_OPEN();
+ 		RETURN_CODEVAL(ret);
+ 	}
+ #else
+@@ -586,8 +604,13 @@
  	 * descriptor is already locked by another process.
  	 */
  #ifdef HAVE_FLOCK
@@ -15,7 +103,7 @@
  #endif
  
  #ifdef TIOCEXCL
-@@ -596,8 +601,13 @@
+@@ -596,8 +619,13 @@
  	 * lead to EINVAL or ENOTTY.
  	 * These errors aren't fatal and can be ignored.
  	 */
@@ -30,17 +118,126 @@
  #endif
  
  #endif
-@@ -666,8 +676,12 @@
+@@ -605,7 +633,7 @@
+ 	ret = get_config(port, &data, &config);
+ 
+ 	if (ret < 0) {
+-		sp_close(port);
++		CLOSE_FAILED_OPEN();
+ 		RETURN_CODEVAL(ret);
+ 	}
+ 
+@@ -666,17 +694,21 @@
  #endif
  
  #ifdef _WIN32
 -	if (ClearCommError(port->hdl, &errors, &status) == 0)
 +	if (ClearCommError(port->hdl, &errors, &status) == 0) {
-+		DWORD error = GetLastError();
-+		sp_close(port);
-+		SetLastError(error);
++		CLOSE_FAILED_OPEN();
  		RETURN_FAIL("ClearCommError() failed");
 +	}
  #endif
  
  	ret = set_config(port, &data, &config);
+ 
+ 	if (ret < 0) {
+-		sp_close(port);
++		CLOSE_FAILED_OPEN();
+ 		RETURN_CODEVAL(ret);
+ 	}
+ 
++#undef INIT_OVERLAPPED
++#undef CLOSE_FAILED_OPEN
+ 	RETURN_OK();
+ }
+ 
+@@ -695,18 +727,28 @@
+ 	port->hdl = INVALID_HANDLE_VALUE;
+ 
+ 	/* Close event handles for overlapped structures. */
++	DWORD close_error = ERROR_SUCCESS;
+ #define CLOSE_OVERLAPPED(ovl) do { \
+-	if (port->ovl.hEvent != INVALID_HANDLE_VALUE && \
+-		CloseHandle(port->ovl.hEvent) == 0) \
+-		RETURN_FAIL(# ovl "event CloseHandle() failed"); \
++	if (port->ovl.hEvent != INVALID_HANDLE_VALUE) { \
++		if (CloseHandle(port->ovl.hEvent) == 0) { \
++			if (close_error == ERROR_SUCCESS) \
++				close_error = GetLastError(); \
++		} else { \
++			port->ovl.hEvent = INVALID_HANDLE_VALUE; \
++		} \
++	} \
+ } while (0)
+ 	CLOSE_OVERLAPPED(read_ovl);
+ 	CLOSE_OVERLAPPED(write_ovl);
+ 	CLOSE_OVERLAPPED(wait_ovl);
++#undef CLOSE_OVERLAPPED
+ 
+-	if (port->write_buf) {
+-		free(port->write_buf);
+-		port->write_buf = NULL;
++	free(port->write_buf);
++	port->write_buf = NULL;
++	port->write_buf_size = 0;
++	if (close_error != ERROR_SUCCESS) {
++		SetLastError(close_error);
++		RETURN_FAIL("Event CloseHandle() failed");
+ 	}
+ #else
+ #ifdef TIOCNXCL
+@@ -2554,7 +2596,7 @@
+ 	TRACE_VOID();
+ 
+ #ifdef _WIN32
+-	char *message;
++	char *message = NULL;
+ 	DWORD error = GetLastError();
+ 
+ 	DWORD length = FormatMessageA(
+@@ -2570,6 +2612,9 @@
+ 	if (length >= 2 && message[length - 2] == '\r')
+ 		message[length - 2] = '\0';
+ 
++	SetLastError(error);
++	if (!message)
++		return NULL;
+ 	RETURN_STRING(message);
+ #else
+ 	RETURN_STRING(strerror(errno));
+--- a/libserialport_internal.h
++++ b/libserialport_internal.h
+@@ -214,17 +214,30 @@
+ 
+ extern void (*sp_debug_handler)(const char *format, ...);
+ 
+-/* Debug output macros. */
++/* Debug output macros. Keep the system error available to the caller. */
++#ifdef _WIN32
++typedef DWORD sp_os_error;
++#define SP_GET_OS_ERROR() GetLastError()
++#define SP_SET_OS_ERROR(error) SetLastError(error)
++#else
++typedef int sp_os_error;
++#define SP_GET_OS_ERROR() errno
++#define SP_SET_OS_ERROR(error) (errno = (error))
++#endif
+ #define DEBUG_FMT(fmt, ...) do { \
++	sp_os_error debug_error = SP_GET_OS_ERROR(); \
+ 	if (sp_debug_handler) \
+ 		sp_debug_handler(fmt ".\n", __VA_ARGS__); \
++	SP_SET_OS_ERROR(debug_error); \
+ } while (0)
+ #define DEBUG(msg) DEBUG_FMT(msg, NULL)
+ #define DEBUG_ERROR(err, msg) DEBUG_FMT("%s returning " #err ": " msg, __func__)
+-#define DEBUG_FAIL(msg) do {               \
++#define DEBUG_FAIL(msg) do { \
++	sp_os_error failure_error = SP_GET_OS_ERROR(); \
+ 	char *errmsg = sp_last_error_message(); \
+-	DEBUG_FMT("%s returning SP_ERR_FAIL: " msg ": %s", __func__, errmsg); \
++	DEBUG_FMT("%s returning SP_ERR_FAIL: " msg ": %s", __func__, errmsg ? errmsg : "Unknown OS error"); \
+ 	sp_free_error_message(errmsg); \
++	SP_SET_OS_ERROR(failure_error); \
+ } while (0);
+ #define RETURN() do { \
+ 	DEBUG_FMT("%s returning", __func__); \
