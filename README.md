@@ -111,6 +111,10 @@ native port descriptors. So do `Port.any?`, `Port.none?` and `Port.one?` without
 a block or pattern. Each call obtains a fresh list. If you need both
 names and a count, use `names = SerialPort::Port.names` and `names.size`.
 
+For an iterator, use `SerialPort::Port.names.each`. The array is built up
+front and the native list is released before iteration starts. Use
+`Port.each_name` with a block to stop early without building an array.
+
 Devices can appear or disappear between calls. Use `SerialPort::Port.first?`
 to select a port in one enumeration rather than checking `empty?` and then
 calling `first`. For several queries, keep one snapshot:
@@ -781,6 +785,19 @@ For repeated queries, take a snapshot with `events.ports`,
 hash of ports to masks retain the original port objects in registration order.
 Later changes to the set do not change these collections. The ports themselves
 can still close or reopen, so a snapshot is not a readiness or lifetime check.
+
+For iterator operations, use `events.ports.each` or `events.to_h.each`.
+These iterate over an array or hash built up front, not the live event set.
+For example, the iterator can outlive the set that supplied its registrations:
+
+```crystal
+registrations = SerialPort::EventSet.open do |events|
+  events.add(port, :rx_ready)
+  events.to_h.each
+end
+first_input = registrations.find { |_, mask| mask.rx_ready? }
+pp first_input
+```
 
 With multiple ports, check each one after the wait. Serialize access to
 the set and coordinate with every registered port. Close the set before
