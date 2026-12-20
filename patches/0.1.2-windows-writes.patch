@@ -1,0 +1,270 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -856,4 +856,8 @@
+ }
+ 
++#ifdef _WIN32
++static enum sp_return await_write_completion(struct sp_port *port);
++#endif
++
+ SP_API enum sp_return sp_drain(struct sp_port *port)
+ {
+@@ -865,4 +869,5 @@
+ 
+ #ifdef _WIN32
++	TRY(await_write_completion(port));
+ 	/* Returns non-zero upon success, 0 upon failure. */
+ 	if (FlushFileBuffers(port->hdl) == 0)
+@@ -954,4 +959,8 @@
+ 		if (!result)
+ 			RETURN_FAIL("Previous write failed to complete");
++		if (bytes_written != port->pending_write_size) {
++			SetLastError(ERROR_WRITE_FAULT);
++			RETURN_FAIL("Previous write was incomplete");
++		}
+ 		DEBUG("Previous write completed");
+ 	}
+@@ -959,4 +968,93 @@
+ 	RETURN_OK();
+ }
++
++/* Only a failed submission with no outstanding operation needs manual
++ * re-signaling. The system signals successful or pending writes itself. */
++static enum sp_return submit_write(struct sp_port *port, const void *buf, DWORD count)
++{
++	if (!WriteFile(port->hdl, buf, count, NULL, &port->write_ovl)) {
++		DWORD error = GetLastError();
++		if (error != ERROR_IO_PENDING) {
++			SetEvent(port->write_ovl.hEvent);
++			SetLastError(error);
++			RETURN_FAIL("WriteFile() failed");
++		}
++	}
++	RETURN_OK();
++}
++
++/* Keep the original duration and start counter separate so even a long
++ * finite timeout cannot overflow an absolute counter deadline. */
++struct write_timeout {
++	DWORD ms;
++	uint64_t frequency, start;
++};
++
++static enum sp_return start_write_timeout(struct write_timeout *timeout, DWORD ms)
++{
++	LARGE_INTEGER frequency, count;
++
++	timeout->ms = ms;
++	if (ms) {
++		QueryPerformanceCounter(&count);
++		if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0)
++			RETURN_FAIL("QueryPerformanceFrequency() failed");
++		timeout->frequency = (uint64_t) frequency.QuadPart;
++		timeout->start = (uint64_t) count.QuadPart;
++	}
++	RETURN_OK();
++}
++
++/* The fractional second normally fits a multiplication by 1000. Fall back
++ * to comparing tick thresholds for very large counter frequencies. */
++static DWORD fraction_ms(uint64_t ticks, uint64_t frequency)
++{
++	if (ticks <= UINT64_MAX / 1000)
++		return (DWORD) (ticks * 1000 / frequency);
++
++	DWORD low = 0, high = 1000;
++	while (high - low > 1) {
++		DWORD mid = low + (high - low) / 2;
++		uint64_t threshold = (frequency / 1000) * mid +
++			((frequency % 1000) * mid + 999) / 1000;
++		if (ticks < threshold)
++			high = mid;
++		else
++			low = mid;
++	}
++	return low;
++}
++
++/* Subtract elapsed whole milliseconds from the integer budget. This is
++ * equivalent to rounding positive remaining time up, without truncating
++ * the frequency to ticks per millisecond or multiplying the full budget. */
++static bool write_remaining_ms(const struct write_timeout *timeout, DWORD *ms)
++{
++	LARGE_INTEGER count;
++	uint64_t elapsed, seconds, elapsed_ms;
++
++	if (!timeout->ms) {
++		*ms = 0;
++		return true;
++	}
++
++	QueryPerformanceCounter(&count);
++	elapsed = (uint64_t) count.QuadPart - timeout->start;
++	if (elapsed <= UINT64_MAX / 1000) {
++		elapsed_ms = elapsed * 1000 / timeout->frequency;
++	} else {
++		seconds = elapsed / timeout->frequency;
++		if (seconds > timeout->ms / 1000)
++			return false;
++		elapsed_ms = seconds * 1000 +
++			fraction_ms(elapsed % timeout->frequency, timeout->frequency);
++	}
++	if (elapsed_ms >= timeout->ms)
++		return false;
++
++	*ms = timeout->ms - (DWORD) elapsed_ms;
++	return true;
++}
++
+ #endif
+ 
+@@ -985,8 +1083,22 @@
+ 	size_t remaining_bytes, total_bytes_written = 0;
+ 	const uint8_t *write_ptr = (uint8_t *) buf;
+-	bool result;
+-	struct timeout timeout;
+-
+-	timeout_start(&timeout, timeout_ms);
++	struct write_timeout timeout;
++
++	TRY(start_write_timeout(&timeout, timeout_ms));
++	/* Account for an earlier asynchronous write in the same budget. */
++	while (port->writing && timeout_ms) {
++		DWORD wait_result;
++
++		if (!write_remaining_ms(&timeout, &remaining_ms))
++			RETURN_INT(0);
++		/* MAXDWORD is INFINITE for WaitForSingleObject, even when the
++		 * caller's timeout is finite. Wait in bounded intervals. */
++		wait_result = WaitForSingleObject(port->write_ovl.hEvent,
++			remaining_ms == MAXDWORD ? MAXDWORD - 1 : remaining_ms);
++		if (wait_result == WAIT_OBJECT_0)
++			break;
++		if (wait_result != WAIT_TIMEOUT)
++			RETURN_FAIL("Waiting for previous write failed");
++	}
+ 
+ 	TRY(await_write_completion(port));
+@@ -994,10 +1106,21 @@
+ 	while (total_bytes_written < count) {
+ 
+-		if (timeout_check(&timeout))
+-			break;
+-
+-		remaining_ms = timeout_remaining_ms(&timeout);
++		if (!write_remaining_ms(&timeout, &remaining_ms))
++			break;
+ 
+ 		TRY(set_write_timeout(port, remaining_ms));
++		/* Lock contention and driver setup count against this chunk.
++		 * Correct once: repeatedly reprogramming a slow driver could
++		 * consume the whole budget without submitting any data. */
++		if (timeout_ms) {
++			DWORD adjusted_ms;
++			if (!write_remaining_ms(&timeout, &adjusted_ms))
++				break;
++			if (adjusted_ms < remaining_ms) {
++				TRY(set_write_timeout(port, adjusted_ms));
++				if (!write_remaining_ms(&timeout, &adjusted_ms))
++					break;
++			}
++		}
+ 
+ 		/* Reduce write size if it exceeds the WriteFile limit. */
+@@ -1010,28 +1133,17 @@
+ 		/* Start write. */
+ 
+-		result = WriteFile(port->hdl, write_ptr, write_size, NULL, &port->write_ovl);
+-
+-		timeout_update(&timeout);
+-
+-		if (result) {
+-			DEBUG("Write completed immediately");
+-			bytes_written = write_size;
+-		} else if (GetLastError() == ERROR_IO_PENDING) {
+-			DEBUG("Waiting for write to complete");
+-			if (GetOverlappedResult(port->hdl, &port->write_ovl, &bytes_written, TRUE) == 0) {
+-				if (GetLastError() == ERROR_SEM_TIMEOUT) {
+-					DEBUG("Write timed out");
+-					break;
+-				} else {
+-					RETURN_FAIL("GetOverlappedResult() failed");
+-				}
+-			}
+-			DEBUG_FMT("Write completed, %d/%d bytes written", bytes_written, write_size);
+-		} else {
+-			RETURN_FAIL("WriteFile() failed");
++		TRY(submit_write(port, write_ptr, write_size));
++
++		/* Success can mean a partial transfer, even on immediate completion. */
++		if (!GetOverlappedResult(port->hdl, &port->write_ovl, &bytes_written, TRUE)) {
++			if (timeout_ms && GetLastError() == ERROR_SEM_TIMEOUT)
++				break;
++			RETURN_FAIL("GetOverlappedResult() failed");
+ 		}
+ 
+ 		write_ptr += bytes_written;
+ 		total_bytes_written += bytes_written;
++		if (bytes_written < write_size)
++			break;
+ 	}
+ 
+@@ -1112,15 +1224,8 @@
+ 	size_t buf_bytes;
+ 
+-	/* Check whether previous write is complete. */
+-	if (port->writing) {
+-		if (HasOverlappedIoCompleted(&port->write_ovl)) {
+-			DEBUG("Previous write completed");
+-			port->writing = 0;
+-		} else {
+-			DEBUG("Previous write not complete");
+-			/* Can't take a new write until the previous one finishes. */
+-			RETURN_INT(0);
+-		}
+-	}
++	/* A completed request may have failed. Check it before reusing its buffer. */
++	if (port->writing && !HasOverlappedIoCompleted(&port->write_ovl))
++		RETURN_INT(0);
++	TRY(await_write_completion(port));
+ 
+ 	/* Set timeout. */
+@@ -1135,19 +1240,15 @@
+ 	memcpy(port->write_buf, buf, buf_bytes);
+ 
+-	/* Start asynchronous write. */
+-	if (WriteFile(port->hdl, port->write_buf, (DWORD) buf_bytes, NULL, &port->write_ovl) == 0) {
+-		if (GetLastError() == ERROR_IO_PENDING) {
+-			if ((port->writing = !HasOverlappedIoCompleted(&port->write_ovl)))
+-				DEBUG("Asynchronous write completed immediately");
+-			else
+-				DEBUG("Asynchronous write running");
+-		} else {
+-			/* Actual failure of some kind. */
+-			RETURN_FAIL("WriteFile() failed");
+-		}
+-	}
+-
+-	DEBUG("All bytes written immediately");
+-
++	/* Only a genuinely pending write transfers ownership to the port. */
++	DWORD accepted;
++	TRY(submit_write(port, port->write_buf, (DWORD) buf_bytes));
++
++	if (GetOverlappedResult(port->hdl, &port->write_ovl, &accepted, FALSE))
++		RETURN_INT((int) accepted);
++	if (GetLastError() != ERROR_IO_INCOMPLETE)
++		RETURN_FAIL("GetOverlappedResult() failed");
++
++	port->pending_write_size = (DWORD) buf_bytes;
++	port->writing = TRUE;
+ 	RETURN_INT((int) buf_bytes);
+ #else
+--- a/libserialport_internal.h
++++ b/libserialport_internal.h
+@@ -158,4 +158,5 @@
+ 	BYTE *write_buf;
+ 	DWORD write_buf_size;
++	DWORD pending_write_size;
+ 	BOOL writing;
+ 	BOOL wait_running;
