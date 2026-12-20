@@ -28,8 +28,8 @@ module SerialPort
         ptr
       end
 
-      # Creates a configuration from the supplied settings. Omitted fields
-      # and explicit `nil` values leave the corresponding settings unchanged.
+      # Creates a configuration with only the supplied non-nil settings.
+      # Omitted fields and explicit `nil` values are unspecified.
       def_config_keywords :initialize, Nil do |settings|
         Config.validate_settings!(settings)
         @ptr = allocate_config
@@ -341,7 +341,8 @@ module SerialPort
           value unless value == {{ definition[:unset] }}
         end
 
-        # Pass nil to leave the setting unchanged when applying this configuration.
+        # Assigning `nil` removes this field from the configuration. Applying
+        # the configuration then leaves this device setting unchanged.
         def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
           ptr = to_unsafe
           Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
