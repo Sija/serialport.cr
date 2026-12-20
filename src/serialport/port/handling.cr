@@ -1,36 +1,157 @@
 module SerialPort
   class Port
-    module Handling
-      getter? opened : Bool = false
+    # Opens a port by device name or path. The caller is responsible for closing it.
+    def self.open(name : String | Path, mode : Mode = :read_write) : self
+      new(name.to_s).tap(&.open(mode))
+    end
 
-      def finalize
-        # Finalizers must not raise. Explicit close reports errors.
-        LibSerialPort.close(@ptr) if opened?
-        LibSerialPort.free_port(@ptr)
+    # Yields a newly opened instance of the receiving class and returns the
+    # block's result. Closes the original connection even if the block raises.
+    def self.open(name : String | Path, mode : Mode = :read_write, &)
+      name = name.to_s
+      new(name).with_open(mode, name) { |port| yield port }
+    end
+
+    private enum State
+      Closed
+      Open
+      CloseFailed
+      Finalized
+    end
+
+    @state = State::Closed
+
+    # Access mode of the current open connection, or nil when closed or retired.
+    getter mode : Mode?
+
+    # Whether the current connection permits reading, not whether data is ready.
+    def readable? : Bool
+      mode.try(&.read?) || false
+    end
+
+    # Whether the current connection permits writing, not whether space is available.
+    def writable? : Bool
+      mode.try(&.write?) || false
+    end
+
+    protected getter open_generation = 0_u64
+
+    # Whether this port currently owns an open connection.
+    def open? : Bool
+      @state.open?
+    end
+
+    # Whether this port is closed and can be opened again.
+    def reopenable? : Bool
+      @state.closed?
+    end
+
+    # A retired port can never be reopened.
+    def retired? : Bool
+      @state.close_failed? || @state.finalized?
+    end
+
+    protected def check_open! : Nil
+      check_usable!
+      raise ClosedError.new("Port is closed") if closed?
+    end
+
+    protected def same_connection?(generation : UInt64) : Bool
+      open? && open_generation == generation
+    end
+
+    private def check_connection!(generation : UInt64, operation : String) : Nil
+      unless same_connection?(generation)
+        raise ClosedError.new("Port connection changed while #{operation}")
       end
+    end
 
-      def closed?
-        !opened?
-      end
+    private def check_usable!
+      raise ClosedError.new("Port has been finalized") if @state.finalized?
+      raise ClosedError.new("Close failed, create a new port") if @state.close_failed?
+    end
 
-      def open(mode : Symbol) : Bool
-        return false if opened?
+    private def native_open(mode)
+      LibSerialPort.open(@ptr, mode)
+    end
+
+    private def native_close
+      LibSerialPort.close(@ptr)
+    end
+
+    # :nodoc:
+    def finalize
+      return if @state.finalized?
+      was_open = open?
+      @state = State::Finalized
+      @mode = nil
+      native_close if was_open
+      LibSerialPort.free_port(@ptr) unless @ptr.null?
+      @ptr = Pointer(LibSerialPort::Port).null
+    end
+
+    # True for unopened, closed and retired ports.
+    def closed? : Bool
+      !open?
+    end
+
+    # Opens the device synchronously. Returns `false` if already open,
+    # leaving the current mode unchanged even if *mode* differs.
+    def open(mode : Mode = :read_write) : Bool
+      SerialPort.validate_flags!(mode, "Invalid port mode")
+      return false if open?
+      check_usable!
+      SerialPort.check! native_open(mode)
+      @state = State::Open
+      @mode = mode
+      @break_state = BreakState::Inactive
+      @open_generation &+= 1
+      true
+    end
+
+    # Opens a new connection, yields `self` and returns the block's result.
+    # An already-open port is rejected. Cleanup only closes this connection.
+    def open(mode : Mode = :read_write, &)
+      with_open(mode, nil) { |port| yield port }
+    end
+
+    protected def with_open(mode : Mode, label : String?, &)
+      raise InvalidStateError.new("Port is already open") unless open(mode)
+      with_connection_cleanup(open_generation, "close", -> { close; nil }, label) { yield self }
+    end
+
+    private def with_connection_cleanup(generation : UInt64, action : String, cleanup : ->, label : String? = nil, &)
+      failed = false
+      begin
+        yield
+      rescue ex
+        failed = true
+        raise ex
+      ensure
         begin
-          mode = LibSerialPort::Mode.parse(mode.to_s)
-          SerialPort.check! LibSerialPort.open(self, mode)
-          @opened = true
+          cleanup.call if same_connection?(generation)
+        rescue error
+          raise error unless failed
+          log_cleanup_failure(action, label, error)
         end
-        true
       end
+    end
 
-      def close : Bool
-        return false if closed?
-        begin
-          SerialPort.check! LibSerialPort.close(self)
-          @opened = false
-        end
-        true
-      end
+    private def log_cleanup_failure(action : String, label : String?, error : ::Exception) : Nil
+      Log.warn(exception: error) { "Failed to #{action} #{label || inspect} while handling another error" }
+    rescue
+      # Preserve the operation's exception even if the logging backend fails.
+    end
+
+    # Closes the connection synchronously. Returns `false` if already closed.
+    def close : Bool
+      return false if closed?
+      # A failed close may have released the descriptor. Never retry it.
+      @state = State::CloseFailed
+      @mode = nil
+      SerialPort.check! native_close
+      @state = State::Closed
+      true
     end
   end
 end

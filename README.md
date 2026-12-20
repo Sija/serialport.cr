@@ -42,9 +42,121 @@ dependencies:
 
 ```crystal
 require "serialport"
+
+SerialPort::Port.each_name { |name| puts name }
 ```
 
+### Choosing an operation
+
+| Intent | API |
+| --- | --- |
+| Iterate names or get an array | `Port.each_name`, `Port.names` |
+| Discover ports with metadata | `Port.each`, `Port.find` |
+| Open for the duration of a block | `Port.open { ... }` |
+
+### Opening and discovering ports
+
+`Port.new` and both forms of `Port.open` accept a device name as a `String`
+or a `Path`. A path is passed to the native library as written, without
+normalization by the wrapper. On POSIX, libserialport 0.1.2 resolves symlinks
+when `realpath` is available. The port's `name` is a `String` and may differ
+from the supplied path. A missing path can fail at lookup, before opening.
+
+```crystal
+device = Path["/dev", "ttyUSB0"]
+SerialPort::Port.open(device, :read) do |connection|
+  puts connection.name
+end
+```
+
+`Port.open` closes the port when the block exits, even on an exception.
+Without a block, it returns an open port that you must close. `Port.new`
+returns a closed port. Use `port.open?` to check its state. `port.mode` reports
+the current access mode, not readiness, and is `nil` when closed.
+
+With libserialport 0.1.2, POSIX opens request exclusive access where
+supported. Reuse an open connection rather than opening the same device
+twice. On unpatched 0.1.2, failed lock attempts can leak descriptors.
+The wrapper cannot safely close an unowned handle after a failed open.
+
+When the OS reports a baud rate of zero at open, 0.1.2 substitutes 9600.
+Set the baud rate explicitly if your protocol requires a particular speed.
+
+`port.readable?` and `port.writable?` report the access mode requested
+when opening the port. Both return `false` when closed. They do not check
+whether the device is still connected, whether data or output space is
+available, or whether the OS will accept the next operation.
+
+`Port.each_name`, `Port.names`, `Port.size` and `Port.empty?` avoid copying
+native port descriptors. So do `Port.any?`, `Port.none?` and `Port.one?` without
+a block or pattern. Each call obtains a fresh list. If you need both
+names and a count, use `names = SerialPort::Port.names` and `names.size`.
+
+For an iterator, use `SerialPort::Port.names.each`. The array is built up
+front and the native list is released before iteration starts. Use
+`Port.each_name` with a block to stop early without building an array.
+
+Devices can appear or disappear between calls. Use `SerialPort::Port.first?`
+to select a port in one enumeration rather than checking `empty?` and then
+calling `first`. For several queries, keep one snapshot:
+
+```crystal
+ports = SerialPort::Port.to_a
+puts ports.size
+ports.each { |device| puts device.name }
+```
+
+`Port.each` yields independent, closed descriptors.
+
+Without a block, `port.open(mode)` returns `false` if already open, even when
+the requested mode differs. It never changes the current mode. Close and
+reopen the port to switch modes.
+
+A scoped open rejects an already-open port and closes only the connection
+it opened. If you close and reopen the device inside the block, you own the
+replacement connection.
+
+Missing descriptions, USB metadata and Bluetooth addresses return `nil`.
+Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
+`bus` and `address`, and `port.usb_serial_number` for the serial number.
+
+Port cleanup never acts on a replacement connection. If a port block raises
+and cleanup also fails, the block exception takes precedence and the cleanup
+failure is logged.
+
+### Transport and signals
+
+Use `port.transport.usb?`, `port.transport.bluetooth?` or
+`port.transport.native?` to identify the transport without opening the port.
+On an open port, query the input lines once to check several flags from
+the same snapshot:
+
+```crystal
+signals = port.signals
+puts "Ready" if signals.cts? && signals.dsr?
+puts "Carrier detected" if signals.dcd?
+puts "Ringing" if signals.ri?
+```
+
+### Break conditions
+
+Use `port.send_break(100.milliseconds)` for a timed break. The duration
+must be positive. To control the interval yourself, use
+`port.with_break { sleep 100.milliseconds }`. The block receives the port
+and returns its result to the caller. Both forms release the break on
+exceptions without touching a replacement connection.
+
+`port.break_active?` reports whether this wrapper has asserted a break on
+the current connection. It does not query the hardware.
+
+Do not nest scoped breaks or manually start or end one inside a scoped
+break. Serialize access to the port while the scope is active, including
+while the fiber sleeps.
+
 ## Development
+
+The `serialport` log source reports cleanup failures while another exception
+is in flight.
 
 Run `crystal spec` with Crystal 1.19.0 and the latest supported 1.x version.
 
