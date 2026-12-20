@@ -31,7 +31,8 @@ module SerialPort
 
       # Creates a configuration from the supplied settings. Omitted fields
       # and explicit `nil` values leave the corresponding settings unchanged.
-      def_config_keywords :initialize, Nil do
+      def_config_keywords :initialize, Nil do |settings|
+        Config.validate_settings!(settings)
         @ptr = allocate_config
         begin
           {% for field, definition in FIELDS %}

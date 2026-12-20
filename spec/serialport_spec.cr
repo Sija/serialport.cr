@@ -644,6 +644,17 @@ describe SerialPort::Port::Config do
     SerialPort::Port::Config.new(**settings).to_named_tuple.should eq(settings)
   end
 
+  it "rejects invalid constructor keywords before requesting a native allocation" do
+    before = SerialPort::Port::Config.allocations
+    expect_raises(ArgumentError, "Invalid xon_xoff") do
+      SerialPort::Port::Config.new(baud_rate: 9600, parity: :none, xon_xoff: :invalid)
+    end
+    expect_raises(ArgumentError, "Negative baud_rate") do
+      SerialPort::Port::Config.new(baud_rate: -1, parity: :invalid)
+    end
+    SerialPort::Port::Config.allocations.should eq(before)
+  end
+
   it "constructs an independent partial configuration from typed keywords" do
     config = SerialPort::Port::Config.new(
       baud_rate: 115200, data_bits: 8, stop_bits: 1, parity: :none,
