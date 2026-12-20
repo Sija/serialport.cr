@@ -8,8 +8,17 @@ module SerialPort
     def read_config : Config
       check_open!
       config = Config.new
-      SerialPort.check! LibSerialPort.get_config(self, config)
+      begin
+        SerialPort.check! native_read_config(config)
+      rescue ex
+        config.release_config
+        raise ex
+      end
       config
+    end
+
+    private def native_read_config(config : Config)
+      LibSerialPort.get_config(self, config)
     end
 
     # Applies the specified settings to the open port. An empty config skips the write.

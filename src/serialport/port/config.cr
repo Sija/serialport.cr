@@ -343,7 +343,7 @@ module SerialPort
         release_config
       end
 
-      private def release_config : Nil
+      protected def release_config : Nil
         return if @ptr.null?
         LibSerialPort.free_config(@ptr)
         @ptr = Pointer(LibSerialPort::PortConfig).null
