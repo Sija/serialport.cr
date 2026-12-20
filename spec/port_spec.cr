@@ -80,9 +80,19 @@ require "./spec_helper"
 describe SerialPort::Port do
   it "rejects operations requiring an open port before native calls" do
     port = TestPort.new
-    {% for method in %w[handle signals start_break end_break] %}
+    {% for method in %w[read_config handle signals start_break end_break] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }} }
     {% end %}
+    expect_raises(SerialPort::ClosedError) { port.baud_rate = 115200 }
+    expect_raises(SerialPort::ClosedError) { port.data_bits = 8 }
+    expect_raises(SerialPort::ClosedError) { port.stop_bits = 1 }
+    expect_raises(SerialPort::ClosedError) { port.parity = :even }
+    expect_raises(SerialPort::ClosedError) { port.rts = :on }
+    expect_raises(SerialPort::ClosedError) { port.cts = :ignore }
+    expect_raises(SerialPort::ClosedError) { port.dtr = :on }
+    expect_raises(SerialPort::ClosedError) { port.dsr = :ignore }
+    expect_raises(SerialPort::ClosedError) { port.xon_xoff = :in_out }
+    expect_raises(SerialPort::ClosedError) { port.flow_control = :none }
   end
 
   it "rejects USB metadata access on a finalized port" do
@@ -117,6 +127,13 @@ describe SerialPort::Port do
     disconnected.open
     expect_raises(SerialPort::OSError) { disconnected.close }
     disconnected.to_s.should eq("#<DisconnectedPort state=CloseFailed>")
+  end
+
+  it "rejects snapshot reads on closed and retired ports" do
+    port = TestPort.new
+    expect_raises(SerialPort::ClosedError) { port.read_config }
+    port.finalize
+    expect_raises(SerialPort::ClosedError) { port.read_config }
   end
 
   it "rejects a null borrowed descriptor before copying" do

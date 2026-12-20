@@ -1,64 +1,52 @@
+require "./config"
+
 module SerialPort
   class Port
-    @config : PortConfig?
-
-    def config : PortConfig
-      @config ||= begin
-        config = PortConfig.new
-        SerialPort.check! LibSerialPort.get_config(self, config)
-        config
+    # A fresh snapshot. Changes take effect only when explicitly applied.
+    def read_config : Config
+      check_open!
+      config = Config.new
+      begin
+        SerialPort.check! native_read_config(config)
+      rescue ex
+        config.release_config
+        raise ex
       end
+      config
     end
 
-    def save : Nil
-      SerialPort.check! LibSerialPort.set_config(self, config)
+    private def native_read_config(config : Config)
+      LibSerialPort.get_config(self, config)
     end
 
-    def baudrate=(rate : LibC::Int)
-      SerialPort.check! LibSerialPort.set_baud_rate(self, rate)
+    # Applies the specified settings to the open port. An empty config skips the write.
+    def apply_config(config : Config) : Nil
+      check_open!
+      write_config(config) unless config.empty?
     end
 
-    def parity=(parity : Symbol)
-      parity = LibSerialPort::Parity.parse(parity.to_s)
-      SerialPort.check! LibSerialPort.set_parity(self, parity)
+    private def write_config(config : Config) : Nil
+      SerialPort.check! native_apply_config(config)
     end
 
-    def bits=(bits : LibC::Int)
-      SerialPort.check! LibSerialPort.set_data_bits(self, bits)
+    private def native_apply_config(config : Config)
+      LibSerialPort.set_config(self, config)
     end
 
-    def stopbits=(sb : LibC::Int)
-      SerialPort.check! LibSerialPort.set_stop_bits(self, sb)
-    end
+    {% for field, definition in Config::FIELDS %}
+      # Applies this setting immediately to the open port.
+      def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}) : Nil
+        check_open!
+        Config.validate!(:{{ field.id }}, {{ field.id }})
+        SerialPort.check! LibSerialPort.set_{{ field.id }}(self, {{ field.id }})
+      end
+    {% end %}
 
-    def rts=(rts : Symbol)
-      rts = LibSerialPort::RTS.parse(rts.to_s)
-      SerialPort.check! LibSerialPort.set_rts(self, rts)
-    end
-
-    def cts=(cts : Symbol)
-      cts = LibSerialPort::CTS.parse(cts.to_s)
-      SerialPort.check! LibSerialPort.set_cts(self, cts)
-    end
-
-    def dtr=(dtr : Symbol)
-      dtr = LibSerialPort::DTR.parse(dtr.to_s)
-      SerialPort.check! LibSerialPort.set_dtr(self, dtr)
-    end
-
-    def dsr=(dsr : Symbol)
-      dsr = LibSerialPort::DSR.parse(dsr.to_s)
-      SerialPort.check! LibSerialPort.set_dsr(self, dsr)
-    end
-
-    def xon_xoff=(xx : Symbol)
-      xx = LibSerialPort::XonXoff.parse(xx.to_s)
-      SerialPort.check! LibSerialPort.set_xon_xoff(self, xx)
-    end
-
-    def flowcontrol=(fc : Symbol)
-      fc = LibSerialPort::FlowControl.parse(fc.to_s)
-      SerialPort.check! LibSerialPort.set_flow_control(self, fc)
+    # Applies a flow-control preset immediately to the open port.
+    def flow_control=(flow_control : FlowControl) : Nil
+      check_open!
+      Config.validate!(:flow_control, flow_control)
+      SerialPort.check! LibSerialPort.set_flow_control(self, flow_control)
     end
   end
 end
