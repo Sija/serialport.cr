@@ -144,6 +144,25 @@ module SerialPort
       LibSerialPort.nonblocking_write(self, ptr, size)
     end
 
+    # Blocks until an event or timeout. Check readiness with a nonblocking
+    # operation afterwards because the native API does not distinguish them.
+    def wait(events : Event, timeout : Time::Span? = nil) : Nil
+      SerialPort.validate_flags!(events, "Invalid event selection")
+      Timeout.validate!(timeout, readiness: true)
+      check_open!
+      {% if flag?(:unix) %}
+        EventWait.new.wait(open_handle, events, timeout)
+      {% else %}
+        SerialPort.check! LibSerialPort.new_event_set(out set)
+        begin
+          SerialPort.check! LibSerialPort.add_port_events(set, self, events)
+          EventWait.new.wait(set, timeout)
+        ensure
+          LibSerialPort.free_event_set(set)
+        end
+      {% end %}
+    end
+
     # Reads currently queued input without waiting for more bytes. The queue
     # size is a snapshot; the result may contain fewer bytes. Pass *max* to
     # limit the allocation, or zero to return an empty slice without I/O.

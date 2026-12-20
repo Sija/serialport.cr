@@ -409,6 +409,7 @@ describe SerialPort::Port do
     expect_raises(SerialPort::ClosedError) { port.to_unsafe }
     expect_raises(SerialPort::ClosedError) { port.name }
     expect_raises(SerialPort::ClosedError) { port.handle }
+    expect_raises(SerialPort::ClosedError) { port.wait(:rx_ready, 1.millisecond) }
     port.finalize
     port.close_attempts.should eq(1)
   end
