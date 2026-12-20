@@ -15,13 +15,11 @@ module SerialPort
             &
           {% end %}
         ){% if result %} : {{ result }}{% end %}
-          {% unless block.args.empty? %}
-            {{ block.args.first }} = {
-              {% for field in Port::Config::FIELDS.keys %}
-                {{ field.id }}: {{ field.id }},
-              {% end %}
-            }
-          {% end %}
+          {{ block.args.first }} = {
+            {% for field in Port::Config::FIELDS.keys %}
+              {{ field.id }}: {{ field.id }},
+            {% end %}
+          }
           {{ block.body }}
         end
       end
