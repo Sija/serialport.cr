@@ -39,7 +39,7 @@ probe = r"""
 
 typedef uint32_t DWORD;
 typedef int HANDLE;
-typedef struct { int completed; } OVERLAPPED;
+typedef struct { int completed; HANDLE hEvent; } OVERLAPPED;
 typedef struct { DWORD cbInQue; } COMSTAT;
 enum sp_return { SP_OK = 0, SP_ERR_ARG = -1, SP_ERR_FAIL = -2 };
 enum sp_buffer { SP_BUF_INPUT = 1, SP_BUF_OUTPUT = 2, SP_BUF_BOTH = 3 };
@@ -53,6 +53,7 @@ struct sp_port {
 
 static struct sp_port port;
 static DWORD error_code, completion_error, queued;
+static int start_fails, signals;
 static int queries, rearms, harvested, clear_fails, immediate, arrival;
 static void SetLastError(DWORD error) { error_code = error; }
 static DWORD GetLastError(void) { return error_code; }
@@ -109,6 +110,13 @@ static int PurgeComm(HANDLE h, DWORD flags) {
     return TRUE;
 }
 
+static int SetEvent(HANDLE event) {
+    CHECK(event == 42);
+    ++signals;
+    SetLastError(0);
+    return TRUE;
+}
+
 static int WaitCommEvent(HANDLE h, DWORD *events, OVERLAPPED *ovl) {
     (void)h; (void)events;
     ++rearms;
@@ -118,18 +126,29 @@ static int WaitCommEvent(HANDLE h, DWORD *events, OVERLAPPED *ovl) {
         return TRUE;
     }
     ovl->completed = 0;
-    error_code = ERROR_IO_PENDING;
+    error_code = start_fails ? ERROR_ACCESS_DENIED : ERROR_IO_PENDING;
     return FALSE;
 }
 
 """ + functions + r"""
 
 static void reset(int running, int completed) {
-    port = (struct sp_port){ .wait_running = running, .wait_ovl = { completed } };
+    port = (struct sp_port){ .wait_running = running, .wait_ovl = { completed, 42 } };
+    start_fails = signals = 0;
     queued = completion_error = queries = rearms = harvested = clear_fails = immediate = arrival = 0;
 }
 
 int main(void) {
+    /* A failed submission leaves no request to wake the next waiter. */
+    reset(1, 1);
+    start_fails = 1;
+    CHECK(finish_read(&port, 1) == SP_OK);
+    CHECK(signals == 1 && !port.wait_running);
+    start_fails = 0;
+    CHECK(sp_input_waiting(&port) == SP_ERR_FAIL);
+    CHECK(GetLastError() == ERROR_ACCESS_DENIED);
+    CHECK(sp_input_waiting(&port) == 0 && port.wait_running && signals == 1);
+
     /* A maintenance error after progress is reported before the next
        input operation, even if it is a queue snapshot or discard. */
     reset(1, 1);

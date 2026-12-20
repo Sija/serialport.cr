@@ -8,14 +8,23 @@
 +			port->last_wait_thread_exited = FALSE;
  			RETURN_FAIL("GetOverlappedResult() failed");
  		}
-@@ -535,4 +538,6 @@
+@@ -466,4 +469,8 @@
+ 			port->wait_running = TRUE;
+ 		} else {
++			/* No request remains to wake a waiter for the read error. */
++			DWORD error = GetLastError();
++			SetEvent(port->wait_ovl.hEvent);
++			SetLastError(error);
+ 			RETURN_FAIL("WaitCommEvent() failed");
+ 		}
+@@ -535,4 +542,6 @@
  	port->wait_running = FALSE;
  	port->last_wait_thread_exited = FALSE;
 +
 +	port->deferred_read_error = ERROR_SUCCESS;
  
  	/* All timeouts initially disabled. */
-@@ -806,4 +811,40 @@
+@@ -806,4 +815,40 @@
  }
  
 +#ifdef _WIN32
@@ -56,7 +65,7 @@
 +
  SP_API enum sp_return sp_flush(struct sp_port *port, enum sp_buffer buffers)
  {
-@@ -822,6 +863,8 @@
+@@ -822,6 +867,8 @@
  #ifdef _WIN32
  	DWORD flags = 0;
 -	if (buffers & SP_BUF_INPUT)
@@ -66,7 +75,7 @@
 +	}
  	if (buffers & SP_BUF_OUTPUT) {
  		/* Do not leave an async write that can refill the purged queue. */
-@@ -834,10 +877,11 @@
+@@ -834,10 +881,11 @@
  	}
  
 -	/* Returns non-zero upon success, 0 upon failure. */
@@ -80,7 +89,7 @@
 +		TRY(restart_empty_wait(port, 0, needs_restart));
  #else
  	int flags = 0;
-@@ -1173,10 +1217,10 @@
+@@ -1173,10 +1221,10 @@
  	DWORD errors;
  	COMSTAT comstat;
 -
@@ -97,7 +106,7 @@
 +	if (bytes_read == 0 && !port->last_wait_thread_exited && !needs_restart)
  		RETURN_OK();
  
-@@ -1184,6 +1228,32 @@
+@@ -1184,6 +1232,32 @@
  		RETURN_FAIL("ClearCommError() failed");
  
 -	if (comstat.cbInQue == 0)
@@ -132,7 +141,7 @@
 +		RETURN_FAIL("GetOverlappedResult() failed");
  
  	RETURN_OK();
-@@ -1214,21 +1284,10 @@
+@@ -1214,21 +1288,10 @@
  	DWORD bytes_read;
  
 -	/* Set timeout. */
@@ -158,7 +167,7 @@
 +	TRY(finish_read(port, bytes_read));
  
  	RETURN_INT((int) bytes_read);
-@@ -1321,30 +1380,15 @@
+@@ -1321,30 +1384,15 @@
  	DWORD timeout_val = (timeout_ms == 0 ? MAXDWORD - 1 : timeout_ms);
  
 -	/* Set timeout. */
@@ -198,7 +207,7 @@
 +	TRY(finish_read(port, bytes_read));
  
  	RETURN_INT(bytes_read);
-@@ -1421,17 +1465,12 @@
+@@ -1421,17 +1469,12 @@
  	DWORD bytes_read;
  
 -	/* Set timeout. */
@@ -222,7 +231,7 @@
 +	TRY(finish_read(port, bytes_read));
  
  	RETURN_INT(bytes_read);
-@@ -1463,7 +1502,12 @@
+@@ -1463,7 +1506,12 @@
  	DWORD errors;
  	COMSTAT comstat;
 +	TRY(check_read_error(port));
