@@ -153,11 +153,11 @@ module SerialPort
         to_named_tuple.to_h
       end
 
-      private def snapshot_settings(*, specified_by : NamedTuple? = nil)
+      private def snapshot_settings(*, only : NamedTuple? = nil)
         {% begin %}
           {
             {% for field in FIELDS.keys %}
-              {{ field.id }}: (self.{{ field.id }} if specified_by.nil? || specified_by[:{{ field.id }}]),
+              {{ field.id }}: (self.{{ field.id }} if only.nil? || only[:{{ field.id }}]),
             {% end %}
           }
         {% end %}
@@ -313,7 +313,7 @@ module SerialPort
 
       private def merge_resolved!(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
         return self if Config.empty_update?(incoming)
-        current ||= snapshot_settings(specified_by: incoming)
+        current ||= snapshot_settings(only: incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
         {% for field in FIELDS.keys %}
           self.{{ field.id }} = resolved[:{{ field.id }}] if incoming[:{{ field.id }}]
