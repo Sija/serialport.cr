@@ -19,6 +19,20 @@ module SerialPort
       raise_transfer_failure(:read, data.size, count, timeout, data)
     end
 
+    # Like the Int32 overload, accepting any integer count representable as a
+    # nonnegative Int32.
+    def read_fully(count : Int, timeout : Time::Span? = nil) : Bytes
+      Timeout.transfer_ms(timeout)
+      read_fully(checked_byte_count(count), timeout)
+    end
+
+    # Like the Int32 overload, accepting any integer count representable as a
+    # nonnegative Int32.
+    def read_fully?(count : Int, timeout : Time::Span? = nil) : Bytes?
+      Timeout.transfer_ms(timeout)
+      read_fully?(checked_byte_count(count), timeout)
+    end
+
     # Blocks until *buffer* is full or the timeout expires. A timeout raises
     # `TransferTimeoutError`; bytes already received remain in *buffer*.
     def read_fully(buffer : Bytes, timeout : Time::Span? = nil) : Int32

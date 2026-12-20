@@ -45,6 +45,26 @@ describe SerialPort::Port, "#read_available" do
     port.queue_queries.should eq(2)
   end
 
+  it "accepts signed and unsigned limits while preserving Int32 read dispatch" do
+    port = QueuedInputPort.new
+    port.read_available(max: 1_u16).should eq(Bytes[1])
+    port.read_available(max: 8_i64).should eq(Bytes[1, 2])
+    port.read_available(max: Int32::MAX.to_u128).should eq(Bytes[1, 2])
+    port.read_nonblock(2_u32).should eq(Bytes[1, 2])
+    [nil, 2_u32].each { |limit| port.read_available(max: limit).should eq(Bytes[1, 2]) }
+    port.read_counts.should eq([1, 4, 4, 2, 4, 2])
+    port.queue_queries.should eq(5)
+  end
+
+  it "rejects wide invalid limits and skips queue access for a zero unsigned limit" do
+    port = QueuedInputPort.new
+    port.read_available(max: 0_u32).should be_empty
+    expect_raises(ArgumentError, "Negative byte limit") { port.read_available(max: -1_i64) }
+    expect_raises(ArgumentError, "Byte limit exceeds Int32") { port.read_available(max: UInt128::MAX) }
+    port.queue_queries.should eq(0)
+    port.read_counts.should be_empty
+  end
+
   it "returns an empty result without reading when the queue is empty" do
     port = QueuedInputPort.new
     port.queued = 0

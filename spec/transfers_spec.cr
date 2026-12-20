@@ -28,6 +28,10 @@ private class TransferPort < TestPort
     allocated_buffer[0, read_up_to(allocated_buffer, timeout)]
   end
 
+  def read_some(count : Int32, timeout : Time::Span? = nil) : Bytes
+    read_up_to(count, timeout)
+  end
+
   def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
     timeouts << timeout
     if error = write_error
@@ -207,6 +211,55 @@ describe SerialPort::Port do
 
   it "rejects nonempty read-only buffers" do
     expect_raises(ArgumentError) { TestPort.new.read_fully("abc".to_slice) }
+  end
+end
+
+describe SerialPort::Port, "allocating read counts" do
+  {% for method in [:read_up_to, :read_some, :read_nonblock, :read_fully, :read_fully?] %}
+    it "accepts integer widths for {{ method.id }} and validates counts before I/O" do
+      port = TestPort.new
+      {0_i8, 0_i16, 0_i64, 0_i128, 0_u8, 0_u16, 0_u32, 0_u64, 0_u128}.each do |count|
+        port.{{ method.id }}(count).should eq(Bytes.empty)
+      end
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(1_u32) }
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(Int32::MAX.to_u128) }
+      expect_raises(ArgumentError, "Negative byte count") { port.{{ method.id }}(-1_i64) }
+      expect_raises(ArgumentError, "Negative byte count") { port.{{ method.id }}(Int128::MIN) }
+      expect_raises(ArgumentError, "Byte count exceeds Int32") { port.{{ method.id }}(Int32::MAX.to_i64 + 1) }
+      expect_raises(ArgumentError, "Byte count exceeds Int32") { port.{{ method.id }}(UInt128::MAX) }
+    end
+  {% end %}
+
+  {% for method in [:read_up_to, :read_some, :read_fully, :read_fully?] %}
+    it "checks the timeout before a wide count in {{ method.id }}" do
+      port = TestPort.new
+      expect_raises(ArgumentError, "Zero timeout") { port.{{ method.id }}(UInt128::MAX, Time::Span::ZERO) }
+      expect_raises(ArgumentError, "Negative timeout") { port.{{ method.id }}(-1_i64, -1.nanosecond) }
+    end
+  {% end %}
+
+  it "delegates wide allocating reads to the Int32 overload" do
+    port = TransferPort.new(2)
+    port.read_up_to(4_u16, 1.second).should eq(Bytes[1, 2])
+    port.read_some(4_u32, 1.second).should eq(Bytes[1, 2])
+    port.timeouts.should eq([1.second, 1.second])
+  end
+
+  it "delegates wide exact reads to the Int32 transfer without retries or extra copies" do
+    port = TransferPort.new(2)
+    data = port.read_fully(2_u16, 1.second)
+    data.to_unsafe.should eq(port.allocated_buffer.to_unsafe)
+    data.should eq(Bytes[1, 2])
+
+    error = expect_raises(SerialPort::TransferTimeoutError) { port.read_fully?(4_u32, 1.second) }
+    error.expected.should eq(4)
+    error.transferred.should eq(2)
+    error.partial.should eq(Bytes[1, 2])
+    port.timeouts.should eq([1.second, 1.second])
+
+    empty = TransferPort.new(0)
+    empty.read_fully?(1_u64, 1.second).should be_nil
+    empty.timeouts.should eq([1.second])
   end
 end
 

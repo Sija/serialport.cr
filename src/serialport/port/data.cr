@@ -15,6 +15,12 @@ module SerialPort
       SerialPort.check!(yield buffer)
     end
 
+    private def checked_byte_count(count : Int, *, name : String = "count") : Int32
+      raise ::ArgumentError.new("Negative byte #{name}") if count.negative?
+      raise ::ArgumentError.new("Byte #{name} exceeds Int32") if count > Int32::MAX
+      count.to_i32
+    end
+
     private def check_writable_buffer!(buffer : Bytes) : Nil
       raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
     end
@@ -56,6 +62,26 @@ module SerialPort
         end
       end
     {% end %}
+
+    # Like the Int32 overload, accepting any integer count representable as a
+    # nonnegative Int32. Validate the timeout before narrowing the count.
+    def read_up_to(count : Int, timeout : Time::Span? = nil) : Bytes
+      Timeout.transfer_ms(timeout)
+      read_up_to(checked_byte_count(count), timeout)
+    end
+
+    # Like the Int32 overload, accepting any integer count representable as a
+    # nonnegative Int32.
+    def read_some(count : Int, timeout : Time::Span? = nil) : Bytes
+      Timeout.readiness_ms(timeout)
+      read_some(checked_byte_count(count), timeout)
+    end
+
+    # Like the Int32 overload, accepting any integer count representable as a
+    # nonnegative Int32.
+    def read_nonblock(count : Int) : Bytes
+      read_nonblock(checked_byte_count(count))
+    end
 
     {% for method in [:read_up_to, :read_some, :read_nonblock, :read_available] %}
       {% timed = method == :read_up_to || method == :read_some %}
@@ -111,6 +137,12 @@ module SerialPort
       count = available_read_size(max)
       return Bytes.empty if count.zero?
       read_nonblock(count)
+    end
+
+    # Like the Int32 overload, accepting any integer limit representable as a
+    # nonnegative Int32.
+    def read_available(max : Int) : Bytes
+      read_available(checked_byte_count(max, name: "limit"))
     end
 
     # Reads currently queued input into a writable *buffer* without waiting.
