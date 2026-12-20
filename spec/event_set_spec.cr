@@ -986,6 +986,20 @@ end
   end
 
   describe SerialPort::EventSet do
+    it "reports invalid registrations even when another descriptor is ready" do
+      IO.pipe do |_, writer|
+        port = PipeEventPort.new(writer.fd).tap(&.open(:write))
+        invalid = PipeEventPort.new(Int32::MAX).tap(&.open(:read))
+        SerialPort::EventSet.open do |set|
+          set.add(port, :tx_ready).add(invalid, :rx_ready)
+          error = expect_raises(SerialPort::OSError) { set.wait(1.second) }
+          error.os_error_code.should eq(Errno::EBADF.value)
+        end
+        port.close
+        invalid.close
+      end
+    end
+
     it "wakes for a writable descriptor before the timeout" do
       IO.pipe do |_, writer|
         port = PipeEventPort.new(writer.fd)

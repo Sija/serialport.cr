@@ -8,6 +8,7 @@ module SerialPort
       end
 
       def self.descriptor(fd : LibC::Int, mask : Event) : LibPoll::Descriptor
+        raise_invalid_descriptor! if fd.negative?
         events = 0_i16
         events |= LibPoll::POLLIN if mask.rx_ready?
         events |= LibPoll::POLLOUT if mask.tx_ready?
@@ -24,8 +25,17 @@ module SerialPort
         # original duration is shorter than a clock query.
         deadline = Deadline.new(Math.max(timeout, 1.millisecond)) if timeout
         EventWait.poll_until_ready(deadline) do |ms|
-          LibPoll.poll(descriptors, count, ms)
+          result = LibPoll.poll(descriptors, count, ms)
+          if result.positive? && descriptors.any? { |entry| (entry.revents & LibPoll::POLLNVAL) != 0 }
+            raise_invalid_descriptor!
+          end
+          result
         end
+      end
+
+      private def self.raise_invalid_descriptor! : NoReturn
+        error = Errno::EBADF
+        raise OSError.new(error.message, error.value)
       end
 
       def self.poll_ms(remaining : Time::Span) : Int32
