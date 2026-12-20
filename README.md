@@ -136,27 +136,32 @@ Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 
 ### Configuration
 
-| Operation | Snapshot reads | Writes | On scope exit |
-| --- | ---: | --- | --- |
-| `read_config` | 1 | None | — |
-| `port.baud_rate = 9600` | 0 | One immediate setting | — |
-| `apply_config(settings)` | 0 | Specified fields | — |
-| `update_config` | 0 | Specified fields | — |
-| `configure` | 1 | Edited snapshot | — |
-| `with_config` | 1 | Temporary snapshot if overrides were supplied | Restore known settings |
+Passing a reusable `Config` as `settings` never modifies it. The block forms
+differ in what they yield and whether they restore the previous settings.
+
+| Operation | Snapshot reads | Writes | Block receives | On scope exit |
+| --- | ---: | --- | --- | --- |
+| `read_config` | 1 | None | — | — |
+| `port.baud_rate = 9600` | 0 | One immediate setting | — | — |
+| `apply_config(settings)` | 0 | Specified fields | — | — |
+| `update_config` | 0 | Specified fields | Partial config, if given a block | — |
+| `configure(settings)` | 1 if settings or a preset are supplied | Updated snapshot | — | — |
+| `configure(settings) { ... }` | 1 | Edited snapshot | Fresh snapshot | — |
+| `with_config(settings) { ... }` | 1 | Temporary snapshot if overrides were supplied | Open port | Restore known settings when possible |
 
 Counts refer to calls made by the wrapper, excluding code in your block.
 The native library may read the device even for a partial write. Each
 nonempty configuration takes one write; restoration is a separate write.
-Empty configurations skip the write. Without a block, `configure` also
-skips the read if all keywords are omitted or `nil`, or if the supplied
-configuration is empty.
+Empty configurations skip the write. Without a block, `configure` skips the
+read as well if there are no settings or preset to apply. A `flow_control:`
+preset alone counts as an update, even with an empty configuration.
 
 Use `configure` to edit a fresh snapshot with keywords, a block, or both.
 Non-nil keywords are applied to the snapshot before the block runs. The
 block can override them. Do not combine a `flow_control` preset with
-individual `rts`, `cts`, `dtr`, `dsr` or `xon_xoff` keywords. To set a line
-after switching presets, assign it in the block:
+individual `rts`, `cts`, `dtr`, `dsr` or `xon_xoff` settings, whether supplied
+as keywords or in a reusable configuration. To set a line after switching
+presets, assign it in the block:
 
 ```crystal
 port.configure(baud_rate: 115200, flow_control: :none) do |settings|
@@ -173,7 +178,7 @@ want to write the specified fields without a snapshot, use
 
 ```crystal
 settings = SerialPort::Port::Config.new(baud_rate: 19200, parity: :even)
-port.configure(settings) do |snapshot|
+port.configure(settings, flow_control: :none) do |snapshot|
   snapshot.stop_bits = 2
 end
 ```
@@ -369,7 +374,7 @@ the current settings, and the configuration itself stays unchanged:
 
 ```crystal
 slow = SerialPort::Port::Config.new(baud_rate: 9600)
-port.with_config(slow) { |connection| connection.write_byte(0x55_u8) }
+port.with_config(slow, flow_control: :none) { |connection| connection.write_byte(0x55_u8) }
 ```
 
 Each scope reads one snapshot. Nested scopes restore the enclosing settings.
