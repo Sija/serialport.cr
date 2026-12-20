@@ -1,0 +1,132 @@
+"""Exercise Windows receive event rearming after empty reads."""
+
+from native_probe import extract, read_source, run_probe
+
+source = read_source()
+functions = extract(source, "static enum sp_return restart_wait(", "#endif")
+functions += extract(source, "static enum sp_return restart_wait_if_needed(", "\n}") + "\n}\n"
+
+probe = r"""
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#define TRUE 1
+#define FALSE 0
+#define ERROR_IO_PENDING 997
+#define ERROR_IO_INCOMPLETE 996
+#define ERROR_OPERATION_ABORTED 995
+#define ERROR_ACCESS_DENIED 5
+#define CHECK(test) do { if (!(test)) { fprintf(stderr, "Failed: %s\n", #test); exit(1); } } while (0)
+#define DEBUG(...)
+#define RETURN_OK() return SP_OK
+#define RETURN_FAIL(msg) return SP_ERR_FAIL
+#define TRY(expr) do { enum sp_return rc = (expr); if (rc < 0) return rc; } while (0)
+
+typedef uint32_t DWORD;
+typedef int HANDLE;
+typedef struct { int completed; } OVERLAPPED;
+typedef struct { DWORD cbInQue; } COMSTAT;
+enum sp_return { SP_OK = 0, SP_ERR_FAIL = -2 };
+struct sp_port {
+    HANDLE hdl;
+    OVERLAPPED wait_ovl;
+    DWORD events;
+    int wait_running, last_wait_thread_exited;
+};
+
+static DWORD error_code, completion_error, queued;
+static int queries, rearms, harvested, clear_fails;
+static DWORD GetLastError(void) { return error_code; }
+#define HasOverlappedIoCompleted(ovl) ((ovl)->completed)
+
+static int GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, int wait) {
+    (void)h;
+    CHECK(!wait);
+    ++harvested;
+    if (!ovl->completed) {
+        error_code = ERROR_IO_INCOMPLETE;
+        return FALSE;
+    }
+    if (completion_error) {
+        error_code = completion_error;
+        return FALSE;
+    }
+    *size = 1;
+    return TRUE;
+}
+
+static int ClearCommError(HANDLE h, DWORD *errors, COMSTAT *status) {
+    (void)h;
+    ++queries;
+    if (clear_fails) {
+        error_code = ERROR_ACCESS_DENIED;
+        return FALSE;
+    }
+    *errors = 0;
+    status->cbInQue = queued;
+    return TRUE;
+}
+
+static int WaitCommEvent(HANDLE h, DWORD *events, OVERLAPPED *ovl) {
+    (void)h; (void)events;
+    ++rearms;
+    ovl->completed = 0;
+    error_code = ERROR_IO_PENDING;
+    return FALSE;
+}
+
+""" + functions + r"""
+
+static struct sp_port port;
+
+static void reset(int running, int completed) {
+    port = (struct sp_port){ .wait_running = running, .wait_ovl = { completed } };
+    queued = completion_error = queries = rearms = harvested = clear_fails = 0;
+}
+
+int main(void) {
+    /* Truly pending wait: empty read leaves it pending without querying. */
+    reset(1, 0);
+    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(!queries && !harvested && !rearms && port.wait_running);
+
+    /* Completed wait with no queued bytes (e.g. EV_ERR): rearm once. */
+    reset(1, 1);
+    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(queries == 1 && harvested == 1 && rearms == 1 && !port.wait_ovl.completed);
+    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(queries == 1 && rearms == 1);
+
+    /* WaitCommEvent itself may have completed immediately. */
+    reset(0, 1);
+    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(queries == 1 && !harvested && rearms == 1);
+
+    /* An aborted wait is harvested by restart_wait, then rearmed. */
+    reset(1, 1);
+    completion_error = ERROR_OPERATION_ABORTED;
+    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(port.last_wait_thread_exited && port.wait_running && rearms == 1);
+    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(!port.last_wait_thread_exited && rearms == 1);
+
+    /* Keep a completed wakeup signaled while unread input remains. */
+    reset(1, 1);
+    queued = 1;
+    CHECK(restart_wait_if_needed(&port, 1) == SP_OK);
+    CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
+    queued = 0;
+    CHECK(restart_wait_if_needed(&port, 1) == SP_OK);
+    CHECK(queries == 2 && rearms == 1);
+
+    reset(1, 1);
+    clear_fails = 1;
+    CHECK(restart_wait_if_needed(&port, 0) == SP_ERR_FAIL);
+    CHECK(GetLastError() == ERROR_ACCESS_DENIED && !rearms);
+
+    return 0;
+}
+"""
+
+run_probe(probe)

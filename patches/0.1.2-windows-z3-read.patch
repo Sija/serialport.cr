@@ -1,7 +1,21 @@
 --- a/serialport.c
 +++ b/serialport.c
-@@ -1173,6 +1173,22 @@
+@@ -1159,9 +1159,9 @@
+ 	COMSTAT comstat;
  
+-	/* Only skip restarting the wait operation if we didn't have a
+-	 * wakeup immediately following the exit of the last thread that
+-	 * re-initiated the wait loop.
+-	 */
+-	if (!port->last_wait_thread_exited && bytes_read == 0)
++	/* An empty read can follow a completed error event or an aborted
++	 * wait. Keep a genuinely pending wait, but harvest and rearm a
++	 * completed one once the receive queue is empty. */
++	if (bytes_read == 0 && !port->last_wait_thread_exited &&
++			port->wait_running && !HasOverlappedIoCompleted(&port->wait_ovl))
+ 		RETURN_OK();
+ 
+@@ -1174,4 +1174,20 @@
  	RETURN_OK();
  }
 +
@@ -22,9 +36,7 @@
 +}
  #endif
  
- #ifndef _WIN32
-@@ -1211,18 +1227,7 @@
- 	/* Set timeout. */
+@@ -1212,16 +1228,5 @@
  	TRY(set_read_timeouts(port, 0, 0, timeout_ms));
  
 -	/* Start read. */
@@ -42,9 +54,7 @@
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
  
  	TRY(restart_wait_if_needed(port, bytes_read));
- 
-@@ -1326,27 +1331,12 @@
- 	/* Set timeout. */
+@@ -1327,25 +1332,10 @@
  	TRY(set_read_timeouts(port, MAXDWORD, MAXDWORD, timeout_val));
  
 -	/* Loop until we have at least one byte, or timeout is reached. */
@@ -76,9 +86,7 @@
 +	} while (timeout_ms == 0 && bytes_read == 0);
  
  	TRY(restart_wait_if_needed(port, bytes_read));
- 
-@@ -1431,17 +1421,9 @@
- 	/* Set timeout. */
+@@ -1432,15 +1422,7 @@
  	TRY(set_read_timeouts(port, MAXDWORD, 0, 0));
  
 -	/* Do read. */
@@ -97,4 +105,3 @@
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
  
  	TRY(restart_wait_if_needed(port, bytes_read));
- 
