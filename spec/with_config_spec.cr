@@ -16,7 +16,7 @@ describe SerialPort::Port, "#read_config" do
     port.open
     port.result = SerialPort::ReturnCode::ErrSupp
     expect_raises(SerialPort::NotSupportedError) { port.read_config }
-    failed = port.snapshot.not_nil!
+    failed = port.snapshot.should_not(be_nil)
     expect_raises(SerialPort::ClosedError) { failed.to_unsafe }
 
     port.result = SerialPort::ReturnCode::Ok

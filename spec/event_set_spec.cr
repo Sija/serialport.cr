@@ -47,7 +47,7 @@ describe SerialPort::EventSet do
       :done
     end
     result.should eq(:done)
-    TrackedRegistrationSet.last_created.not_nil!.closed?.should be_true
+    TrackedRegistrationSet.last_created.should_not(be_nil).closed?.should be_true
     port.open?.should be_true
     port.close
   end
@@ -58,7 +58,7 @@ describe SerialPort::EventSet do
     expect_raises(SerialPort::ClosedError) do
       TrackedRegistrationSet.open(port, :rx_ready) { fail "Unexpected yield" }
     end
-    set = TrackedRegistrationSet.last_created.not_nil!
+    set = TrackedRegistrationSet.last_created.should_not(be_nil)
     set.should_not be(previous)
     set.closed?.should be_true
   end
