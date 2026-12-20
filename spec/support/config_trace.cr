@@ -12,8 +12,9 @@ class SerialPort::Port::Config
   class_getter allocations = 0
 
   def_config_keywords :initialize, Nil do |settings|
-    previous_def(**settings)
+    # Count construction attempts even when a setter rejects the new config.
     @@allocations += 1
+    previous_def(**settings)
   end
 
   {% for field, definition in SerialPort::Port::Config::FIELDS %}

@@ -581,6 +581,19 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { retired.merge!(settings) { fail "yielded" } }
   end
 
+  it "rejects invalid overrides before reading the receiver or allocating a merged copy" do
+    current = SerialPort::Port::Config.new(baud_rate: 9600)
+    current.read_trace = reads = [] of Symbol
+    incoming = SerialPort::Port::Config.new(baud_rate: 4800)
+    incoming.parity_override = SerialPort::Parity.new(99)
+    before = SerialPort::Port::Config.allocations
+
+    expect_raises(ArgumentError, "Invalid parity") { current.merge(**incoming.to_named_tuple) }
+    expect_raises(ArgumentError, "Invalid parity") { current.merge(incoming) }
+    SerialPort::Port::Config.allocations.should eq(before)
+    reads.should be_empty
+  end
+
   it "validates the whole incoming configuration before overwriting any fields" do
     current = SerialPort::Port::Config.new(baud_rate: 9600)
     current.write_trace = writes = [] of Symbol
