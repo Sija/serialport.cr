@@ -625,10 +625,13 @@ inspect the input and output queue sizes.
 On Windows, stock libserialport 0.1.2 can wait indefinitely for an earlier
 asynchronous write even when the new write has a timeout. Patched 0.1.2
 counts that wait against the new write's timeout without cancelling the
-earlier write. Driver latency can still delay completion of a new write.
-If an asynchronous write subsequently fails or completes short, the
-next write or `drain` reports the failure before reusing the buffer or
-flushing the output.
+earlier write. If setup reduces the remaining timeout, the library adjusts
+the driver setting once. Driver latency can still delay completion.
+
+If an asynchronous write fails or completes short, the first operation
+that checks its completion reports the failure. This can be a nonempty
+write, `drain`, or a configuration change. Closing the port or discarding
+output intentionally discards the pending result instead.
 
 For exact transfers, `port.read_fully(16)` returns 16 bytes, while
 `port.read_fully(buffer)` and `port.write_fully(data)` return the full byte
