@@ -377,7 +377,7 @@ module SerialPort
         # Hash subclasses can run application code when cleared or populated.
         # Avoid rescanning registrations for an ordinary destination.
         callbacks = results && results.class != Hash(Port, WaitStatus)
-        results.try(&.clear)
+        results.clear if results && !results.empty?
         validate_registrations! if callbacks
         count = EventWait.poll_count(@descriptors, timeout)
         # A capacity hint forces a larger backing allocation for a single key.

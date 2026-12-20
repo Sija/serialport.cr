@@ -1154,6 +1154,21 @@ end
       end
     end
 
+    it "does not clear empty storage again on consecutive timeouts" do
+      IO.pipe do |reader, _|
+        port = PipeEventPort.new(reader.fd).tap(&.open(:read))
+        SerialPort::EventSet.open(port, :rx_ready) do |set|
+          results = CallbackResults.new.compare_by_identity
+          results[port] = SerialPort::WaitStatus::RxReady
+          clears = 0
+          results.after_clear = -> { clears += 1; nil }
+          2.times { set.wait_result_into(results, 5.milliseconds).should be_empty }
+          clears.should eq(1)
+        end
+        port.close
+      end
+    end
+
     it "reuses identity-keyed readiness storage and clears previous observations on timeout" do
       IO.pipe do |reader, writer|
         port = PipeEventPort.new(reader.fd).tap(&.open(:read))
