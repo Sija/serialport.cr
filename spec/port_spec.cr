@@ -92,6 +92,22 @@ describe SerialPort::Timeout do
   end
 end
 
+private class IdentifiedPort < SerialPort::Port
+  getter id : Int32
+
+  def initialize(@id : Int32, name : String)
+    super(name)
+  end
+end
+
+describe SerialPort::Port, "#dup" do
+  it "supports base-typed collections even when subclasses require extra arguments" do
+    ports = [TestPort.new] of SerialPort::Port
+    ports.first.finalize
+    expect_raises(SerialPort::ClosedError) { ports.map(&.dup) }
+  end
+end
+
 {% if flag?(:darwin) %}
   @[Link("util")]
   lib LibPTY
@@ -133,8 +149,9 @@ end
 
     it "duplicates the port into an independently owned, closed descriptor" do
       with_pty do |name|
-        port = SerialPort::Port.new(name)
+        port = IdentifiedPort.new(1, name)
         copy = port.dup
+        copy.class.should eq(SerialPort::Port)
         copy.to_unsafe.should_not eq(port.to_unsafe)
         copy.name.should eq(port.name)
         copy.closed?.should be_true

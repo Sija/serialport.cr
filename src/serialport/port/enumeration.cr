@@ -84,9 +84,10 @@ module SerialPort
       LibSerialPort.get_port_name(port)
     end
 
-    # Copy the port identity, never the open handle.
-    def dup : self
-      self.class.copy_from(to_unsafe)
+    # Copies the device identity into a closed Port, without the open handle
+    # or subclass-specific state.
+    def dup : Port
+      Port.copy_from(to_unsafe)
     end
 
     # Returns an independent, closed copy of a borrowed native descriptor.
