@@ -9,6 +9,11 @@ Crystal bindings for [libserialport](http://sigrok.org/wiki/Libserialport): cros
   * Crystal >= 1.19.0 and < 2.0.0
   * libserialport >= 0.1.1
 
+Both 0.1.1 and [0.1.2](https://github.com/sigrokproject/libserialport/blob/bc8f88ef3399b76da7992a99badebada419d0e19/NEWS#L1-L38)
+are supported. `SerialPort.lib_version` returns the native library's own
+version string. The 0.1.2 release header still reports `0.1.1`, so don't
+use this string to select behavior.
+
 To install the latest libserialport, you can use `homebrew` or `apt-get`, depending on the platform:
 
 #### macOS
@@ -77,7 +82,9 @@ end
 
 `Port.new` and both forms of `Port.open` accept a device name as a `String`
 or a `Path`. A path is passed to the native library as written, without
-normalization. The port's `name` is always a `String`.
+normalization by the wrapper. On POSIX, libserialport 0.1.2 resolves symlinks
+when `realpath` is available. The port's `name` is a `String` and may differ
+from the supplied path. A missing path can fail at lookup, before opening.
 
 ```crystal
 device = Path["/dev", "ttyUSB0"]
@@ -90,6 +97,13 @@ end
 Without a block, it returns an open port that you must close. `Port.new`
 returns a closed port. Use `port.open?` to check its state. `port.mode` reports
 the current access mode, not readiness, and is `nil` when closed.
+
+With libserialport 0.1.2, POSIX opens request exclusive access where
+supported. Reuse an open connection rather than opening the same device
+twice. Avoid retry loops on a busy port: the native library can leave a
+descriptor open if it fails to acquire the lock. When the OS reports a
+baud rate of zero at open, 0.1.2 substitutes 9600. Set the baud rate
+explicitly if your protocol requires a particular speed.
 
 `port.readable?` and `port.writable?` report the access mode requested
 when opening the port. Both return `false` when closed. They do not check
@@ -557,6 +571,8 @@ end
 
 `write_up_to` waits for the OS to accept all bytes or a timeout.
 `write_nonblock` returns immediately. Both return the accepted byte count.
+On Windows with libserialport 0.1.2, a blocking write can wait for an earlier
+asynchronous write to finish even if the new write has a finite timeout.
 A full output buffer returns `0` from `write_nonblock` (`false` from
 `write_byte_nonblock`), including on POSIX with libserialport 0.1.1.
 Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
@@ -756,6 +772,11 @@ The native wait blocks the calling thread and returns on either an event or
 a timeout. Always check the subsequent operation’s result. A `nil` timeout
 waits indefinitely. On Windows, receive and error events share a handle,
 so either event can wake a receive wait.
+
+On POSIX with libserialport 0.1.2, a signal interrupting a wait in its last
+millisecond can turn the remaining timeout into an indefinite wait. If you
+need a strict cancellation bound, use nonblocking I/O and check a deadline
+between attempts instead of relying on a native wait.
 
 For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.

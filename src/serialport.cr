@@ -5,7 +5,8 @@ require "./serialport/*"
 module SerialPort
   Log = ::Log.for("serialport")
 
-  # The linked libserialport package version, independent of the shard version.
+  # The version reported by the linked library, independent of the shard version.
+  # The upstream 0.1.2 header still reports 0.1.1; do not use this for feature detection.
   def self.lib_version : String
     String.new LibSerialPort.get_package_version_string
   end
