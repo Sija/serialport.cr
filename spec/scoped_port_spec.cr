@@ -87,17 +87,28 @@ private class ScopedBreakPort < TestPort
   getter ends = 0
   property? fail_to_end = false
   property? fail_to_start = false
+  property? replace_on_start = false
+  property? replace_on_end = false
   property start_result : SerialPort::ReturnCode = :ok
 
   private def native_start_break
     @starts += 1
     raise SerialPort::OSError.new("Unable to start break", 5) if fail_to_start?
+    if replace_on_start?
+      close
+      open
+    end
     start_result
   end
 
   private def native_end_break
     @ends += 1
     raise SerialPort::OSError.new("Unable to end break", 5) if fail_to_end?
+    if replace_on_end?
+      close
+      open
+      start_break
+    end
     SerialPort::ReturnCode::Ok
   end
 end
@@ -174,6 +185,47 @@ describe SerialPort::Port do
     port.starts.should eq(1)
     port.ends.should eq(1)
     port.close
+  end
+
+  it "does not yield or clean up a replacement connection when starting a scoped break" do
+    port = ScopedBreakPort.new
+    port.open
+    port.replace_on_start = true
+    expect_raises(SerialPort::ClosedError, "Port connection changed") do
+      port.with_break { fail "yielded a replacement" }
+    end
+    port.break_active?.should be_false
+    port.ends.should eq(0)
+    port.close
+  end
+
+  it "does not mark a replacement connection as holding a manual break" do
+    port = ScopedBreakPort.new
+    port.open
+    port.replace_on_start = true
+    expect_raises(SerialPort::ClosedError, "Port connection changed") { port.start_break }
+    port.break_active?.should be_false
+    port.ends.should eq(0)
+    port.close
+  end
+
+  it "does not clear a replacement connection's own break during release" do
+    [false, true].each do |scoped|
+      port = ScopedBreakPort.new
+      port.open
+      port.replace_on_end = true
+      expect_raises(SerialPort::ClosedError, "Port connection changed") do
+        if scoped
+          port.with_break { }
+        else
+          port.start_break
+          port.end_break
+        end
+      end
+      port.break_active?.should be_true
+      port.ends.should eq(1)
+      port.close
+    end
   end
 
   it "does not release a break on a replacement connection" do

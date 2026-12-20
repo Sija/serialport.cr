@@ -34,7 +34,9 @@ module SerialPort
     def end_break : Nil
       check_open!
       check_break_scope!
+      generation = open_generation
       SerialPort.check! native_end_break
+      check_connection!(generation, "ending break")
       @break_state = BreakState::Inactive
     end
 
@@ -45,13 +47,13 @@ module SerialPort
       unless @break_state.inactive?
         raise InvalidStateError.new("A break is already active")
       end
-      assert_break(:scoped)
+      generation = assert_break(:scoped)
       cleanup = -> do
         # Release scoped ownership first so a failed native end can be retried.
         @break_state = BreakState::Manual
         end_break
       end
-      with_connection_cleanup(open_generation, "end break on", cleanup) { yield self }
+      with_connection_cleanup(generation, "end break on", cleanup) { yield self }
     end
 
     # Asserts a break for a positive duration, then releases it.
@@ -67,9 +69,12 @@ module SerialPort
       end
     end
 
-    private def assert_break(state : BreakState) : Nil
+    private def assert_break(state : BreakState) : UInt64
+      generation = open_generation
       SerialPort.check! native_start_break
+      check_connection!(generation, "starting break")
       @break_state = state
+      generation
     end
 
     private def native_start_break
