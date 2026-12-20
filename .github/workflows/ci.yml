@@ -77,9 +77,22 @@ jobs:
         if: matrix.libserialport == '0.1.2'
         working-directory: .native/libserialport
         run: |
-          git apply "$GITHUB_WORKSPACE/patches/0.1.2-failed-open.patch" "$GITHUB_WORKSPACE/patches/termiox-handshake.patch"
+          git apply "$GITHUB_WORKSPACE"/patches/*.patch
           make -j2
-          cc -I. -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/failed_open.c" .libs/libserialport.a -o check-open
-          ./check-open
-          cc -I. -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/handshake.c" .libs/libserialport.a -o check-handshake
-          ./check-handshake
+          for probe in failed_open handshake; do
+            cc -I. -DNDEBUG -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/$probe.c" .libs/libserialport.a -o "check-$probe"
+            "./check-$probe"
+          done
+          python3 "$GITHUB_WORKSPACE/spec/native/windows_failed_open.py" .
+          python3 "$GITHUB_WORKSPACE/spec/native/windows_write_buffer.py" .
+
+      - name: Run Crystal specs against the patched shared library
+        if: matrix.libserialport == '0.1.2'
+        run: |
+          patched="$GITHUB_WORKSPACE/.native/libserialport/.libs"
+          export LD_LIBRARY_PATH="$patched:$LD_LIBRARY_PATH"
+          suite="$RUNNER_TEMP/patched-specs"
+          crystal build spec/*_spec.cr -o "$suite"
+          loaded=$(ldd "$suite" | awk '/libserialport[.]so/ { print $3 }')
+          test "$loaded" -ef "$patched/libserialport.so"
+          "$suite" --order random
