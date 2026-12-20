@@ -69,7 +69,7 @@ struct sp_port {
 enum sp_return { SP_OK = 0, SP_ERR_ARG = -1, SP_ERR_FAIL = -2 };
 
 static DWORD transferred, completion_limit;
-static int submit_pending, setup_ticks;
+static int submit_pending, setup_ticks, correction_ticks, settings_calls, fail_correction;
 static enum sp_return await_write_completion(struct sp_port *port);
 static int busy, failed, flushes;
 static BOOL FlushFileBuffers(HANDLE h) { (void)h; ++flushes; return TRUE; }
@@ -129,7 +129,12 @@ static BOOL GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, BOOL wai
 }
 static BOOL SetCommTimeouts(HANDLE h, COMMTIMEOUTS *settings) {
     (void)h; (void)settings;
-    ticks += setup_ticks;
+    ++settings_calls;
+    ticks += settings_calls == 1 ? setup_ticks : correction_ticks;
+    if (fail_correction && settings_calls == 2) {
+        SetLastError(123);
+        return FALSE;
+    }
     return TRUE;
 }
 static struct sp_port *active_port;
@@ -160,7 +165,8 @@ static void reset(BOOL writing, int64_t completes_at) {
     previous_completion = completes_at;
     previous_completed = !writing;
     completion_limit = MAXDWORD;
-    submit_pending = setup_ticks = 0;
+    submit_pending = setup_ticks = correction_ticks = settings_calls = fail_correction = 0;
+    error_code = 0;
     ticks = first_write_ticks = 0;
     waits = writes = completions = premature_waits = signal_error = 0;
 }
@@ -209,6 +215,28 @@ int main(void) {
         submit_pending = pending;
         CHECK(sp_blocking_write(&port, data, 4, 10) == 0 && writes == 1);
     }
+
+    /* Account for setup time without chasing a moving deadline forever. */
+    reset(FALSE, 0);
+    setup_ticks = 9000;
+    CHECK(sp_blocking_write(&port, data, 4, 10) == 4);
+    CHECK(writes == 1 && write_ms[0] == 1 && settings_calls == 2);
+
+    reset(FALSE, 0);
+    setup_ticks = 999;
+    CHECK(sp_blocking_write(&port, data, 4, 10) == 4);
+    CHECK(settings_calls == 1 && write_ms[0] == 10);
+
+    reset(FALSE, 0);
+    setup_ticks = 9000;
+    correction_ticks = 1000;
+    CHECK(sp_blocking_write(&port, data, 4, 10) == 0 && writes == 0);
+
+    reset(FALSE, 0);
+    setup_ticks = 5000;
+    fail_correction = 1;
+    CHECK(sp_blocking_write(&port, data, 4, 10) == SP_ERR_FAIL && !writes);
+    CHECK(error_code == 123 && port.timeouts.WriteTotalTimeoutConstant == 10);
 
     reset(FALSE, 0);
     setup_ticks = 10000;
