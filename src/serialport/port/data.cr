@@ -5,10 +5,13 @@
 module SerialPort
   class Port
     private def perform_read(count : Int32, *, blocking : Bool, & : Bytes -> Int32) : Bytes
-      raise ::ArgumentError.new("Negative byte count") if count.negative?
       return Bytes.empty if count.zero?
+
+      raise ::ArgumentError.new("Negative byte count") if count.negative?
+
       check_readable!
       check_selectable_handle! if blocking
+
       buffer = Bytes.new(count)
       received = checked_transfer_count(yield(buffer), buffer.size)
       return Bytes.empty if received.zero?
@@ -17,6 +20,7 @@ module SerialPort
 
     private def perform_read(buffer : Bytes, *, blocking : Bool, & : Bytes -> Int32) : Int32
       return 0 if buffer.empty?
+
       check_writable_buffer!(buffer)
       check_readable!
       check_selectable_handle! if blocking
@@ -51,7 +55,9 @@ module SerialPort
     # Valid counts reach the Int32 overload, which checks the timeout itself.
     private def checked_byte_count(count : Int, &) : Int32
       return count.to_i32 if !count.negative? && count <= Int32::MAX
+
       yield
+
       raise ::ArgumentError.new("Negative byte count") if count.negative?
       raise ::ArgumentError.new("Byte count exceeds Int32")
     end
@@ -62,6 +68,7 @@ module SerialPort
 
     private def perform_write(data : String | Bytes, & : UInt8*, LibC::SizeT -> Int32) : Int32
       return 0 if data.empty?
+
       check_writable!
       checked_transfer_count(yield(data.to_unsafe, LibC::SizeT.new(data.bytesize)), data.bytesize)
     end
@@ -74,6 +81,7 @@ module SerialPort
       # Returns the bytes read, or their count when given a writable buffer.
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.transfer_ms(timeout)
+
         perform_read({{ arg.id }}, blocking: true) do |dest|
           native_blocking_read(dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
@@ -84,6 +92,7 @@ module SerialPort
       # Returns the bytes read, or their count when given a writable buffer.
       def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.readiness_ms(timeout)
+
         perform_read({{ arg.id }}, blocking: true) do |dest|
           native_blocking_read_next(dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
@@ -113,14 +122,18 @@ module SerialPort
     # Like the Int32 overload, accepting any integer count representable as a
     # nonnegative Int32. Invalid timeouts take precedence over invalid counts.
     def read_up_to(count : Int, timeout : Time::Span? = nil) : Bytes
-      count = checked_byte_count(count) { Timeout.validate!(timeout) }
+      count = checked_byte_count(count) do
+        Timeout.validate!(timeout)
+      end
       read_up_to(count, timeout)
     end
 
     # Like the Int32 overload, accepting any integer count representable as a
     # nonnegative Int32.
     def read_some(count : Int, timeout : Time::Span? = nil) : Bytes
-      count = checked_byte_count(count) { Timeout.validate!(timeout, readiness: true) }
+      count = checked_byte_count(count) do
+        Timeout.validate!(timeout, readiness: true)
+      end
       read_some(count, timeout)
     end
 
@@ -145,6 +158,7 @@ module SerialPort
     # Blocks until all bytes are accepted or the timeout expires. Returns the accepted count.
     def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
       ms = Timeout.transfer_ms(timeout)
+
       perform_write(data) do |ptr, size|
         check_selectable_handle!
         native_blocking_write(ptr, size, ms)
@@ -155,10 +169,12 @@ module SerialPort
     def write_nonblock(data : String | Bytes) : Int32
       perform_write(data) do |ptr, size|
         result = native_nonblocking_write(ptr, size)
+
         {% if flag?(:unix) %}
           # Before 0.1.2 a full output buffer was reported as SP_ERR_FAIL.
           return 0 if result == ReturnCode::ErrFail.value && Errno.value == Errno::EAGAIN
         {% end %}
+
         result
       end
     end
@@ -175,6 +191,7 @@ module SerialPort
     # operation afterwards because the native API does not distinguish them.
     def wait(events : Event, timeout : Time::Span? = nil) : Nil
       validate_wait!(events, timeout)
+
       {% if flag?(:unix) %}
         EventWait.wait(open_handle, events, timeout)
       {% else %}
@@ -194,6 +211,7 @@ module SerialPort
     # portable notification without status.
     def wait_result(events : Event, timeout : Time::Span? = nil) : WaitStatus
       validate_wait!(events, timeout)
+
       {% if flag?(:unix) %}
         EventWait.wait_result(open_handle, events, timeout)
       {% else %}
@@ -218,6 +236,7 @@ module SerialPort
 
       count = available_read_size(max)
       return Bytes.empty if count.zero?
+
       read_nonblock(count)
     end
 
@@ -233,8 +252,10 @@ module SerialPort
     def read_available(buffer : Bytes) : Int32
       return 0 if buffer.empty?
       check_writable_buffer!(buffer)
+
       count = available_read_size(buffer.size)
       return 0 if count.zero?
+
       read_nonblock(buffer[0, count])
     end
 
@@ -246,6 +267,7 @@ module SerialPort
     private def checked_byte_limit(limit : Int) : Int32
       raise ::ArgumentError.new("Negative byte limit") if limit.negative?
       raise ::ArgumentError.new("Byte limit exceeds Int32") if limit > Int32::MAX
+
       limit.to_i32
     end
 

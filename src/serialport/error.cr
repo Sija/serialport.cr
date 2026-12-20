@@ -1,7 +1,8 @@
 module SerialPort
   # Rescue port errors, exact-transfer failures and expired deadlines together, without catching
   # unrelated exceptions. A union alias would widen to their common base.
-  module Failure; end
+  module Failure
+  end
 
   class Error < ::Exception
     include Failure
@@ -46,12 +47,15 @@ module SerialPort
       validate_progress!(partial)
       # A received prefix can alias a much larger or reusable buffer.
       @partial = partial.try(&.dup)
-      super("#{failure_prefix} #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
+
+      super "#{failure_prefix} #{operation.to_s.downcase}: " \
+            "transferred #{transferred} of #{expected} bytes"
     end
 
     private def validate_progress!(partial : Bytes?) : Nil
       raise ::ArgumentError.new("Invalid transfer operation") unless Operation.valid?(operation)
       raise ::ArgumentError.new("Expected byte count must be positive") unless expected.positive?
+
       if transferred.negative? || transferred >= expected
         raise ::ArgumentError.new("Transferred byte count must be nonnegative and less than expected")
       end
@@ -68,12 +72,14 @@ module SerialPort
 
     # The original time budget.
     getter duration : Time::Span
+
     # Elapsed time at the moment expiration was detected.
     getter elapsed : Time::Span
 
     def initialize(@duration : Time::Span, @elapsed : Time::Span)
       raise ::ArgumentError.new("Deadline duration must be positive") unless duration.positive?
       raise ::ArgumentError.new("Elapsed time must meet or exceed deadline duration") if elapsed < duration
+
       super("Deadline exceeded")
     end
   end
@@ -97,14 +103,18 @@ module SerialPort
   end
 
   # An operation incompatible with the current port, configuration or event set state.
-  class InvalidStateError < Error; end
+  class InvalidStateError < Error
+  end
 
-  class ClosedError < InvalidStateError; end
+  class ClosedError < InvalidStateError
+  end
 
-  class ConfigurationConflictError < InvalidStateError; end
+  class ConfigurationConflictError < InvalidStateError
+  end
 
   # The wrapper cannot perform this operation. No transfer was attempted.
-  class UnsupportedOperationError < Error; end
+  class UnsupportedOperationError < Error
+  end
 
   class NativeError < Error
     # The libserialport result code, distinct from an operating system error code.
@@ -156,7 +166,9 @@ module SerialPort
     protected def self.from_last_error : self
       code = LibSerialPort.last_error_code
       ptr = LibSerialPort.last_error_message
+
       return new("Unknown OS error", code) if ptr.null?
+
       begin
         new(String.new(ptr), code)
       ensure

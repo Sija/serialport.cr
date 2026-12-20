@@ -8,6 +8,7 @@ module SerialPort
 
     def initialize(@duration : Time::Span)
       raise ::ArgumentError.new("Deadline duration must be positive") unless @duration.positive?
+
       # Keep the start and duration separate so large spans cannot overflow
       # when added to a monotonic timestamp.
       @start = Time.instant
@@ -22,7 +23,9 @@ module SerialPort
     # A positive *max* caps this operation. `nil` uses the full remaining budget.
     def remaining(max : Time::Span? = nil) : Time::Span
       elapsed = self.elapsed
-      positive_remaining?(elapsed, max) || raise DeadlineExceededError.new(duration, elapsed)
+
+      positive_remaining?(elapsed, max) ||
+        raise DeadlineExceededError.new(duration, elapsed)
     end
 
     # Returns the time left, optionally capped as in `remaining`, or nil on expiration.
@@ -39,7 +42,8 @@ module SerialPort
 
     # Shows the budget and its remaining time, or expiration if exhausted.
     def inspect(io : IO) : Nil
-      io << "#<" << self.class << " duration=" << duration
+      io << "#<" << self.class
+      io << " duration=" << duration
       if left = remaining?
         io << " remaining=" << left
       else
@@ -50,8 +54,10 @@ module SerialPort
 
     private def positive_remaining?(elapsed : Time::Span, max : Time::Span?) : Time::Span?
       raise ::ArgumentError.new("Deadline limit must be positive") if max && !max.positive?
+
       left = duration - elapsed
       return unless left.positive?
+
       max ? Math.min(left, max) : left
     end
   end

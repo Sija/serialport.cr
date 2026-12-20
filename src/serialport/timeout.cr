@@ -15,9 +15,11 @@ module SerialPort
   module Timeout
     def self.validate!(timeout : Time::Span?, *, readiness : Bool = false) : Nil
       return unless timeout
+
       raise ::ArgumentError.new("Zero timeout") if timeout.zero?
       raise ::ArgumentError.new("Negative timeout") if timeout.negative?
       raise ::ArgumentError.new("Timeout exceeds UInt32 milliseconds") if timeout > MAX_TRANSFER_TIMEOUT
+
       {% if flag?(:win32) %}
         if readiness && timeout > MAX_READINESS_TIMEOUT
           raise ::ArgumentError.new("Timeout rounds to Windows MAXDWORD")
@@ -38,6 +40,7 @@ module SerialPort
     # Convert an already validated timeout at the native call boundary.
     def self.to_ms(timeout : Time::Span?) : UInt32
       return 0_u32 unless timeout
+
       # Native zero waits indefinitely, so round fractional milliseconds up.
       ms = timeout.to_i * 1000 + (timeout.nanoseconds + 999_999) // 1_000_000
       ms.to_u32
