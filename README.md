@@ -69,6 +69,11 @@ end
 | Verify requested settings | `Config#matches?` |
 | Read immediately into a buffer or collect queued input | `read_nonblock`, `read_available` |
 | Wait for any input or collect up to a requested size | `read_some`, `read_up_to` |
+| Exchange a single byte | `read_byte`, `read_byte?`, `write_byte`, `write_byte?` |
+| Try a single byte immediately | `read_byte_nonblock`, `write_byte_nonblock` |
+| Exchange fixed-width numbers with explicit byte order | `read_bytes`, `read_bytes?`, `write_bytes`, `write_bytes?` |
+| Require an exact transfer | `read_fully`, `write_fully` |
+| Allow an exact transfer to time out without progress | `read_fully?`, `write_fully?` |
 | Accept a partial write | `write_up_to`, `write_nonblock` |
 | Wait for transmission or discard queued bytes | `drain`, `discard` |
 
@@ -407,7 +412,7 @@ keywords as `configure`, yields the open port and returns the block result:
 
 ```crystal
 reply = port.with_config(baud_rate: 9600, parity: :even) do |connection|
-  connection.read_some(1, timeout: 1.second)
+  connection.read_byte(timeout: 1.second)
 end
 ```
 
@@ -416,7 +421,7 @@ the current settings, and the configuration itself stays unchanged:
 
 ```crystal
 slow = SerialPort::Port::Config.new(baud_rate: 9600)
-port.with_config(slow, flow_control: :none) { |connection| connection.write_up_to(Bytes[0x55_u8]) }
+port.with_config(slow, flow_control: :none) { |connection| connection.write_byte(0x55_u8) }
 ```
 
 Each scope reads one snapshot. Nested scopes restore the enclosing settings.
@@ -490,6 +495,37 @@ while the fiber sleeps.
 
 ### Reading and writing
 
+For one-byte commands, `port.write_byte(0x06_u8, timeout: 1.second)` and
+`port.read_byte(timeout: 1.second)` require an exact transfer. To try once
+without waiting, use `read_byte_nonblock` (`nil` if no byte is available)
+or `write_byte_nonblock` (`false` if the byte was not accepted). A zero
+byte is valid data.
+
+The optional methods below wait for a complete transfer. A finite timeout
+returns `nil` or `false` **only if no bytes were transferred**.
+
+| Method | Success | Timeout without progress | Partial timeout |
+| --- | --- | --- | --- |
+| `read_fully?(count)` | `Bytes` | `nil` | Raises with received prefix |
+| `read_fully?(buffer)` | Byte count | `nil` | Raises with progress in the buffer |
+| `write_fully?` | `true` | `false` | Raises with accepted count |
+| `read_byte?` | `UInt8` | `nil` | Not applicable |
+| `read_bytes?` | Decoded number | `nil` | Raises with received prefix |
+| `write_byte?` | `true` | `false` | Not applicable |
+| `write_bytes?` | `true` | `false` | Raises with accepted count |
+
+A partial timeout raises `SerialPort::TransferTimeoutError`. Without a
+timeout these methods wait indefinitely and raise
+`SerialPort::IncompleteTransferError` on a short transfer. Native errors
+always propagate. A successful write means acceptance, not transmission.
+
+```crystal
+format = IO::ByteFormat::LittleEndian
+unless port.write_bytes?(42_u16, format, timeout: 100.milliseconds)
+  Log.warn { "No bytes of the record ID were accepted" }
+end
+```
+
 `port.read_available(max: 4096)` takes a snapshot of the input queue size,
 then reads at most that many bytes without waiting, capped at 4096 bytes.
 Omit `max` to use the full queue size. The result can be shorter, including
@@ -520,19 +556,66 @@ finish and what happens if only part of the input arrives:
 | `read_nonblock` | Immediately | No timeout | Returns available bytes or count |
 | `read_some` | First available data | Empty slice or zero | Returns bytes or count immediately |
 | `read_up_to` | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |
+| `read_bytes` | Complete number or timeout | Raises | Raises with received prefix |
+| `read_fully` | Full request or timeout | Raises | Raises with progress |
+| `read_fully?` | Full request or timeout | `nil` | Raises with progress |
 
+These read timeouts raise `SerialPort::TransferTimeoutError` where indicated.
 An expired `deadline.remaining` raises
 `SerialPort::DeadlineExceededError` before the read starts.
 
+If the port might be busy or the device might not reply, use the optional
+forms. Neither retries, and both raise on a partial transfer:
+
+```crystal
+if port.write_fully?("PING", timeout: 100.milliseconds)
+  if reply = port.read_fully?(4, timeout: 1.second)
+    STDOUT.write(reply)
+  end
+end
+```
+
 `write_up_to` waits for the OS to accept all bytes or a timeout.
 `write_nonblock` returns immediately. Both return the accepted byte count.
-A full output buffer returns zero from `write_nonblock`. Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
+A full output buffer returns `0` from `write_nonblock` (`false` from
+`write_byte_nonblock`), including on POSIX with libserialport 0.1.1.
+Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
 inspect the input and output queue sizes.
+
+For exact transfers, `port.read_fully(16)` returns 16 bytes, while
+`port.read_fully(buffer)` and `port.write_fully(data)` return the full byte
+count on success. Each makes at most one blocking call.
+A short transfer raises without retrying. Rescue `SerialPort::TransferFailure`
+to inspect progress for both timeouts and incomplete indefinite transfers.
+Use `error.read?` or `error.write?` to identify the operation. `transferred`,
+`expected` and `remaining` count bytes, not characters. Received bytes remain in the
+buffer, and writes may have partially succeeded. When the port owns the
+destination (allocating or typed reads), `error.partial`
+contains just the received bytes. It is empty if nothing arrived, including
+on a single-byte timeout. For writes and reads into caller-provided buffers,
+it is `nil`. Use `error.progress?` to check whether any bytes were transferred.
+
+Use a byte slice, not a character index, to identify the unaccepted suffix
+of a timed-out write. A timeout can occur in the middle of a UTF-8 character:
+
+```crystal
+payload = "café".to_slice
+begin
+  port.write_fully(payload, timeout: 1.second)
+rescue error : SerialPort::TransferTimeoutError
+  remaining = payload[error.transferred..]
+  Log.warn { "Accepted #{error.transferred} bytes; #{remaining.size} remain" }
+  raise error
+end
+```
+
+Accepted bytes may already have been transmitted. Resending the entire
+payload can duplicate data. Retry only if the protocol permits it, and
+choose a new timeout or use the time left before your original deadline.
 
 Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`discard` drops queued data.** Explicitly select
 `port.discard(:input)`, `port.discard(:output)` or `port.discard(:both)`.
-
 Zero-length transfers have no data to move, so they skip I/O and do not
 require an open port. Explicit timeouts are still validated first.
 Configuration changes always check that the connection is open and permits
@@ -540,8 +623,12 @@ configuration, even when there is nothing to write.
 
 | Request on a closed port | Result |
 | --- | --- |
-| `read_up_to(0)`, `read_available(max: 0)` | Empty slice |
-| `read_nonblock(Bytes.empty)`, `write_up_to("")` | `0` |
+| `read_fully(0)`, `read_available(max: 0)` | Empty slice |
+| `read_nonblock(Bytes.empty)`, `write_fully("")` | `0` |
+| `read_fully?(0)` | Empty slice |
+| `read_fully?(Bytes.empty)` | `0` |
+| `write_fully?("")` | `true` |
+| `read_fully(0, Time::Span::ZERO)` | `ArgumentError` |
 | `apply_config(empty_config)`, `update_config`, `configure` | `SerialPort::ClosedError` |
 
 Blocking reads and writes take a `Time::Span?` timeout. Omitting it or
@@ -561,13 +648,127 @@ raise `SerialPort::UnsupportedOperationError`; use nonblocking I/O instead.
 Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.
 
+### Binary protocols
+
+`read_bytes` and `write_bytes` transfer one fixed-width number exactly. Both
+require an explicit `IO::ByteFormat`. Supported types are signed and unsigned
+8-, 16-, 32-, 64- and 128-bit integers, plus `Float32` and `Float64`.
+The type of the value determines the number of bytes written. Unsuffixed
+`1` is an `Int32` and `1.0` is a `Float64`. Match the suffix to the protocol:
+
+```crystal
+format = IO::ByteFormat::BigEndian
+port.write_bytes(1, format)       # 4 bytes
+port.write_bytes(1_u8, format)    # 1 byte
+port.write_bytes(1_u16, format)   # 2 bytes
+port.write_bytes(1.0, format)     # 8 bytes
+port.write_bytes(1.0_f32, format) # 4 bytes
+```
+
 Allocating reads accept any integer width for byte counts and for
 `read_available(max:)`. Values outside `0..Int32::MAX` raise `ArgumentError`.
 Use a smaller protocol-specific limit before allocating from a wire length.
 
-### Sharing a deadline
+For example, suppose a device accepts a one-byte command followed by a
+little-endian 16-bit record ID. Its reply starts with a little-endian 32-bit
+payload length. Check that length before allocating the payload:
 
-Use `SerialPort::Deadline.new(1.second)` and pass `deadline.remaining` to each transfer for one monotonic budget. Never pass `remaining?` directly as a timeout because its expiration result, `nil`, requests an indefinite wait.
+```crystal
+SerialPort::Port.open("/dev/ttyUSB0") do |port|
+  port.configure(baud_rate: 115200, data_bits: 8, parity: :none,
+    stop_bits: 1, flow_control: :none)
+
+  format = IO::ByteFormat::LittleEndian
+  port.write_byte(0x01_u8, timeout: 1.second)
+  port.write_bytes(42_u16, format, timeout: 1.second)
+
+  length = port.read_bytes(UInt32, format, timeout: 1.second)
+  raise "Unexpected frame size: #{length}" if length > 4096
+  payload = port.read_fully(length, timeout: 1.second)
+  STDOUT.write(payload)
+end
+```
+
+Each transfer has its own one-second timeout, not a shared deadline for
+the exchange. A short typed read raises before decoding. Its `partial`
+contains the bytes received in wire order, not a decoded number.
+
+If a missing reply is expected, use `read_bytes?`. It returns `nil` only
+when a finite timeout expires **before the first byte**. For a two-byte
+value, receiving just one byte still raises `SerialPort::TransferTimeoutError`
+with that byte in `partial`. A short indefinite read raises
+`SerialPort::IncompleteTransferError`, and native errors still propagate.
+
+```crystal
+if id = port.read_bytes?(UInt16, IO::ByteFormat::LittleEndian, timeout: 500.milliseconds)
+  puts "Received record #{id}"
+end
+```
+
+#### Structured packets
+
+Use `IO::Memory` to encode several fields before sending them. This gives
+the entire packet one write timeout and one byte count on failure. In this
+example the reply is a fixed six-byte record: a 16-bit ID and a 32-bit float.
+
+```crystal
+format = IO::ByteFormat::LittleEndian
+packet = IO::Memory.new
+packet.write_byte(0x02_u8)
+packet.write_bytes(42_u16, format)
+packet.write_bytes(1.25_f32, format)
+port.write_fully(packet.to_slice, timeout: 1.second)
+
+response = IO::Memory.new(port.read_fully(6, timeout: 1.second))
+id = response.read_bytes(UInt16, format)
+value = response.read_bytes(Float32, format)
+```
+
+A single write does not guarantee atomic delivery. The receiver still
+needs to identify packet boundaries according to the protocol.
+
+#### Sharing a deadline
+
+Use `SerialPort::Deadline` to share a positive time budget across transfers.
+It measures elapsed time with a monotonic clock. Read `remaining` before
+each operation to get a positive `Time::Span` or raise
+`SerialPort::DeadlineExceededError` before starting I/O. Pass a positive
+`max:` to limit an individual operation without extending the shared budget.
+Both `remaining` and `remaining?` accept `max: nil` for no additional limit.
+The shared deadline still applies. Here the length field has a 100 ms limit
+within the one-second exchange:
+
+```crystal
+format = IO::ByteFormat::LittleEndian
+deadline = SerialPort::Deadline.new(1.second)
+
+port.write_byte(0x01_u8, timeout: deadline.remaining)
+port.write_bytes(42_u16, format, timeout: deadline.remaining)
+length = port.read_bytes(UInt32, format, timeout: deadline.remaining(max: 100.milliseconds))
+raise "Unexpected frame size: #{length}" if length > 4096
+payload = port.read_fully(length, timeout: deadline.remaining)
+```
+
+`duration` reports the original budget. `elapsed` keeps increasing after
+expiration. Inspecting a deadline shows the budget and either the remaining
+time or `expired=true`.
+
+To skip an operation when the budget has run out, check the result of
+`remaining?` first. Like `remaining`, it accepts a positive `max:` limit:
+
+```crystal
+if timeout = deadline.remaining?(max: 100.milliseconds)
+  port.read_byte?(timeout: timeout)
+end
+```
+
+**Never pass `remaining?` directly as a timeout:** it returns `nil` on
+expiration, which requests an indefinite wait.
+
+Each operation still enforces its native timeout range. A deadline is not
+a hard real-time limit: timeouts round up to milliseconds and scheduling
+can delay completion. Rescue `IO::TimeoutError` to handle both deadline
+expiration and transfer timeouts.
 
 ### Ownership and concurrency
 
@@ -609,13 +810,18 @@ read. Copy just the received bytes if you need to keep them independently.
 
 ### Errors
 
-Rescue `SerialPort::Failure` to handle port errors and expired deadlines without catching unrelated I/O or argument errors.
+Rescue `SerialPort::Failure` to handle port errors, short exact transfers
+and expired deadlines without catching unrelated I/O or argument errors.
 
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
   timeout, a read-only destination or an invalid buffer selection.
 - Rescue `SerialPort::DeadlineExceededError` (an `IO::TimeoutError`) when the
   shared budget expires before the next operation. Its `duration` and `elapsed`
   are fixed at the time expiration was detected. It carries no transfer progress.
+- Rescue `SerialPort::TransferFailure` for short exact transfers:
+  - `SerialPort::TransferTimeoutError` (an `IO::TimeoutError`) for a timeout.
+  - `SerialPort::IncompleteTransferError` (an `IO::Error`) for an unexpected
+    short count without a timeout.
 - Rescue `SerialPort::Error` for port state and native errors, or a specific subclass:
   - `SerialPort::InvalidStateError` for a scoped open on an open port or
     conflicting break operations. Its subclasses include `ClosedError` for
