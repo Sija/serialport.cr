@@ -1,0 +1,172 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -102,6 +102,7 @@
+ #ifdef _WIN32
+ 	port->usb_path = NULL;
+ 	port->hdl = INVALID_HANDLE_VALUE;
++	InitializeSRWLock(&port->timeouts_lock);
+ 	port->write_buf = NULL;
+ 	port->write_buf_size = 0;
+ #else
+@@ -532,16 +533,14 @@
+ 	port->wait_ovl.hEvent = INVALID_HANDLE_VALUE;
+ 
+ 	/* All timeouts initially disabled. */
+-	port->timeouts.ReadIntervalTimeout = 0;
+-	port->timeouts.ReadTotalTimeoutMultiplier = 0;
+-	port->timeouts.ReadTotalTimeoutConstant = 0;
+-	port->timeouts.WriteTotalTimeoutMultiplier = 0;
+-	port->timeouts.WriteTotalTimeoutConstant = 0;
+-
+-	if (SetCommTimeouts(port->hdl, &port->timeouts) == 0) {
++	COMMTIMEOUTS timeouts = {0};
++
++	if (SetCommTimeouts(port->hdl, &timeouts) == 0) {
+ 		CLOSE_FAILED_OPEN();
+ 		RETURN_FAIL("SetCommTimeouts() failed");
+ 	}
++
++	port->timeouts = timeouts;
+ 
+ 	/* Prepare OVERLAPPED structures. */
+ #define INIT_OVERLAPPED(ovl) do { \
+@@ -846,6 +845,52 @@
+ }
+ 
+ #ifdef _WIN32
++static enum sp_return set_io_timeouts(struct sp_port *port, bool writing,
++                                    DWORD interval, DWORD multiplier, DWORD constant)
++{
++	/* A reader and a writer can operate concurrently on the same port.
++	 * Serialize updates of their shared settings, but never hold the
++	 * lock while reading or writing. */
++	AcquireSRWLockExclusive(&port->timeouts_lock);
++	COMMTIMEOUTS timeouts = port->timeouts;
++	bool changed;
++
++	if (writing) {
++		changed = timeouts.WriteTotalTimeoutConstant != constant;
++		timeouts.WriteTotalTimeoutConstant = constant;
++	} else {
++		changed = timeouts.ReadIntervalTimeout != interval ||
++			timeouts.ReadTotalTimeoutMultiplier != multiplier ||
++			timeouts.ReadTotalTimeoutConstant != constant;
++		timeouts.ReadIntervalTimeout = interval;
++		timeouts.ReadTotalTimeoutMultiplier = multiplier;
++		timeouts.ReadTotalTimeoutConstant = constant;
++	}
++
++	if (changed) {
++		if (SetCommTimeouts(port->hdl, &timeouts) == 0) {
++			DWORD error = GetLastError();
++			ReleaseSRWLockExclusive(&port->timeouts_lock);
++			SetLastError(error);
++			RETURN_FAIL("SetCommTimeouts() failed");
++		}
++		port->timeouts = timeouts;
++	}
++	ReleaseSRWLockExclusive(&port->timeouts_lock);
++	RETURN_OK();
++}
++
++static enum sp_return set_read_timeouts(struct sp_port *port,
++                                       DWORD interval, DWORD multiplier, DWORD constant)
++{
++	return set_io_timeouts(port, false, interval, multiplier, constant);
++}
++
++static enum sp_return set_write_timeout(struct sp_port *port, DWORD constant)
++{
++	return set_io_timeouts(port, true, 0, 0, constant);
++}
++
+ static enum sp_return await_write_completion(struct sp_port *port)
+ {
+ 	TRACE("%p", port);
+@@ -904,11 +949,7 @@
+ 
+ 		remaining_ms = timeout_remaining_ms(&timeout);
+ 
+-		if (port->timeouts.WriteTotalTimeoutConstant != remaining_ms) {
+-			port->timeouts.WriteTotalTimeoutConstant = remaining_ms;
+-			if (SetCommTimeouts(port->hdl, &port->timeouts) == 0)
+-				RETURN_FAIL("SetCommTimeouts() failed");
+-		}
++		TRY(set_write_timeout(port, remaining_ms));
+ 
+ 		/* Reduce write size if it exceeds the WriteFile limit. */
+ 		remaining_bytes = count - total_bytes_written;
+@@ -1034,11 +1075,7 @@
+ 	}
+ 
+ 	/* Set timeout. */
+-	if (port->timeouts.WriteTotalTimeoutConstant != 0) {
+-		port->timeouts.WriteTotalTimeoutConstant = 0;
+-		if (SetCommTimeouts(port->hdl, &port->timeouts) == 0)
+-			RETURN_FAIL("SetCommTimeouts() failed");
+-	}
++	TRY(set_write_timeout(port, 0));
+ 
+ 	/* Reduce count if it exceeds the WriteFile limit. */
+ 	if (count > WRITEFILE_MAX_SIZE)
+@@ -1128,15 +1165,7 @@
+ 	DWORD bytes_read;
+ 
+ 	/* Set timeout. */
+-	if (port->timeouts.ReadIntervalTimeout != 0 ||
+-			port->timeouts.ReadTotalTimeoutMultiplier != 0 ||
+-			port->timeouts.ReadTotalTimeoutConstant != timeout_ms) {
+-		port->timeouts.ReadIntervalTimeout = 0;
+-		port->timeouts.ReadTotalTimeoutMultiplier = 0;
+-		port->timeouts.ReadTotalTimeoutConstant = timeout_ms;
+-		if (SetCommTimeouts(port->hdl, &port->timeouts) == 0)
+-			RETURN_FAIL("SetCommTimeouts() failed");
+-	}
++	TRY(set_read_timeouts(port, 0, 0, timeout_ms));
+ 
+ 	/* Start read. */
+ 	if (ReadFile(port->hdl, buf, (DWORD) count, NULL, &port->read_ovl)) {
+@@ -1243,15 +1272,7 @@
+ 	DWORD timeout_val = (timeout_ms == 0 ? MAXDWORD - 1 : timeout_ms);
+ 
+ 	/* Set timeout. */
+-	if (port->timeouts.ReadIntervalTimeout != MAXDWORD ||
+-			port->timeouts.ReadTotalTimeoutMultiplier != MAXDWORD ||
+-			port->timeouts.ReadTotalTimeoutConstant != timeout_val) {
+-		port->timeouts.ReadIntervalTimeout = MAXDWORD;
+-		port->timeouts.ReadTotalTimeoutMultiplier = MAXDWORD;
+-		port->timeouts.ReadTotalTimeoutConstant = timeout_val;
+-		if (SetCommTimeouts(port->hdl, &port->timeouts) == 0)
+-			RETURN_FAIL("SetCommTimeouts() failed");
+-	}
++	TRY(set_read_timeouts(port, MAXDWORD, MAXDWORD, timeout_val));
+ 
+ 	/* Loop until we have at least one byte, or timeout is reached. */
+ 	while (bytes_read == 0) {
+@@ -1351,15 +1372,7 @@
+ 	DWORD bytes_read;
+ 
+ 	/* Set timeout. */
+-	if (port->timeouts.ReadIntervalTimeout != MAXDWORD ||
+-			port->timeouts.ReadTotalTimeoutMultiplier != 0 ||
+-			port->timeouts.ReadTotalTimeoutConstant != 0) {
+-		port->timeouts.ReadIntervalTimeout = MAXDWORD;
+-		port->timeouts.ReadTotalTimeoutMultiplier = 0;
+-		port->timeouts.ReadTotalTimeoutConstant = 0;
+-		if (SetCommTimeouts(port->hdl, &port->timeouts) == 0)
+-			RETURN_FAIL("SetCommTimeouts() failed");
+-	}
++	TRY(set_read_timeouts(port, MAXDWORD, 0, 0));
+ 
+ 	/* Do read. */
+ 	if (ReadFile(port->hdl, buf, (DWORD) count, NULL, &port->read_ovl) == 0)
+--- a/libserialport_internal.h
++++ b/libserialport_internal.h
+@@ -150,6 +150,7 @@
+ 	char *usb_path;
+ 	HANDLE hdl;
+ 	COMMTIMEOUTS timeouts;
++	SRWLOCK timeouts_lock;
+ 	OVERLAPPED write_ovl;
+ 	OVERLAPPED read_ovl;
+ 	OVERLAPPED wait_ovl;
