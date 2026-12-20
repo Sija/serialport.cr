@@ -960,7 +960,9 @@ without changing the set.</p>
 <p>On POSIX, <code>port.wait</code> and <code>events.wait</code> use <code>poll</code> and retry after signal
 interruptions. Indefinite waits keep waiting for an event. Finite waits
 use a monotonic deadline and round the remaining time up to the next
-millisecond. Both forms block the calling thread.</p>
+millisecond. The polling budget starts after registration checks and
+descriptor preparation. An invalid descriptor raises <code><a href="SerialPort/OSError.html">SerialPort::OSError</a></code>
+rather than waking the caller repeatedly. Both forms block the calling thread.</p>
 <p>For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.</p>
 <pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">EventSet</span>.open(port, <span class="n">:rx_ready</span>) <span class="k">do</span> <span class="o">|</span>events<span class="o">|</span>
