@@ -981,6 +981,31 @@ end
       end
     end
 
+    it "includes a port added after earlier waits on the same set" do
+      IO.pipe do |first, first_writer|
+        IO.pipe do |second, _|
+          IO.pipe do |third, third_writer|
+            set = PipeEventSet.new([first.fd, second.fd, third.fd])
+            begin
+              2.times { set.add(TestPort.new.tap(&.open), :rx_ready) }
+              first_writer.write_byte(1_u8)
+              first_writer.flush
+              2.times { set.wait(1.second) }
+              first.read_byte.should eq(1_u8)
+
+              set.add(TestPort.new.tap(&.open), :rx_ready)
+              third_writer.write_byte(2_u8)
+              third_writer.flush
+              Time.measure { set.wait(2.seconds) }.should be < 1.second
+              third.read_byte.should eq(2_u8)
+            ensure
+              set.close
+            end
+          end
+        end
+      end
+    end
+
     it "wakes for either of two registered input descriptors" do
       IO.pipe do |first, first_writer|
         IO.pipe do |second, second_writer|

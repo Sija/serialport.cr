@@ -24,6 +24,7 @@ module SerialPort
 
     @ptr : LibSerialPort::EventSet*
     @registrations = [] of Registration
+    @wait_state = EventWait.new
 
     # Yields a new instance of the receiving class and returns the block's
     # result. Closes the set on normal return, early exit or exception.
@@ -212,6 +213,7 @@ module SerialPort
       LibSerialPort.free_event_set(@ptr)
       @ptr = Pointer(LibSerialPort::EventSet).null
       @registrations.clear
+      @wait_state = EventWait.new
     end
 
     # Reports the registration count and closed state without accessing ports.
@@ -246,6 +248,7 @@ module SerialPort
       @registrations << Registration.new(port, port.open_generation, events)
       begin
         SerialPort.check! native_add(port, events)
+        @wait_state = EventWait.new
       rescue ex
         # A failed registration can leave a partially modified native set.
         close
@@ -261,7 +264,7 @@ module SerialPort
       validate_registrations!
       raise ::ArgumentError.new("Empty event set") if @registrations.empty?
       Timeout.validate!(timeout, readiness: true)
-      EventWait.wait(@ptr, timeout)
+      @wait_state.wait(@ptr, timeout)
     end
 
     private def check_wait_handle_capacity!(events : Event) : Nil

@@ -1,7 +1,7 @@
 module SerialPort
   # :nodoc:
-  module EventWait
-    def self.wait(set : LibSerialPort::EventSet*, timeout : Time::Span?) : Nil
+  struct EventWait
+    def wait(set : LibSerialPort::EventSet*, timeout : Time::Span?) : Nil
       {% if flag?(:unix) %}
         # In 0.1.2 sp_wait truncates a sub-millisecond remainder after EINTR
         # to zero, then passes -1 (infinite) to poll. Use the same public
@@ -12,18 +12,33 @@ module SerialPort
     end
 
     {% if flag?(:unix) %}
-      private def self.wait_finite(set : LibSerialPort::EventSet, timeout : Time::Span) : Nil
-        handles = set.handles.as(LibC::Int*)
-        descriptors = Slice(LibPoll::Descriptor).new(set.count.to_i) do |i|
-          mask = set.masks[i]
-          events = 0_i16
-          events |= LibPoll::POLLIN if mask.rx_ready?
-          events |= LibPoll::POLLOUT if mask.tx_ready?
-          events |= LibPoll::POLLERR if mask.error?
-          LibPoll::Descriptor.new(fd: handles[i], events: events)
+      @descriptors : Slice(LibPoll::Descriptor)?
+
+      private def wait_finite(set : LibSerialPort::EventSet, timeout : Time::Span) : Nil
+        if set.count == 1
+          single = StaticArray[descriptor(set, 0)]
+          poll(single.to_slice, timeout)
+        else
+          # Each EventSet owns its wait state and resets it on mutation.
+          # poll overwrites revents on every call; fd and events are inputs.
+          descriptors = @descriptors ||= Slice(LibPoll::Descriptor).new(set.count.to_i) { |i| descriptor(set, i) }
+          poll(descriptors, timeout)
         end
-        poll_until_ready(timeout) do |ms|
-          LibPoll.poll(descriptors, LibPoll::Count.new(set.count), ms)
+      end
+
+      private def descriptor(set : LibSerialPort::EventSet, index : Int32) : LibPoll::Descriptor
+        mask = set.masks[index]
+        events = 0_i16
+        events |= LibPoll::POLLIN if mask.rx_ready?
+        events |= LibPoll::POLLOUT if mask.tx_ready?
+        events |= LibPoll::POLLERR if mask.error?
+        LibPoll::Descriptor.new(fd: set.handles.as(LibC::Int*)[index], events: events)
+      end
+
+      private def poll(descriptors : Slice(LibPoll::Descriptor), timeout : Time::Span) : Nil
+        count = LibPoll::Count.new(descriptors.size)
+        EventWait.poll_until_ready(timeout) do |ms|
+          LibPoll.poll(descriptors, count, ms)
         end
       end
 
