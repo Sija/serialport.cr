@@ -44,6 +44,16 @@ dependencies:
 require "serialport"
 
 SerialPort::Port.each_name { |name| puts name }
+
+SerialPort::Port.open("/dev/ttyUSB0", :read_write) do |port|
+  port.configure(baud_rate: 115200, data_bits: 8, parity: :none,
+    stop_bits: 1, flow_control: :none)
+
+  buffer = Bytes.new(1024)
+  port.read_some(buffer, timeout: 500.milliseconds) do |bytes|
+    STDOUT.write(bytes)
+  end
+end
 ```
 
 ### Choosing an operation
@@ -57,6 +67,10 @@ SerialPort::Port.each_name { |name| puts name }
 | Temporarily change settings | `with_config { ... }` |
 | Apply independent changes or reusable settings | `update_config`, `apply_config` |
 | Verify requested settings | `Config#matches?` |
+| Read immediately into a buffer or collect queued input | `read_nonblock`, `read_available` |
+| Wait for any input or collect up to a requested size | `read_some`, `read_up_to` |
+| Accept a partial write | `write_up_to`, `write_nonblock` |
+| Wait for transmission or discard queued bytes | `drain`, `discard` |
 
 ### Opening and discovering ports
 
@@ -80,7 +94,7 @@ the current access mode, not readiness, and is `nil` when closed.
 
 With libserialport 0.1.2, POSIX opens request exclusive access where
 supported. Reuse an open connection rather than opening the same device
-twice. On unpatched 0.1.2, failed lock attempts can leak descriptors.
+twice. On 0.1.2, failed lock attempts can leak descriptors.
 The wrapper cannot safely close an unowned handle after a failed open.
 
 When the OS reports a baud rate of zero at open, 0.1.2 substitutes 9600.
@@ -90,6 +104,16 @@ Set the baud rate explicitly if your protocol requires a particular speed.
 when opening the port. Both return `false` when closed. They do not check
 whether the device is still connected, whether data or output space is
 available, or whether the OS will accept the next operation.
+
+For example, check the mode before attempting an immediate read. Even on
+a readable port, the block runs only if bytes were received:
+
+```crystal
+if port.readable?
+  buffer = Bytes.new(1024)
+  port.read_nonblock(buffer) { |bytes| STDOUT.write(bytes) }
+end
+```
 
 `Port.each_name`, `Port.names`, `Port.size` and `Port.empty?` avoid copying
 native port descriptors. So do `Port.any?`, `Port.none?` and `Port.one?` without
@@ -360,6 +384,7 @@ Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
 constraints are checked when the settings are applied.
 
+
 For a flow-control preset, use `port.flow_control = :none` or
 `port.configure { |config| config.flow_control = :none }`. Switching away
 from hardware handshaking depends on the existing RTS and DTR settings.
@@ -381,9 +406,17 @@ Use `with_config` to change settings for one operation. It accepts the same
 keywords as `configure`, yields the open port and returns the block result:
 
 ```crystal
-rate = port.with_config(baud_rate: 9600, parity: :even) do |connection|
-  connection.read_config.baud_rate
+reply = port.with_config(baud_rate: 9600, parity: :even) do |connection|
+  connection.read_some(1, timeout: 1.second)
 end
+```
+
+You can also pass a reusable configuration. Only specified fields override
+the current settings, and the configuration itself stays unchanged:
+
+```crystal
+slow = SerialPort::Port::Config.new(baud_rate: 9600)
+port.with_config(slow, flow_control: :none) { |connection| connection.write_up_to(Bytes[0x55_u8]) }
 ```
 
 Each scope reads one snapshot. Nested scopes restore the enclosing settings.
@@ -454,6 +487,145 @@ the current connection. It does not query the hardware.
 Do not nest scoped breaks or manually start or end one inside a scoped
 break. Serialize access to the port while the scope is active, including
 while the fiber sleeps.
+
+### Reading and writing
+
+`port.read_available(max: 4096)` takes a snapshot of the input queue size,
+then reads at most that many bytes without waiting, capped at 4096 bytes.
+Omit `max` to use the full queue size. The result can be shorter, including
+an empty slice. A zero limit skips I/O; a negative limit is invalid.
+An empty queue skips the read, so `read_available` cannot reliably detect
+a disconnect. Use `read_nonblock` with a nonempty buffer.
+
+Buffer-oriented reads accept a byte count and return `Bytes`, or fill a
+writable `Bytes` buffer and return the number of bytes read.
+
+Use `port.read_available(buffer)` to cap the queue snapshot at the buffer's
+capacity without allocating a destination. Like `read_some`, `read_up_to`
+and `read_nonblock`, it accepts a block with a writable buffer:
+
+```crystal
+buffer = Bytes.new(4096)
+count = port.read_available(buffer) { |bytes| STDOUT.write(bytes) }
+```
+
+These methods return the count and yield only when it is positive.
+The yielded bytes share the buffer. Use `bytes.dup` to keep them across reads.
+
+For a nonempty request with a finite timeout, choose by when the read should
+finish and what happens if only part of the input arrives:
+
+| Method | When it returns | No bytes by timeout | Partial input |
+| --- | --- | --- | --- |
+| `read_nonblock` | Immediately | No timeout | Returns available bytes or count |
+| `read_some` | First available data | Empty slice or zero | Returns bytes or count immediately |
+| `read_up_to` | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |
+
+An expired `deadline.remaining` raises
+`SerialPort::DeadlineExceededError` before the read starts.
+
+`write_up_to` waits for the OS to accept all bytes or a timeout.
+`write_nonblock` returns immediately. Both return the accepted byte count.
+A full output buffer returns zero from `write_nonblock`. Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
+inspect the input and output queue sizes.
+
+Call `port.drain` to wait for physical transmission. It has no timeout and
+does not confirm receipt. **`discard` drops queued data.** Explicitly select
+`port.discard(:input)`, `port.discard(:output)` or `port.discard(:both)`.
+
+Zero-length transfers have no data to move, so they skip I/O and do not
+require an open port. Explicit timeouts are still validated first.
+Configuration changes always check that the connection is open and permits
+configuration, even when there is nothing to write.
+
+| Request on a closed port | Result |
+| --- | --- |
+| `read_up_to(0)`, `read_available(max: 0)` | Empty slice |
+| `read_nonblock(Bytes.empty)`, `write_up_to("")` | `0` |
+| `apply_config(empty_config)`, `update_config`, `configure` | `SerialPort::ClosedError` |
+
+Blocking reads and writes take a `Time::Span?` timeout. Omitting it or
+passing `nil` waits indefinitely.
+Positive durations round up to whole milliseconds. Nonpositive durations and
+values above the operation's limit raise `ArgumentError`. Reads and writes that
+wait for a byte count accept up to `SerialPort::MAX_TRANSFER_TIMEOUT`
+(`UInt32::MAX.milliseconds`). For `read_some`, use
+`SerialPort::MAX_READINESS_TIMEOUT`, which is one millisecond shorter on
+Windows and identical elsewhere. For example, cap a long wait with
+`deadline.remaining(max: SerialPort::MAX_READINESS_TIMEOUT)`.
+
+On POSIX, blocking reads and writes require a descriptor below
+`FD_SETSIZE` because the native library uses `select`. Higher descriptors
+raise `SerialPort::UnsupportedOperationError`; use nonblocking I/O instead.
+
+Blocking calls occupy the calling thread. Use the nonblocking methods when
+other fibers need to run on that thread.
+
+Allocating reads accept any integer width for byte counts and for
+`read_available(max:)`. Values outside `0..Int32::MAX` raise `ArgumentError`.
+Use a smaller protocol-specific limit before allocating from a wire length.
+
+### Sharing a deadline
+
+Use `SerialPort::Deadline.new(1.second)` and pass `deadline.remaining` to each transfer for one monotonic budget. Never pass `remaining?` directly as a timeout because its expiration result, `nil`, requests an indefinite wait.
+
+### Ownership and concurrency
+
+Each port owns its native descriptor. `port.dup` creates an independent closed
+port for the same device. Use `SerialPort::Port.copy_from(ptr)` to copy a
+borrowed native descriptor without taking ownership of it. `config.dup`
+copies all settings.
+
+`port.handle` borrows the open connection’s OS handle. Use `port.handle?` to
+get `nil` instead of raising when the port is closed or retired. Native
+errors still raise. Keep the owner alive while using a borrowed pointer from
+`to_unsafe` or a handle. Never close the borrowed handle or use it after the
+connection closes.
+
+Close ports explicitly or use block-scoped `Port.open`. If the operation and
+cleanup both fail, the library propagates the operation exception and tries
+to log the close failure. A failed close retires that port permanently because the OS may
+already have released its handle. `closed?` includes both reusable closed
+ports and retired ports. Use `reopenable?` to identify a reusable closed port.
+When `retired?` is true, construct a fresh port
+to reconnect.
+
+Separate ports may be used concurrently. On POSIX a shared port permits one reader and one
+writer at the same time. On Windows, serialize reads and
+writes because they update shared timeout settings without locking.
+The wrapper does no locking. Coordinate access across threads and fibers,
+including across yields in a block.
+
+- Reads include input queue checks and input-only discards. Writes include
+  output queue checks, drain and output-only discards.
+- Serialize all other operations with respect to both sides, including open,
+  close, configuration, signals and discarding both buffers.
+  Wait for active I/O to finish before closing. Use finite timeouts if a
+  worker needs to stop on request.
+
+For repeated reads, reuse a writable buffer. An allocating read returns a
+slice that can retain the entire requested allocation even after a short
+read. Copy just the received bytes if you need to keep them independently.
+
+### Errors
+
+Rescue `SerialPort::Failure` to handle port errors and expired deadlines without catching unrelated I/O or argument errors.
+
+- Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
+  timeout, a read-only destination or an invalid buffer selection.
+- Rescue `SerialPort::DeadlineExceededError` (an `IO::TimeoutError`) when the
+  shared budget expires before the next operation. Its `duration` and `elapsed`
+  are fixed at the time expiration was detected. It carries no transfer progress.
+- Rescue `SerialPort::Error` for port state and native errors, or a specific subclass:
+  - `SerialPort::InvalidStateError` for a scoped open on an open port or
+    conflicting break operations. Its subclasses include `ClosedError` for
+    unusable connections and `ConfigurationConflictError` for
+    conflicting writes during snapshot editing.
+  - `SerialPort::UnsupportedOperationError` for operations the wrapper
+    disallows, such as using a descriptor outside FD_SETSIZE for blocking I/O.
+  - `SerialPort::NativeError` for libserialport failures, including
+    `SerialPort::InvalidArgumentError`. Inspect `return_code` for the native
+    result and `os_error_code` on `SerialPort::OSError` for the OS error.
 
 ## Development
 
