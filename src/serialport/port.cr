@@ -15,9 +15,7 @@ module SerialPort
     {% end %}
 
     include Handling
-    include Configuration
     include Signals
-    include Data
 
     def name
       String.new LibSerialPort.get_port_name(self)
@@ -62,7 +60,7 @@ module SerialPort
     end
 
     def handle
-      raise ArgumentError.new if closed?
+      raise ClosedError.new("Port is closed") if closed?
       fd = uninitialized Handle
       SerialPort.check! LibSerialPort.get_port_handle(self, pointerof(fd))
       fd
