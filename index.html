@@ -862,6 +862,15 @@ port.write_bytes(<span class="n">1_u8</span>, format)    <span class="c"># 1 byt
 port.write_bytes(<span class="n">1_u16</span>, format)   <span class="c"># 2 bytes</span>
 port.write_bytes(<span class="n">1.0</span>, format)     <span class="c"># 8 bytes</span>
 port.write_bytes(<span class="n">1.0_f32</span>, format) <span class="c"># 4 bytes</span></code></pre>
+<p>Custom byte formats borrow the byte slice only for the duration of
+<code>encode</code> or <code>decode</code>. Copy it before retaining it. A decoder must return
+the requested type. Returning <code>nil</code> or another type raises <code>ArgumentError</code>
+after consuming the bytes; it does not signal a timeout. Exceptions raised
+by the codec propagate unchanged.</p>
+<p>Typed writes validate
+the timeout and write access before encoding. If the encoder closes or
+replaces the connection, the write raises <code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> without
+sending the encoded bytes.</p>
 <p>Allocating reads accept any integer width for byte counts and for
 <code>read_available(max:)</code>. Values outside <code>0..Int32::MAX</code> raise <code>ArgumentError</code>.
 Use a smaller protocol-specific limit before allocating from a wire length.</p>
