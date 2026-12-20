@@ -119,23 +119,22 @@ static BOOL GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, BOOL wai
             return FALSE;
         }
         busy = 0;
-        event_signaled = 1;
-        if (completion_error) {
-            error_code = completion_error;
-            return FALSE;
+    } else {
+        ++completions;
+        if (!previous_completed) {
+            /* Simulate an unbounded wait by advancing the clock to completion. */
+            ++premature_waits;
+            if (!wait) return FALSE;
+            ticks = previous_completion;
+            previous_completed = 1;
         }
-        *size = transferred;
-        return TRUE;
     }
-    ++completions;
-    if (!previous_completed) {
-        /* Simulate an unbounded wait by advancing the clock to completion. */
-        ++premature_waits;
-        if (!wait) return FALSE;
-        ticks = previous_completion;
-        previous_completed = 1;
+    event_signaled = 1;
+    if (completion_error) {
+        error_code = completion_error;
+        return FALSE;
     }
-    *size = 2;
+    *size = min(transferred, completion_limit);
     return TRUE;
 }
 static BOOL SetCommTimeouts(HANDLE h, COMMTIMEOUTS *settings) {
@@ -154,7 +153,7 @@ static BOOL WriteFile(HANDLE h, const void *buf, DWORD size, DWORD *written, OVE
     if (writes >= 4) return FALSE;
     write_ms[writes++] = active_port->timeouts.WriteTotalTimeoutConstant;
     if (writes == 1) ticks += first_write_ticks;
-    transferred = size < completion_limit ? size : completion_limit;
+    transferred = size;
     event_signaled = 0;
     if (submission_error) {
         error_code = submission_error;
@@ -183,6 +182,7 @@ static void reset(BOOL writing, int64_t completes_at) {
     active_port = &port;
     previous_completion = completes_at;
     previous_completed = !writing;
+    transferred = port.pending_write_size;
     completion_limit = MAXDWORD;
     submit_pending = setup_ticks = correction_ticks = settings_calls = fail_correction = 0;
     error_code = 0;
@@ -307,6 +307,22 @@ int main(void) {
     CHECK(sp_blocking_write(&port, data, 4, 20) == 4);
     CHECK(!port.writing && waits == 2 && completions == 1 && writes == 1);
     CHECK(write_ms[0] == 10);
+
+    /* Timing out while waiting does not consume an earlier write's
+       failure. The next call must report it before submitting more data. */
+    for (int failed = 0; failed <= 1; ++failed) {
+        reset(TRUE, 15000);
+        completion_error = failed ? ERROR_SEM_TIMEOUT : 0;
+        completion_limit = 1;
+        CHECK(sp_blocking_write(&port, data, 4, 10) == 0);
+        CHECK(port.writing && !completions && !writes);
+        CHECK(sp_blocking_write(&port, data, 4, 10) == SP_ERR_FAIL);
+        CHECK(error_code == (failed ? ERROR_SEM_TIMEOUT : ERROR_WRITE_FAULT));
+        CHECK(!port.writing && completions == 1 && !writes);
+        completion_error = 0;
+        completion_limit = MAXDWORD;
+        CHECK(sp_blocking_write(&port, data, 4, 10) == 4 && writes == 1);
+    }
 
     reset(TRUE, 8500);
     CHECK(sp_blocking_write(&port, data, 4, 10) == 4);
