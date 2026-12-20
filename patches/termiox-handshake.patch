@@ -1,0 +1,26 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -2161,7 +2161,10 @@
+ 
+ 	if (config->rts >= 0 || config->cts >= 0) {
+ 		if (data->termiox_supported) {
+-			data->rts_flow = data->cts_flow = 0;
++			if (config->rts >= 0)
++				data->rts_flow = 0;
++			if (config->cts >= 0)
++				data->cts_flow = 0;
+ 			switch (config->rts) {
+ 			case SP_RTS_OFF:
+ 			case SP_RTS_ON:
+@@ -2216,7 +2219,10 @@
+ 
+ 	if (config->dtr >= 0 || config->dsr >= 0) {
+ 		if (data->termiox_supported) {
+-			data->dtr_flow = data->dsr_flow = 0;
++			if (config->dtr >= 0)
++				data->dtr_flow = 0;
++			if (config->dsr >= 0)
++				data->dsr_flow = 0;
+ 			switch (config->dtr) {
+ 			case SP_DTR_OFF:
+ 			case SP_DTR_ON:

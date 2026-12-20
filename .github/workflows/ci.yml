@@ -73,11 +73,13 @@ jobs:
       - name: Run specs (release)
         run: crystal spec --order random --release
 
-      - name: Test native failed-open cleanup after the stock library specs
+      - name: Test native patches after the stock library specs
         if: matrix.libserialport == '0.1.2'
         working-directory: .native/libserialport
         run: |
-          git apply "$GITHUB_WORKSPACE/patches/0.1.2-failed-open.patch"
+          git apply "$GITHUB_WORKSPACE/patches/0.1.2-failed-open.patch" "$GITHUB_WORKSPACE/patches/termiox-handshake.patch"
           make -j2
           cc -I. -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/failed_open.c" .libs/libserialport.a -o check-open
           ./check-open
+          cc -I. -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/handshake.c" .libs/libserialport.a -o check-handshake
+          ./check-handshake

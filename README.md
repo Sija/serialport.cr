@@ -388,6 +388,13 @@ Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
 constraints are checked when the settings are applied.
 
+On Linux builds with `termiox` enabled, a partial update of RTS/CTS or
+DTR/DSR can disable flow control on the omitted line. Use `port.configure`
+to start from the device's current settings, or specify both lines. If you
+build libserialport with `termiox`, the [handshake patch](patches/termiox-handshake.patch)
+preserves unspecified flags on both 0.1.1 and 0.1.2. Standard builds
+without `termiox` do not need this patch.
+
 For a flow-control preset, use `port.flow_control = :none` or
 `port.configure { |config| config.flow_control = :none }`. Switching away
 from hardware handshaking depends on the existing RTS and DTR settings.
