@@ -40,6 +40,7 @@ module SerialPort
     private def edit_snapshot(& : Config ->) : Nil
       generation = open_generation
       settings = read_config
+      check_connection!(generation, "editing configuration")
       @editing_generation = generation
       begin
         yield settings

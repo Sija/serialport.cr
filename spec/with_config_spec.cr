@@ -41,6 +41,25 @@ private class FinalizedSnapshotPort < TemporaryConfigPort
   end
 end
 
+describe SerialPort::Port, "#configure" do
+  it "does not yield a snapshot from a closed or replaced connection" do
+    [false, true].each do |reopen|
+      port = TemporaryConfigPort.new
+      port.open
+      port.after_read = ->(target : TemporaryConfigPort) { target.change_connection(reopen: reopen) }
+      expect_raises(SerialPort::ClosedError, "Port connection changed while editing configuration") do
+        port.configure(baud_rate: 4800) { fail "yielded a stale snapshot" }
+      end
+      port.writes.should eq(0)
+      port.open?.should eq(reopen)
+      port.after_read = nil
+      port.open unless reopen
+      port.configure(baud_rate: 19200)
+      port.writes.should eq(1)
+    end
+  end
+end
+
 describe SerialPort::Port, "#with_config" do
   it "builds one temporary copy without reading overridden snapshot fields" do
     port = TemporaryConfigPort.new
