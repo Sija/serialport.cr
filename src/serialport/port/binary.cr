@@ -47,11 +47,9 @@ module SerialPort
         # invoking it and never send the result on a replacement connection.
         Timeout.validate!(timeout)
         check_writable!
-        generation = open_generation
         raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
         buffer = raw.to_slice
-        format.encode(value, buffer)
-        check_connection!(generation, "encoding bytes for writing")
+        on_same_connection("encoding bytes for writing") { format.encode(value, buffer) }
         write_fully?(buffer, timeout)
       end
     {% end %}
