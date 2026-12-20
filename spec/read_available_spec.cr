@@ -28,7 +28,24 @@ private class QueuedInputPort < TestPort
   end
 end
 
+private class ReconnectingInputPort < QueuedInputPort
+  def bytes_available : Int32
+    count = super
+    close
+    open
+    count
+  end
+end
+
 describe SerialPort::Port, "#read_available" do
+  it "never uses a queue snapshot to read from a replacement connection" do
+    port = ReconnectingInputPort.new
+    expect_raises(SerialPort::ClosedError) { port.read_available }
+    expect_raises(SerialPort::ClosedError) { port.read_available(Bytes.new(4)) }
+    port.read_counts.should be_empty
+    port.open?.should be_true
+  end
+
   it "reads at most the observed queue size once without waiting" do
     port = QueuedInputPort.new
     port.read_available.should eq(Bytes[1, 2])
