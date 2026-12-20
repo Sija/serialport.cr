@@ -1,19 +1,36 @@
 --- a/serialport.c
 +++ b/serialport.c
-@@ -1168,4 +1168,11 @@
+@@ -1168,4 +1168,26 @@
  
  #ifdef _WIN32
 +/* A completed or aborted receive wait must be rearmed once no input remains. */
 +static bool wait_needs_restart(struct sp_port *port)
 +{
-+	return !port->wait_running || port->last_wait_thread_exited ||
-+		HasOverlappedIoCompleted(&port->wait_ovl);
++	return !port->wait_running || HasOverlappedIoCompleted(&port->wait_ovl);
++}
++
++/* Only rearm a wait that was already complete before the queue snapshot.
++ * A pending wait may complete with fresh input after the snapshot. */
++static enum sp_return restart_empty_wait(struct sp_port *port, DWORD queued,
++                                          bool needs_restart)
++{
++	if (queued == 0) {
++		if (needs_restart)
++			TRY(restart_wait(port));
++		else
++			/* The wait was pending, so clear the prior-abort flag without
++			 * harvesting a potentially new completion. */
++			port->last_wait_thread_exited = FALSE;
++	}
++	RETURN_OK();
 +}
 +
  /* Restart wait operation if buffer was emptied. */
  static enum sp_return restart_wait_if_needed(struct sp_port *port, unsigned int bytes_read)
-@@ -1174,9 +1181,8 @@
+@@ -1173,10 +1195,10 @@
+ 	DWORD errors;
  	COMSTAT comstat;
++	bool needs_restart = wait_needs_restart(port);
  
 -	/* Only skip restarting the wait operation if we didn't have a
 -	 * wakeup immediately following the exit of the last thread that
@@ -23,12 +40,18 @@
 +	/* An empty read can follow a completed error event or an aborted
 +	 * wait. Keep a genuinely pending wait, but harvest and rearm a
 +	 * completed one once the receive queue is empty. */
-+	if (bytes_read == 0 && !wait_needs_restart(port))
++	if (bytes_read == 0 && !port->last_wait_thread_exited && !needs_restart)
  		RETURN_OK();
  
-@@ -1189,4 +1195,20 @@
- 	RETURN_OK();
- }
+@@ -1184,6 +1206,21 @@
+ 		RETURN_FAIL("ClearCommError() failed");
+ 
+-	if (comstat.cbInQue == 0)
+-		TRY(restart_wait(port));
++	TRY(restart_empty_wait(port, comstat.cbInQue, needs_restart));
++
++	RETURN_OK();
++}
 +
 +/* Always retrieve the transferred byte count, even for an immediate
 + * completion. A serial timeout can complete successfully with a short
@@ -42,12 +65,9 @@
 +
 +	if (!GetOverlappedResult(port->hdl, &port->read_ovl, bytes_read, TRUE))
 +		RETURN_FAIL("GetOverlappedResult() failed");
-+
-+	RETURN_OK();
-+}
- #endif
  
-@@ -1217,16 +1239,5 @@
+ 	RETURN_OK();
+@@ -1217,16 +1254,5 @@
  	TRY(set_read_timeouts(port, 0, 0, timeout_ms));
  
 -	/* Start read. */
@@ -65,7 +85,7 @@
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
  
  	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1324,25 +1335,10 @@
+@@ -1324,25 +1350,10 @@
  	TRY(set_read_timeouts(port, MAXDWORD, MAXDWORD, timeout_val));
  
 -	/* Loop until we have at least one byte, or timeout is reached. */
@@ -97,7 +117,7 @@
 +	} while (timeout_ms == 0 && bytes_read == 0);
  
  	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1424,12 +1420,7 @@
+@@ -1424,12 +1435,7 @@
  	TRY(set_read_timeouts(port, MAXDWORD, 0, 0));
  
 -	/* Do read. */
@@ -113,12 +133,15 @@
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
  
  	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1466,4 +1457,8 @@
+@@ -1463,7 +1469,11 @@
+ 	DWORD errors;
+ 	COMSTAT comstat;
++	bool needs_restart = wait_needs_restart(port);
+ 
  	if (ClearCommError(port->hdl, &errors, &comstat) == 0)
  		RETURN_FAIL("ClearCommError() failed");
 +	/* Queue snapshots also consume receive wakeups when no data is queued. */
-+	if (comstat.cbInQue == 0 && wait_needs_restart(port))
-+		TRY(restart_wait(port));
++	TRY(restart_empty_wait(port, comstat.cbInQue, needs_restart));
 +
  	RETURN_INT(comstat.cbInQue);
  #else

@@ -43,8 +43,9 @@ struct sp_port {
     int wait_running, last_wait_thread_exited;
 };
 
+static struct sp_port port;
 static DWORD error_code, completion_error, queued;
-static int queries, rearms, harvested, clear_fails, immediate;
+static int queries, rearms, harvested, clear_fails, immediate, arrival;
 static DWORD GetLastError(void) { return error_code; }
 #define HasOverlappedIoCompleted(ovl) ((ovl)->completed)
 
@@ -73,6 +74,11 @@ static int ClearCommError(HANDLE h, DWORD *errors, COMSTAT *status) {
     }
     *errors = 0;
     status->cbInQue = queued;
+    if (arrival) {
+        queued = 1;
+        port.wait_ovl.completed = 1;
+        arrival = 0;
+    }
     return TRUE;
 }
 
@@ -91,11 +97,9 @@ static int WaitCommEvent(HANDLE h, DWORD *events, OVERLAPPED *ovl) {
 
 """ + functions + r"""
 
-static struct sp_port port;
-
 static void reset(int running, int completed) {
     port = (struct sp_port){ .wait_running = running, .wait_ovl = { completed } };
-    queued = completion_error = queries = rearms = harvested = clear_fails = immediate = 0;
+    queued = completion_error = queries = rearms = harvested = clear_fails = immediate = arrival = 0;
 }
 
 int main(void) {
@@ -157,6 +161,29 @@ int main(void) {
     CHECK(sp_input_waiting(&port) == 0);
     CHECK(queries == 1 && !harvested && rearms == 2 && port.wait_running);
 
+    /* A receive completion after an empty snapshot belongs to newly
+       arriving input, not to the observed empty queue. */
+    reset(1, 0);
+    arrival = 1;
+    CHECK(sp_input_waiting(&port) == 0);
+    CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
+    CHECK(sp_input_waiting(&port) == 1);
+    CHECK(queries == 2 && !harvested && !rearms && port.wait_ovl.completed);
+
+    /* The same race can occur after reading positive bytes, or after
+       recovering from a previously aborted wait. */
+    reset(1, 0);
+    arrival = 1;
+    CHECK(restart_wait_if_needed(&port, 1) == SP_OK);
+    CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
+
+    reset(1, 0);
+    port.last_wait_thread_exited = 1;
+    arrival = 1;
+    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
+    CHECK(!port.last_wait_thread_exited);
+
     /* A nonempty queue snapshot must preserve the signaled wait. */
     reset(1, 1);
     queued = 2;
@@ -169,7 +196,7 @@ int main(void) {
     CHECK(sp_input_waiting(&port) == 0);
     CHECK(queries == 1 && harvested == 1 && rearms == 1 && port.last_wait_thread_exited);
     CHECK(sp_input_waiting(&port) == 0);
-    CHECK(queries == 2 && harvested == 2 && rearms == 1 && !port.last_wait_thread_exited);
+    CHECK(queries == 2 && harvested == 1 && rearms == 1 && !port.last_wait_thread_exited);
 
     reset(1, 1);
     completion_error = ERROR_ACCESS_DENIED;
