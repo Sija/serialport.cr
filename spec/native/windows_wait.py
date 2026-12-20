@@ -36,7 +36,7 @@ struct sp_port {
 };
 
 static DWORD error_code, completion_error, queued;
-static int queries, rearms, harvested, clear_fails;
+static int queries, rearms, harvested, clear_fails, immediate;
 static DWORD GetLastError(void) { return error_code; }
 #define HasOverlappedIoCompleted(ovl) ((ovl)->completed)
 
@@ -71,6 +71,11 @@ static int ClearCommError(HANDLE h, DWORD *errors, COMSTAT *status) {
 static int WaitCommEvent(HANDLE h, DWORD *events, OVERLAPPED *ovl) {
     (void)h; (void)events;
     ++rearms;
+    if (immediate) {
+        --immediate;
+        ovl->completed = 1;
+        return TRUE;
+    }
     ovl->completed = 0;
     error_code = ERROR_IO_PENDING;
     return FALSE;
@@ -82,7 +87,7 @@ static struct sp_port port;
 
 static void reset(int running, int completed) {
     port = (struct sp_port){ .wait_running = running, .wait_ovl = { completed } };
-    queued = completion_error = queries = rearms = harvested = clear_fails = 0;
+    queued = completion_error = queries = rearms = harvested = clear_fails = immediate = 0;
 }
 
 int main(void) {
@@ -99,9 +104,13 @@ int main(void) {
     CHECK(queries == 1 && rearms == 1);
 
     /* WaitCommEvent itself may have completed immediately. */
-    reset(0, 1);
+    reset(0, 0);
+    immediate = 1;
+    CHECK(restart_wait(&port) == SP_OK);
+    CHECK(!port.wait_running && port.wait_ovl.completed && rearms == 1);
     CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
-    CHECK(queries == 1 && !harvested && rearms == 1);
+    CHECK(queries == 1 && !harvested && rearms == 2);
+    CHECK(port.wait_running && !port.wait_ovl.completed);
 
     /* An aborted wait is harvested by restart_wait, then rearmed. */
     reset(1, 1);
