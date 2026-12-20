@@ -504,6 +504,11 @@ exceptions without touching a replacement connection.
 `port.break_active?` reports whether this wrapper has asserted a break on
 the current connection. It does not query the hardware.
 
+Breaks are device controls, not byte transfers. The shard permits them in
+any open mode, subject to driver support. Each manual `start_break` or
+`end_break` reaches the device even if the tracked state already matches.
+Requests do not nest: one successful `end_break` clears the tracked state.
+
 Do not nest scoped breaks or manually start or end one inside a scoped
 break. Serialize access to the port while the scope is active, including
 while the fiber sleeps.
