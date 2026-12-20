@@ -15,6 +15,23 @@ private class TrackedRegistrationSet < RegistrationSet
   end
 end
 
+# Exercise Windows' weighted handle capacity without Windows or serial hardware.
+private class LimitedRegistrationSet < RegistrationSet
+  getter native_adds = 0
+
+  private def native_wait_handle_limit : UInt32?
+    64_u32
+  end
+
+  private def native_add(port, events)
+    @native_adds += 1
+    # Match libserialport's two independent handles: TX and RX/error.
+    @ptr.value.count = @ptr.value.count + 1_u32 if events.tx_ready?
+    @ptr.value.count = @ptr.value.count + 1_u32 if events.rx_ready? || events.error?
+    super
+  end
+end
+
 private class EqualRegistrationPort < TestPort
   getter label = "same device"
   def_equals_and_hash label
@@ -76,6 +93,51 @@ describe SerialPort::EventSet do
     set = TrackedRegistrationSet.last_created.should_not(be_nil)
     set.should_not be(previous)
     set.closed?.should be_true
+  end
+
+  it "counts Windows RX and error events as one native handle and TX as another" do
+    ports = Array.new(65) { TestPort.new.tap(&.open) }
+    LimitedRegistrationSet.open do |set|
+      62.times { |index| set.add(ports[index], :rx_ready) }
+      set.add(ports[62], SerialPort::Event::RxReady | SerialPort::Event::Error)
+
+      expect_raises(ArgumentError, "Event set exceeds native wait handle limit") do
+        set.add(ports[63], SerialPort::Event::RxReady | SerialPort::Event::TxReady | SerialPort::Event::Error)
+      end
+      set.closed?.should be_false
+      set.size.should eq(63)
+      set.native_adds.should eq(63)
+      set.events_for(ports[63]).should be_nil
+
+      set.add(ports[63], :tx_ready)
+      set.size.should eq(64)
+      set.native_adds.should eq(64)
+      expect_raises(ArgumentError, "Event set exceeds native wait handle limit") do
+        set.add(ports[64], :error)
+      end
+      set.closed?.should be_false
+      set.size.should eq(64)
+      set.native_adds.should eq(64)
+    end
+  ensure
+    ports.try(&.each(&.close))
+  end
+
+  it "accepts two native handles at the exact Windows capacity boundary" do
+    ports = Array.new(33) { TestPort.new.tap(&.open) }
+    LimitedRegistrationSet.open do |set|
+      mask = SerialPort::Event::TxReady | SerialPort::Event::Error
+      32.times { |index| set.add(ports[index], mask) }
+      set.size.should eq(32)
+      set.native_adds.should eq(32)
+      expect_raises(ArgumentError, "Event set exceeds native wait handle limit") do
+        set.add(ports[32], :rx_ready)
+      end
+      set.size.should eq(32)
+      set.native_adds.should eq(32)
+    end
+  ensure
+    ports.try(&.each(&.close))
   end
 
   it "exposes registered ports and event masks and supports chained additions" do

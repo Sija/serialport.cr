@@ -231,6 +231,9 @@ module SerialPort
 
     # Registers an open port for one or more events. Combine flags in one
     # registration per port. A native registration failure closes the set.
+    # On Windows, exceeding the native wait limit of 64 handles raises
+    # `ArgumentError` without changing the set. TX consumes one handle and
+    # RX/error share another handle per port.
     # Returns this set for chaining.
     def add(port : Port, events : Event) : self
       if find_registration?(port)
@@ -238,6 +241,7 @@ module SerialPort
       end
       SerialPort.validate_flags!(events, "Invalid event selection")
       port.check_open!
+      check_wait_handle_capacity!(events)
 
       @registrations << Registration.new(port, port.open_generation, events)
       begin
@@ -257,6 +261,24 @@ module SerialPort
       validate_registrations!
       raise ::ArgumentError.new("Empty event set") if @registrations.empty?
       SerialPort.check! LibSerialPort.wait(@ptr, Timeout.readiness_ms(timeout))
+    end
+
+    private def check_wait_handle_capacity!(events : Event) : Nil
+      if limit = native_wait_handle_limit
+        # sp_add_port_events uses separate native handles for TX and RX/error.
+        added = events.tx_ready? ? 1_u32 : 0_u32
+        added += 1_u32 if events.rx_ready? || events.error?
+        if @ptr.value.count.to_u64 + added > limit
+          raise ::ArgumentError.new("Event set exceeds native wait handle limit")
+        end
+      end
+    end
+
+    private def native_wait_handle_limit : UInt32?
+      # WaitForMultipleObjects accepts at most MAXIMUM_WAIT_OBJECTS handles.
+      {% if flag?(:win32) %}
+        64_u32
+      {% end %}
     end
 
     private def native_add(port, events)
