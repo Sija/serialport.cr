@@ -18,7 +18,12 @@ jobs:
         include:
           - os: ubuntu-latest
             crystal: 1.19.0
+            libserialport: 0.1.1
+            native_ref: 348a6d353af8ac142f68fbf9fe0f4d070448d945
+          - os: ubuntu-latest
+            crystal: 1.19.0
             libserialport: 0.1.2
+            native_ref: bc8f88ef3399b76da7992a99badebada419d0e19
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -42,17 +47,17 @@ jobs:
       - name: Download source
         uses: actions/checkout@v7
 
-      - name: Download libserialport 0.1.2
-        if: matrix.libserialport == '0.1.2'
+      - name: Download libserialport ${{ matrix.libserialport }}
+        if: matrix.libserialport
         uses: actions/checkout@v7
         with:
           repository: sigrokproject/libserialport
-          ref: bc8f88ef3399b76da7992a99badebada419d0e19
+          ref: ${{ matrix.native_ref }}
           path: .native/libserialport
           persist-credentials: false
 
-      - name: Build libserialport 0.1.2
-        if: matrix.libserialport == '0.1.2'
+      - name: Build libserialport ${{ matrix.libserialport }}
+        if: matrix.libserialport
         working-directory: .native/libserialport
         run: |
           sudo apt-get install -y autoconf automake libtool pkg-config
@@ -81,21 +86,34 @@ jobs:
           "$RUNNER_TEMP/interrupt"
 
       - name: Test native patches after the stock library specs
+        if: matrix.libserialport
+        working-directory: .native/libserialport
+        run: |
+          patches="$GITHUB_WORKSPACE/patches"
+          probes=(handshake disconnected_read)
+          if [[ "${{ matrix.libserialport }}" == 0.1.1 ]]; then
+            git apply "$patches/posix-disconnected-read.patch" "$patches/termiox-handshake.patch"
+          else
+            git apply "$patches"/*.patch
+            probes+=(failed_open)
+          fi
+          make -j2
+          for probe in "${probes[@]}"; do
+            cc -I. -D_DEFAULT_SOURCE=1 -DNDEBUG -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/$probe.c" .libs/libserialport.a -o "check-$probe"
+            "./check-$probe"
+          done
+          python3 -B "$GITHUB_WORKSPACE/spec/native/posix_read_errors.py" .
+
+      - name: Exercise Windows transfer and cleanup paths
         if: matrix.libserialport == '0.1.2'
         working-directory: .native/libserialport
         run: |
-          git apply "$GITHUB_WORKSPACE"/patches/*.patch
-          make -j2
-          for probe in failed_open handshake disconnected_read; do
-            cc -I. -DNDEBUG -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/$probe.c" .libs/libserialport.a -o "check-$probe"
-            "./check-$probe"
-          done
           for probe in "$GITHUB_WORKSPACE"/spec/native/windows_*.py; do
             python3 -B "$probe" .
           done
 
       - name: Run Crystal specs against the patched shared library
-        if: matrix.libserialport == '0.1.2'
+        if: matrix.libserialport
         run: |
           patched="$GITHUB_WORKSPACE/.native/libserialport/.libs"
           export LD_LIBRARY_PATH="$patched:$LD_LIBRARY_PATH"

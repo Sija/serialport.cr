@@ -4,6 +4,7 @@
 #define _XOPEN_SOURCE 600
 #endif
 #include "config.h"
+#include <stdbool.h>
 #include "libserialport.h"
 #include "libserialport_internal.h"
 #include "check.h"
