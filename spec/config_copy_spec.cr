@@ -7,6 +7,18 @@ private class NamedConfig < SerialPort::Port::Config
 end
 
 describe SerialPort::Port::Config do
+  it "exposes an independent settings snapshot with a reusable value type" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    settings : SerialPort::Port::Config::Settings = config.to_named_tuple
+    config.clear
+
+    settings.keys.should eq(SerialPort::Port::Config::FIELDS.keys)
+    settings[:baud_rate].should eq(9600)
+    settings[:parity].should eq(SerialPort::Parity::Odd)
+    settings[:stop_bits].should be_nil
+    SerialPort::Port::Config.new(**settings).to_named_tuple.should eq(settings)
+  end
+
   it "copies settings independently of subclass constructors" do
     settings : SerialPort::Port::Config = NamedConfig.new("custom")
     other = SerialPort::Port::Config.new(stop_bits: 2)

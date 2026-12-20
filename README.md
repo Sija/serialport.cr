@@ -192,7 +192,8 @@ further restrictions on combinations of settings.
 `port.read_settings` returns the same named tuple as
 `port.read_config.to_named_tuple`, but extracts each field once and releases
 the native snapshot immediately. For example, `port.read_settings[:baud_rate]`
-returns the current speed if known.
+returns the current speed if known. Use `SerialPort::Port::Config::Settings`
+to type a stored snapshot or a method parameter.
 
 Both operations preserve unspecified fields as `nil`. If a device reports
 a value the shard cannot represent, both raise `SerialPort::UnsupportedOperationError`

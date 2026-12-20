@@ -26,7 +26,7 @@ module SerialPort
     # `read_config`, this releases the native snapshot before returning.
     # Both methods use `native_read_config`; this method does not call
     # `read_config`, whose result may be retained by a subclass.
-    def read_settings
+    def read_settings : Config::Settings
       check_open!
       config = Config.new
       begin
