@@ -116,7 +116,7 @@ available, or whether the OS will accept the next operation.
 Nonempty reads, input queue operations and RX waits require read access.
 Nonempty writes, output queue operations (including `drain`) and TX waits
 require write access. This also applies to `EventSet#add`. Selecting both
-directions requires `:read_write`; an error-only wait works in either mode.
+directions requires `:read_write`; either mode permits an error-only wait.
 An incompatible operation raises `SerialPort::InvalidStateError` before I/O.
 
 For example, check the mode before attempting an immediate read. Even on
@@ -867,6 +867,10 @@ puts "Peer disconnected" if status.hangup?
 puts "Device error" if status.error?
 ```
 
+`:error` alone is not a portable disconnect monitor. On some systems a
+hangup does not wake an error-only wait, so an indefinite wait can block
+after the peer disconnects. Include `:rx_ready` when monitoring input.
+
 `SerialPort::WaitStatus` flags can overlap. A hangup or error can be
 reported even if not requested. Drain any remaining readable input before
 closing a disconnected port. Readiness is a snapshot, not a guarantee.
@@ -976,11 +980,13 @@ including across yields in a block.
 
 - Reads include input queue checks and input-only discards. Writes include
   output queue checks, drain and output-only discards.
-- Register events with exclusive access. Only a pre-registered
-  `EventSet#wait` using RX-only or TX-only events qualifies as a read or
-  write respectively. Serialize `Port#wait` with other operations for
-  portability. On POSIX, `Port#wait` polls the borrowed descriptor directly.
-  On Windows, it registers events on each call.
+- Register events with exclusive access. Serialize all operations on the
+  same event set, including waits: polling updates its descriptor storage.
+  For each port, a pre-registered `EventSet#wait` or `EventSet#wait_result`
+  with RX-only or TX-only events counts as a read or write respectively.
+  Serialize `Port#wait` and `Port#wait_result` with other port operations.
+  On POSIX they poll the borrowed descriptor directly. On Windows,
+  `Port#wait` registers events on each call.
 - Serialize all other operations with respect to both sides, including open,
   close, configuration, signals, combined waits and discarding both buffers.
   Wait for active I/O to finish before closing. Use finite timeouts if a
