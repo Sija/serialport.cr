@@ -1,8 +1,7 @@
 require "./support/timeout_trace"
 
 private class RegistrationSet < SerialPort::EventSet
-  private def native_add(registration)
-    SerialPort::ReturnCode::Ok
+  private def register_backend(registration) : Nil
   end
 end
 
@@ -28,13 +27,12 @@ private class LimitedRegistrationSet < RegistrationSet
     64_u32
   end
 
-  private def native_add(registration)
+  private def register_backend(registration) : Nil
     @native_adds += 1
     events = registration.events
     # Match libserialport's two independent handles: TX and RX/error.
     @handle_count += 1_u32 if events.tx_ready?
     @handle_count += 1_u32 if events.rx_ready? || events.error?
-    super
   end
 end
 

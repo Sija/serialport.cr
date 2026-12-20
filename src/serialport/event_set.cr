@@ -306,7 +306,7 @@ module SerialPort
 
       begin
         validate_pending_registration!(registration)
-        SerialPort.check! native_add(registration)
+        register_backend(registration)
         validate_registrations!
         validate_pending_registration!(registration)
         # Publish only once the native registration has succeeded. No public
@@ -403,16 +403,15 @@ module SerialPort
       {% end %}
     end
 
-    private def native_add(registration : Registration)
+    private def register_backend(registration : Registration) : Nil
       {% if flag?(:unix) %}
         descriptor = EventWait.descriptor(registration.port.handle, registration.events)
         validate_pending_registration!(registration)
         @descriptors << descriptor
-        ReturnCode::Ok
       {% else %}
         port = registration.port.to_unsafe
         validate_pending_registration!(registration)
-        LibSerialPort.add_port_events(@ptr, port, registration.events)
+        SerialPort.check! LibSerialPort.add_port_events(@ptr, port, registration.events)
       {% end %}
     end
 
