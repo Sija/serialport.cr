@@ -540,12 +540,13 @@ timeout these methods wait indefinitely and raise
 `SerialPort::IncompleteTransferError` on a short transfer. Native errors
 always propagate. A successful write means acceptance, not transmission.
 
-On POSIX, stock libserialport can spin after a disconnect. With the
-disconnected-read patch, a zero-byte blocking read with a confirmed
-hangup raises `SerialPort::OSError` (`EIO`) if no bytes were read. Otherwise
-the native call returns the bytes already read. It doesn't report why it
-stopped, so a short exact read still raises `TransferTimeoutError` with a
-timeout or `IncompleteTransferError` without one.
+On POSIX, stock libserialport can spin after a disconnect, even in a loop
+that calls `wait` before `read_nonblock`. With the disconnected-read patch,
+blocking and nonblocking reads raise `SerialPort::OSError` (`EIO`) on a
+confirmed hangup with no progress. If a blocking read already received
+bytes, the native call returns that prefix without reporting why it
+stopped. A short exact read therefore raises `TransferTimeoutError` with
+a timeout or `IncompleteTransferError` without one.
 
 ```crystal
 format = IO::ByteFormat::LittleEndian
@@ -558,11 +559,14 @@ end
 then reads at most that many bytes without waiting, capped at 4096 bytes.
 Omit `max` to use the full queue size. The result can be shorter, including
 an empty slice. A zero limit skips I/O; a negative limit is invalid.
+An empty queue skips the read, so `read_available` cannot reliably detect
+a disconnect. Use `read_nonblock` with a nonempty buffer after a wait.
 
-On Windows, use patched 0.1.2 for nonblocking reads. Stock versions can
-return while the driver still has access to the destination buffer.
-The patch requests only immediately available data and waits for the
-driver to finish using the buffer before returning.
+On Windows, use patched 0.1.2 for accurate transfer counts, including
+when the driver completes a short read or write immediately. Stock
+nonblocking reads can return while the driver still has access to the
+destination buffer. The patch requests only immediately available data
+and waits for the driver to finish using the buffer before returning.
 
 Buffer-oriented reads accept a byte count and return `Bytes`, or fill a
 writable `Bytes` buffer and return the number of bytes read.
@@ -617,6 +621,9 @@ On Windows, stock libserialport 0.1.2 can wait indefinitely for an earlier
 asynchronous write even when the new write has a timeout. Patched 0.1.2
 counts that wait against the new write's timeout without cancelling the
 earlier write. Driver latency can still delay completion of a new write.
+If an asynchronous write subsequently fails or completes short, the
+next write or `drain` reports the failure before reusing the buffer or
+flushing the output.
 
 For exact transfers, `port.read_fully(16)` returns 16 bytes, while
 `port.read_fully(buffer)` and `port.write_fully(data)` return the full byte
@@ -652,6 +659,11 @@ choose a new timeout or use the time left before your original deadline.
 Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`discard` drops queued data.** Explicitly select
 `port.discard(:input)`, `port.discard(:output)` or `port.discard(:both)`.
+On Windows with patched libserialport 0.1.2, discarding output cancels a
+pending write before clearing the queue. Closing cancels pending writes
+and receive waits.
+Both operations wait for the driver to release the affected buffers and
+can block. Call `drain` before closing if pending data must be transmitted.
 
 Zero-length transfers have no data to move, so they skip I/O and do not
 require an open port. Explicit timeouts are still validated first.
@@ -911,9 +923,12 @@ ports and retired ports. Use `reopenable?` to identify a reusable closed port.
 When `retired?` is true, construct a fresh port
 to reconnect.
 
-Separate ports may be used concurrently. A shared port permits one reader
-and one writer at the same time. The wrapper does no locking. Coordinate
-access across threads and fibers, including across yields in a block.
+Separate ports may be used concurrently. On POSIX and with patched
+libserialport 0.1.2 on Windows, a shared port permits one reader and one
+writer at the same time. On stock Windows builds, serialize reads and
+writes because they update shared timeout settings without locking.
+The wrapper does no locking. Coordinate access across threads and fibers,
+including across yields in a block.
 
 - Reads include input queue checks and input-only discards. Writes include
   output queue checks, drain and output-only discards.
