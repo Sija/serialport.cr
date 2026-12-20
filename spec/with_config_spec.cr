@@ -42,6 +42,66 @@ private class FinalizedSnapshotPort < TemporaryConfigPort
 end
 
 describe SerialPort::Port, "#configure" do
+  it "overlays a reusable config just like keyword settings without modifying it" do
+    port = TemporaryConfigPort.new
+    port.open
+    settings = SerialPort::Port::Config.new(baud_rate: 4800, data_bits: 8)
+    before = settings.to_named_tuple
+    port.configure(settings).should be_nil
+    port.reads.should eq(1)
+    port.writes.should eq(1)
+    port.current.matches?(baud_rate: 4800, data_bits: 8, parity: :odd).should be_true
+    port.current.baud_rate = 9600
+    port.configure(**before)
+    port.current.matches?(baud_rate: 4800, data_bits: 8, parity: :odd).should be_true
+
+    port.current.baud_rate = 9600
+    port.configure(settings) do |snapshot|
+      snapshot.matches?(baud_rate: 4800, data_bits: 8, parity: :odd).should be_true
+      snapshot.baud_rate = 19200
+      snapshot.stop_bits = 2
+      :ignored
+    end.should be_nil
+    port.reads.should eq(3)
+    port.writes.should eq(3)
+    port.current.matches?(baud_rate: 19200, stop_bits: 2, parity: :odd).should be_true
+    settings.to_named_tuple.should eq(before)
+  end
+
+  it "skips empty config overlays only without a block and honors cancellation" do
+    port = TemporaryConfigPort.new
+    port.open
+    empty = SerialPort::Port::Config.new
+    port.configure(empty)
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+    port.configure(empty) { |snapshot| snapshot.data_bits = 7 }
+    port.current.data_bits.should eq(7)
+    port.configure(SerialPort::Port::Config.new(baud_rate: 4800)) { break }
+    port.current.baud_rate.should eq(9600)
+    port.reads.should eq(2)
+    port.writes.should eq(1)
+  end
+
+  it "checks connection state and edit conflicts before validating a reusable config" do
+    port = TemporaryConfigPort.new
+    settings = SerialPort::Port::Config.new
+    settings.parity_override = SerialPort::Parity.new(99)
+    expect_raises(SerialPort::ClosedError) { port.configure(settings) }
+    port.open
+    expect_raises(ArgumentError, "Invalid parity") { port.configure(settings) }
+    expect_raises(ArgumentError, "Invalid parity") { port.configure(settings) { fail "yielded" } }
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+    settings.finalize
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.configure(settings) }
+      expect_raises(SerialPort::ConfigurationConflictError) { port.configure(settings) { fail "yielded" } }
+    end
+    expect_raises(SerialPort::ClosedError) { port.configure(settings) }
+    port.reads.should eq(1)
+  end
+
   it "does not yield a snapshot from a closed or replaced connection" do
     [false, true].each do |reopen|
       port = TemporaryConfigPort.new

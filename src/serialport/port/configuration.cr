@@ -30,19 +30,24 @@ module SerialPort
     # Applies the edited settings only if the block completes normally.
     def_config_keywords :configure, Nil, flow_control: true, scoped: true do |settings|
       check_config_write!
-      Config.validate_update!(settings, flow_control)
-      edit_snapshot do |snapshot|
-        snapshot.assign_settings(settings, flow_control)
-        yield snapshot
-      end
+      edit_snapshot(settings, flow_control) { |snapshot| yield snapshot }
     end
 
-    private def edit_snapshot(& : Config ->) : Nil
+    # Overlay the specified fields on a fresh snapshot before editing it.
+    # The supplied configuration is not modified.
+    def configure(settings : Config, & : Config ->) : Nil
+      check_config_write!
+      edit_snapshot(settings.to_named_tuple, nil) { |snapshot| yield snapshot }
+    end
+
+    private def edit_snapshot(overrides : NamedTuple, flow_control : FlowControl?, & : Config ->) : Nil
+      Config.validate_update!(overrides, flow_control)
       generation = open_generation
       settings = read_config
       check_connection!(generation, "editing configuration")
       @editing_generation = generation
       begin
+        settings.assign_settings(overrides, flow_control)
         yield settings
       ensure
         @editing_generation = nil if @editing_generation == generation
@@ -66,9 +71,19 @@ module SerialPort
     # be combined with individual handshake settings. Empty updates skip I/O.
     def_config_keywords :configure, Nil, flow_control: true do |settings|
       check_config_write!
-      Config.validate_update!(settings, flow_control)
+      configure_snapshot(settings, flow_control)
+    end
+
+    # Overlay the specified fields on a fresh snapshot and apply it.
+    # Unlike `apply_config`, this reads the device first unless *settings* is empty.
+    def configure(settings : Config) : Nil
+      check_config_write!
+      configure_snapshot(settings.to_named_tuple, nil)
+    end
+
+    private def configure_snapshot(settings : NamedTuple, flow_control : FlowControl?) : Nil
       return if Config.empty_update?(settings, flow_control)
-      edit_snapshot { |snapshot| snapshot.assign_settings(settings, flow_control) }
+      edit_snapshot(settings, flow_control) { }
     end
 
     # Temporarily applies settings, yields this port and returns the block result.
