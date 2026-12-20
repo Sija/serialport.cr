@@ -16,9 +16,7 @@ module SerialPort
     end
 
     private def checked_byte_count(count : Int) : Int32
-      raise ::ArgumentError.new("Negative byte count") if count.negative?
-      raise ::ArgumentError.new("Byte count exceeds Int32") if count > Int32::MAX
-      count.to_i32
+      checked_byte_count(count) { }
     end
 
     # Validate the timeout before a count error only when delegation is impossible.
@@ -26,7 +24,8 @@ module SerialPort
     private def checked_byte_count(count : Int, &) : Int32
       return count.to_i32 if !count.negative? && count <= Int32::MAX
       yield
-      checked_byte_count(count)
+      raise ::ArgumentError.new("Negative byte count") if count.negative?
+      raise ::ArgumentError.new("Byte count exceeds Int32")
     end
 
     private def check_writable_buffer!(buffer : Bytes) : Nil
