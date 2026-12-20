@@ -679,6 +679,15 @@ describe SerialPort::Port::Config do
     config.inspect.should eq("#<SerialPort::Port::Config finalized=true>")
   end
 
+  it "initializes unspecified XON/XOFF only on construction, not on partial updates" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, xon_xoff: nil)
+    config.xon_xoff.should be_nil
+    config.xon_xoff = :in_out
+    config.merge!(baud_rate: 4800, xon_xoff: nil)
+    config.xon_xoff.should eq(SerialPort::XonXoff::InOut)
+    SerialPort::Port::Config.new(xon_xoff: :disabled).xon_xoff.should eq(SerialPort::XonXoff::Disabled)
+  end
+
   it "initializes every unset field even across native allocation reuse" do
     64.times do
       config = SerialPort::Port::Config.new

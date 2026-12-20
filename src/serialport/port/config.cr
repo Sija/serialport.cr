@@ -20,8 +20,7 @@ module SerialPort
         cts:       {type: CTS, unset: CTS::Invalid, handshake: true},
         dtr:       {type: DTR, unset: DTR::Invalid, handshake: true},
         dsr:       {type: DSR, unset: DSR::Invalid, handshake: true},
-        # libserialport 0.1.1 leaves XON/XOFF uninitialized on allocation.
-        xon_xoff: {type: XonXoff, unset: XonXoff::Invalid, handshake: true, initialize_unset: true},
+        xon_xoff:  {type: XonXoff, unset: XonXoff::Invalid, handshake: true},
       }
 
       private def allocate_config : LibSerialPort::PortConfig*
@@ -35,13 +34,9 @@ module SerialPort
         Config.validate_settings!(settings)
         @ptr = allocate_config
         begin
-          {% for field, definition in FIELDS %}
-            {% if definition[:initialize_unset] %}
-              self.{{ field.id }} = {{ field.id }}
-            {% else %}
-              self.{{ field.id }} = {{ field.id }} if {{ field.id }}
-            {% end %}
-          {% end %}
+          assign_settings(settings)
+          # libserialport 0.1.1 leaves XON/XOFF uninitialized on allocation.
+          self.xon_xoff = nil if settings[:xon_xoff].nil?
         rescue ex
           finalize
           raise ex
@@ -89,7 +84,7 @@ module SerialPort
         false
       end
 
-      protected def assign_settings(settings : NamedTuple, flow_control : FlowControl?) : Nil
+      protected def assign_settings(settings : NamedTuple, flow_control : FlowControl? = nil) : Nil
         {% for field in FIELDS.keys %}
           if value = settings[:{{ field.id }}]
             self.{{ field.id }} = value
@@ -284,7 +279,7 @@ module SerialPort
 
       private def merge_settings!(settings : NamedTuple) : self
         Config.validate_settings!(settings)
-        assign_settings(settings, nil)
+        assign_settings(settings)
         self
       end
 
