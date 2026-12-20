@@ -160,6 +160,20 @@ static void check_write_failure(void)
     struct sp_port port;
     HANDLE peer = open_pipe(&port);
     start_pending_write(&port);
+
+    /* A finite blocking write must spend its budget waiting for the
+     * existing operation, without cancelling it or replacing its buffer. */
+    BYTE *original_buffer = port.write_buf;
+    DWORD original_size = port.pending_write_size;
+    HANDLE original_event = port.write_ovl.hEvent;
+    ULONGLONG start = GetTickCount64();
+    CHECK(sp_blocking_write(&port, "a", 1, 100) == 0);
+    CHECK(GetTickCount64() - start >= 50);
+    CHECK(port.writing && !HasOverlappedIoCompleted(&port.write_ovl));
+    CHECK(port.write_buf == original_buffer && port.write_buf[0] == 0);
+    CHECK(port.pending_write_size == original_size);
+    CHECK(port.write_ovl.hEvent == original_event);
+
     CHECK(CancelIoEx(port.hdl, &port.write_ovl));
     CHECK(WaitForSingleObject(port.write_ovl.hEvent, 5000) == WAIT_OBJECT_0);
     /* A later write must report the cancelled operation rather than reuse
