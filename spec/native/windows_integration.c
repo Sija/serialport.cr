@@ -36,7 +36,7 @@ static HANDLE open_pipe(struct sp_port *port)
 
 static const BYTE payload[1024 * 1024] = {0, 42};
 
-static void start_pending_write(struct sp_port *port)
+static size_t start_pending_write(struct sp_port *port)
 {
     /* No reader drains the peer. Exhaust its buffer quota if Windows can
      * accept an entire write immediately. Never submit while one is pending. */
@@ -57,12 +57,13 @@ static void start_pending_write(struct sp_port *port)
             DWORD status = WaitForSingleObject(port->write_ovl.hEvent, 50);
             if (status == WAIT_TIMEOUT) {
                 CHECK(!HasOverlappedIoCompleted(&port->write_ovl));
-                return;
+                return (attempt + 1) * sizeof(payload);
             }
             CHECK(status == WAIT_OBJECT_0);
         }
     }
     CHECK(0 && "pipe quota was not exhausted within the bounded writes");
+    return 0;
 }
 
 static void start_pending_receive(struct sp_port *port)
@@ -197,9 +198,60 @@ static void check_write_failure(void)
     CHECK(CloseHandle(peer));
 }
 
+/* Drain exactly the bytes sent by one write, with a bounded wait for
+ * each read. A byte-mode pipe can split a write at any boundary. */
+static void read_pipe_exact(HANDLE peer, const BYTE *expected, size_t count)
+{
+    OVERLAPPED read = {0};
+    read.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+    CHECK(read.hEvent != NULL);
+    BYTE buffer[4096];
+    while (count) {
+        DWORD requested = (DWORD)min(count, sizeof(buffer));
+        if (!ReadFile(peer, buffer, requested, NULL, &read)) {
+            CHECK(GetLastError() == ERROR_IO_PENDING);
+            CHECK(WaitForSingleObject(read.hEvent, 5000) == WAIT_OBJECT_0);
+        }
+        DWORD received;
+        CHECK(GetOverlappedResult(peer, &read, &received, FALSE));
+        CHECK(received > 0 && received <= requested);
+        CHECK(memcmp(buffer, expected, received) == 0);
+        count -= received;
+        expected += received;
+    }
+    CHECK(CloseHandle(read.hEvent));
+}
+
+static void check_write_reuse(void)
+{
+    struct sp_port port;
+    HANDLE peer = open_pipe(&port);
+    size_t submitted = start_pending_write(&port);
+    BYTE *original_buffer = port.write_buf;
+
+    /* Drain every accepted payload, including any previous write that
+     * completed while filling the pipe, to finish the pending operation. */
+    for (size_t i = 0; i < submitted; i += sizeof(payload))
+        read_pipe_exact(peer, payload, sizeof(payload));
+    CHECK(WaitForSingleObject(port.write_ovl.hEvent, 5000) == WAIT_OBJECT_0);
+    CHECK(HasOverlappedIoCompleted(&port.write_ovl));
+    CHECK(port.writing);
+
+    /* Reuse the buffer through the normal API only after it harvests
+     * the previous completion. The new payload must reach the peer. */
+    static const BYTE marker[] = {99, 123, 42};
+    CHECK(sp_nonblocking_write(&port, marker, sizeof(marker)) == (int)sizeof(marker));
+    CHECK(port.write_buf == original_buffer);
+    read_pipe_exact(peer, marker, sizeof(marker));
+    CHECK(sp_drain(&port) == SP_OK && !port.writing);
+    CHECK(sp_close(&port) == SP_OK);
+    CHECK(CloseHandle(peer));
+}
+
 int main(void)
 {
     check_close();
     check_write_failure();
+    check_write_reuse();
     return 0;
 }
