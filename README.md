@@ -603,10 +603,13 @@ configuration, even when there is nothing to write.
 Blocking reads and writes take a `Time::Span?` timeout. Omitting it or
 passing `nil` waits indefinitely.
 Positive durations round up to whole milliseconds. Nonpositive durations and
-values above `UInt32::MAX.milliseconds` raise `ArgumentError`. On Windows,
-`read_some` and event waits accept at most
-`(UInt32::MAX - 1).milliseconds` after rounding. Full reads and writes
-retain the entire range.
+values above the operation's limit raise `ArgumentError`. Reads and writes that
+wait for a byte count accept up to `SerialPort::MAX_TRANSFER_TIMEOUT`
+(`UInt32::MAX.milliseconds`). For `read_some` and event waits, use
+`SerialPort::MAX_READINESS_TIMEOUT`, which is one millisecond shorter on
+Windows and identical elsewhere. For example, cap a long wait with
+`deadline.remaining(max: SerialPort::MAX_READINESS_TIMEOUT)`.
+
 Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.
 

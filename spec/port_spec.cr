@@ -1,6 +1,21 @@
 require "./spec_helper"
 
 describe SerialPort::Timeout do
+  it "accepts the published timeout limits but not one nanosecond more" do
+    transfer = SerialPort::MAX_TRANSFER_TIMEOUT
+    readiness = SerialPort::MAX_READINESS_TIMEOUT
+    transfer.should eq(UInt32::MAX.milliseconds)
+    {% if flag?(:win32) %}
+      readiness.should eq(transfer - 1.millisecond)
+    {% else %}
+      readiness.should eq(transfer)
+    {% end %}
+    SerialPort::Timeout.transfer_ms(transfer).should eq(UInt32::MAX)
+    SerialPort::Timeout.readiness_ms(readiness).milliseconds.should eq(readiness)
+    expect_raises(ArgumentError) { SerialPort::Timeout.transfer_ms(transfer + 1.nanosecond) }
+    expect_raises(ArgumentError) { SerialPort::Timeout.readiness_ms(readiness + 1.nanosecond) }
+  end
+
   it "validates timeouts before skipping empty transfers on a closed port" do
     port = TestPort.new
     expect_raises(ArgumentError) { port.wait(:rx_ready, Time::Span::ZERO) }
