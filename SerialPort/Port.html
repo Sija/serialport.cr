@@ -157,6 +157,11 @@
       
         <ul>
   
+  <li class=" " data-id="serialport/SerialPort/Port/Config" data-name="serialport::port::config">
+      <a href="../SerialPort/Port/Config.html">Config</a>
+      
+    </li>
+  
   <li class=" " data-id="serialport/SerialPort/Port/Handle" data-name="serialport::port::handle">
       <a href="../SerialPort/Port/Handle.html">Handle</a>
       
@@ -164,11 +169,6 @@
   
 </ul>
 
-      
-    </li>
-  
-  <li class=" " data-id="serialport/SerialPort/PortConfig" data-name="serialport::portconfig">
-      <a href="../SerialPort/PortConfig.html">PortConfig</a>
       
     </li>
   
@@ -245,6 +245,20 @@
 
 
 
+  <h2>
+    <a id="included-modules" class="anchor" href="#included-modules">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Included Modules
+  </h2>
+  <ul class="other-types-list">
+    
+      <li class="other-type">SerialPort::Port::ConfigKeywords</li>
+    
+  </ul>
+
 
 
   <h2>
@@ -278,42 +292,56 @@
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L5" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L5" target="_blank">
         serialport/port.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/config.cr#L4" target="_blank">
+        serialport/port/config.cr
+      </a>
+    
+    <br/>
+  
+    
+      <a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/config_keywords.cr#L2" target="_blank">
+        serialport/port/config_keywords.cr
+      </a>
+    
+    <br/>
+  
+    
+      <a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L4" target="_blank">
         serialport/port/configuration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L2" target="_blank">
         serialport/port/data.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L2" target="_blank">
         serialport/port/enumeration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L2" target="_blank">
         serialport/port/handling.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/signals.cr#L2" target="_blank">
         serialport/port/signals.cr
       </a>
     
@@ -450,12 +478,16 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#baudrate%3D%28rate%3ALibC%3A%3AInt%29-instance-method" class="signature"><strong>#baudrate=</strong>(rate : LibC::Int)</a>
+        <a href="#apply_config%28config%3AConfig%29%3ANil-instance-method" class="signature"><strong>#apply_config</strong>(config : Config) : Nil</a>
+        
+          <div class="summary"><p>Applies the specified settings to the open port.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#bits%3D%28bits%3ALibC%3A%3AInt%29-instance-method" class="signature"><strong>#bits=</strong>(bits : LibC::Int)</a>
+        <a href="#baud_rate%3D%28baud_rate%3AInt32%29%3ANil-instance-method" class="signature"><strong>#baud_rate=</strong>(baud_rate : Int32) : Nil</a>
+        
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
@@ -503,12 +535,16 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#config%3APortConfig-instance-method" class="signature"><strong>#config</strong> : PortConfig</a>
+        <a href="#cts%3D%28cts%3ACTS%29%3ANil-instance-method" class="signature"><strong>#cts=</strong>(cts : CTS) : Nil</a>
+        
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#cts%3D%28cts%3ASymbol%29-instance-method" class="signature"><strong>#cts=</strong>(cts : Symbol)</a>
+        <a href="#data_bits%3D%28data_bits%3AInt32%29%3ANil-instance-method" class="signature"><strong>#data_bits=</strong>(data_bits : Int32) : Nil</a>
+        
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
@@ -525,12 +561,16 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#dsr%3D%28dsr%3ASymbol%29-instance-method" class="signature"><strong>#dsr=</strong>(dsr : Symbol)</a>
+        <a href="#dsr%3D%28dsr%3ADSR%29%3ANil-instance-method" class="signature"><strong>#dsr=</strong>(dsr : DSR) : Nil</a>
+        
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#dtr%3D%28dtr%3ASymbol%29-instance-method" class="signature"><strong>#dtr=</strong>(dtr : Symbol)</a>
+        <a href="#dtr%3D%28dtr%3ADTR%29%3ANil-instance-method" class="signature"><strong>#dtr=</strong>(dtr : DTR) : Nil</a>
+        
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
@@ -549,7 +589,9 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#flowcontrol%3D%28fc%3ASymbol%29-instance-method" class="signature"><strong>#flowcontrol=</strong>(fc : Symbol)</a>
+        <a href="#flow_control%3D%28flow_control%3AFlowControl%29%3ANil-instance-method" class="signature"><strong>#flow_control=</strong>(flow_control : FlowControl) : Nil</a>
+        
+          <div class="summary"><p>Applies a flow-control preset immediately to the open port.</p></div>
         
       </li>
     
@@ -635,7 +677,16 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#parity%3D%28parity%3ASymbol%29-instance-method" class="signature"><strong>#parity=</strong>(parity : Symbol)</a>
+        <a href="#parity%3D%28parity%3AParity%29%3ANil-instance-method" class="signature"><strong>#parity=</strong>(parity : Parity) : Nil</a>
+        
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_config%3AConfig-instance-method" class="signature"><strong>#read_config</strong> : Config</a>
+        
+          <div class="summary"><p>A fresh snapshot.</p></div>
         
       </li>
     
@@ -661,12 +712,9 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#rts%3D%28rts%3ASymbol%29-instance-method" class="signature"><strong>#rts=</strong>(rts : Symbol)</a>
+        <a href="#rts%3D%28rts%3ARTS%29%3ANil-instance-method" class="signature"><strong>#rts=</strong>(rts : RTS) : Nil</a>
         
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#save%3ANil-instance-method" class="signature"><strong>#save</strong> : Nil</a>
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
@@ -692,7 +740,9 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#stopbits%3D%28sb%3ALibC%3A%3AInt%29-instance-method" class="signature"><strong>#stopbits=</strong>(sb : LibC::Int)</a>
+        <a href="#stop_bits%3D%28stop_bits%3AInt32%29%3ANil-instance-method" class="signature"><strong>#stop_bits=</strong>(stop_bits : Int32) : Nil</a>
+        
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
@@ -767,7 +817,9 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#xon_xoff%3D%28xx%3ASymbol%29-instance-method" class="signature"><strong>#xon_xoff=</strong>(xx : Symbol)</a>
+        <a href="#xon_xoff%3D%28xon_xoff%3AXonXoff%29%3ANil-instance-method" class="signature"><strong>#xon_xoff=</strong>(xon_xoff : XonXoff) : Nil</a>
+        
+          <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
         
       </li>
     
@@ -776,6 +828,19 @@
 
 
   <div class="methods-inherited">
+    
+      
+
+
+      
+
+
+      
+
+
+      
+
+
     
       
 
@@ -832,7 +897,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -853,7 +918,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L105" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -874,7 +939,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -907,7 +972,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -928,7 +993,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -950,7 +1015,7 @@ descriptors. The strings remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -971,7 +1036,7 @@ descriptors. The strings remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -993,7 +1058,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1014,7 +1079,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1035,7 +1100,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1057,7 +1122,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L10" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L10" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1078,7 +1143,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1097,34 +1162,44 @@ block's result. Closes the original connection even if the block raises.</p>
     Instance Method Detail
   </h2>
   
-    <div class="entry-detail" id="baudrate=(rate:LibC::Int)-instance-method">
+    <div class="entry-detail" id="apply_config(config:Config):Nil-instance-method">
       <div class="signature">
         
-        def <strong>baudrate=</strong>(rate : LibC::Int)
+        def <strong>apply_config</strong>(config : <a href="../SerialPort/Port/Config.html">Config</a>) : Nil
 
-        <a class="method-permalink" href="#baudrate%3D%28rate%3ALibC%3A%3AInt%29-instance-method">#</a>
+        <a class="method-permalink" href="#apply_config%28config%3AConfig%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies the specified settings to the open port. An empty config skips the write.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L23" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="bits=(bits:LibC::Int)-instance-method">
+    <div class="entry-detail" id="baud_rate=(baud_rate:Int32):Nil-instance-method">
       <div class="signature">
         
-        def <strong>bits=</strong>(bits : LibC::Int)
+        def <strong>baud_rate=</strong>(baud_rate : Int32) : Nil
 
-        <a class="method-permalink" href="#bits%3D%28bits%3ALibC%3A%3AInt%29-instance-method">#</a>
+        <a class="method-permalink" href="#baud_rate%3D%28baud_rate%3AInt32%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L26" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1140,7 +1215,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L3" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L3" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1156,7 +1231,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L10" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L10" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1172,7 +1247,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L24" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L24" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1193,7 +1268,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1215,7 +1290,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1236,7 +1311,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L147" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L147" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1257,39 +1332,49 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="config:PortConfig-instance-method">
+    <div class="entry-detail" id="cts=(cts:CTS):Nil-instance-method">
       <div class="signature">
         
-        def <strong>config</strong> : <a href="../SerialPort/PortConfig.html">PortConfig</a>
+        def <strong>cts=</strong>(cts : <a href="../SerialPort/CTS.html">CTS</a>) : Nil
 
-        <a class="method-permalink" href="#config%3APortConfig-instance-method">#</a>
+        <a class="method-permalink" href="#cts%3D%28cts%3ACTS%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L5" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="cts=(cts:Symbol)-instance-method">
+    <div class="entry-detail" id="data_bits=(data_bits:Int32):Nil-instance-method">
       <div class="signature">
         
-        def <strong>cts=</strong>(cts : Symbol)
+        def <strong>data_bits=</strong>(data_bits : Int32) : Nil
 
-        <a class="method-permalink" href="#cts%3D%28cts%3ASymbol%29-instance-method">#</a>
+        <a class="method-permalink" href="#data_bits%3D%28data_bits%3AInt32%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L39" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1310,7 +1395,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L43" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L43" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1326,39 +1411,49 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L53" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L53" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dsr=(dsr:Symbol)-instance-method">
+    <div class="entry-detail" id="dsr=(dsr:DSR):Nil-instance-method">
       <div class="signature">
         
-        def <strong>dsr=</strong>(dsr : Symbol)
+        def <strong>dsr=</strong>(dsr : <a href="../SerialPort/DSR.html">DSR</a>) : Nil
 
-        <a class="method-permalink" href="#dsr%3D%28dsr%3ASymbol%29-instance-method">#</a>
+        <a class="method-permalink" href="#dsr%3D%28dsr%3ADSR%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L49" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="dtr=(dtr:Symbol)-instance-method">
+    <div class="entry-detail" id="dtr=(dtr:DTR):Nil-instance-method">
       <div class="signature">
         
-        def <strong>dtr=</strong>(dtr : Symbol)
+        def <strong>dtr=</strong>(dtr : <a href="../SerialPort/DTR.html">DTR</a>) : Nil
 
-        <a class="method-permalink" href="#dtr%3D%28dtr%3ASymbol%29-instance-method">#</a>
+        <a class="method-permalink" href="#dtr%3D%28dtr%3ADTR%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L44" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1379,7 +1474,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/enumeration.cr#L88" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/enumeration.cr#L88" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1401,23 +1496,28 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="flowcontrol=(fc:Symbol)-instance-method">
+    <div class="entry-detail" id="flow_control=(flow_control:FlowControl):Nil-instance-method">
       <div class="signature">
         
-        def <strong>flowcontrol=</strong>(fc : Symbol)
+        def <strong>flow_control=</strong>(flow_control : <a href="../SerialPort/FlowControl.html">FlowControl</a>) : Nil
 
-        <a class="method-permalink" href="#flowcontrol%3D%28fc%3ASymbol%29-instance-method">#</a>
+        <a class="method-permalink" href="#flow_control%3D%28flow_control%3AFlowControl%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies a flow-control preset immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L59" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L46" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1433,7 +1533,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1454,7 +1554,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L105" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1476,7 +1576,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L119" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L119" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1492,7 +1592,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L36" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1513,7 +1613,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1534,7 +1634,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L25" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L25" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1555,7 +1655,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1571,7 +1671,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1587,7 +1687,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L30" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L30" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1609,7 +1709,7 @@ leaving the current mode unchanged even if <em>mode</em> differs.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1631,7 +1731,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L114" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L114" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1652,7 +1752,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L40" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L40" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1668,23 +1768,49 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/data.cr#L42" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/data.cr#L42" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="parity=(parity:Symbol)-instance-method">
+    <div class="entry-detail" id="parity=(parity:Parity):Nil-instance-method">
       <div class="signature">
         
-        def <strong>parity=</strong>(parity : Symbol)
+        def <strong>parity=</strong>(parity : <a href="../SerialPort/Parity.html">Parity</a>) : Nil
 
-        <a class="method-permalink" href="#parity%3D%28parity%3ASymbol%29-instance-method">#</a>
+        <a class="method-permalink" href="#parity%3D%28parity%3AParity%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L21" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_config:Config-instance-method">
+      <div class="signature">
+        
+        def <strong>read_config</strong> : <a href="../SerialPort/Port/Config.html">Config</a>
+
+        <a class="method-permalink" href="#read_config%3AConfig-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>A fresh snapshot. Changes take effect only when explicitly applied.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L6" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1705,7 +1831,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L28" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1726,7 +1852,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1747,39 +1873,28 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L50" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L50" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="rts=(rts:Symbol)-instance-method">
+    <div class="entry-detail" id="rts=(rts:RTS):Nil-instance-method">
       <div class="signature">
         
-        def <strong>rts=</strong>(rts : Symbol)
+        def <strong>rts=</strong>(rts : <a href="../SerialPort/RTS.html">RTS</a>) : Nil
 
-        <a class="method-permalink" href="#rts%3D%28rts%3ASymbol%29-instance-method">#</a>
+        <a class="method-permalink" href="#rts%3D%28rts%3ARTS%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L34" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="save:Nil-instance-method">
-      <div class="signature">
-        
-        def <strong>save</strong> : Nil
-
-        <a class="method-permalink" href="#save%3ANil-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L13" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1801,7 +1916,7 @@ The caller must serialize access to the port while sleeping.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1822,7 +1937,7 @@ The caller must serialize access to the port while sleeping.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1844,23 +1959,28 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="stopbits=(sb:LibC::Int)-instance-method">
+    <div class="entry-detail" id="stop_bits=(stop_bits:Int32):Nil-instance-method">
       <div class="signature">
         
-        def <strong>stopbits=</strong>(sb : LibC::Int)
+        def <strong>stop_bits=</strong>(stop_bits : Int32) : Nil
 
-        <a class="method-permalink" href="#stopbits%3D%28sb%3ALibC%3A%3AInt%29-instance-method">#</a>
+        <a class="method-permalink" href="#stop_bits%3D%28stop_bits%3AInt32%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L30" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1881,7 +2001,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1902,7 +2022,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L22" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L22" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1923,7 +2043,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1944,7 +2064,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L73" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L73" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1965,7 +2085,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L53" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L53" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1986,7 +2106,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L85" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L85" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2007,7 +2127,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L90" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L90" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2028,7 +2148,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port.cr#L95" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port.cr#L95" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2050,7 +2170,7 @@ Releases only the original connection's break, even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2071,23 +2191,28 @@ Releases only the original connection's break, even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/handling.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/handling.cr#L33" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="xon_xoff=(xx:Symbol)-instance-method">
+    <div class="entry-detail" id="xon_xoff=(xon_xoff:XonXoff):Nil-instance-method">
       <div class="signature">
         
-        def <strong>xon_xoff=</strong>(xx : Symbol)
+        def <strong>xon_xoff=</strong>(xon_xoff : <a href="../SerialPort/XonXoff.html">XonXoff</a>) : Nil
 
-        <a class="method-permalink" href="#xon_xoff%3D%28xx%3ASymbol%29-instance-method">#</a>
+        <a class="method-permalink" href="#xon_xoff%3D%28xon_xoff%3AXonXoff%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Applies this setting immediately to the open port.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/dc399f8/src/serialport/port/configuration.cr#L54" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/7610d73/src/serialport/port/configuration.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>

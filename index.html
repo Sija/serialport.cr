@@ -157,6 +157,11 @@
       
         <ul>
   
+  <li class=" " data-id="serialport/SerialPort/Port/Config" data-name="serialport::port::config">
+      <a href="SerialPort/Port/Config.html">Config</a>
+      
+    </li>
+  
   <li class=" " data-id="serialport/SerialPort/Port/Handle" data-name="serialport::port::handle">
       <a href="SerialPort/Port/Handle.html">Handle</a>
       
@@ -164,11 +169,6 @@
   
 </ul>
 
-      
-    </li>
-  
-  <li class=" " data-id="serialport/SerialPort/PortConfig" data-name="serialport::portconfig">
-      <a href="SerialPort/PortConfig.html">PortConfig</a>
       
     </li>
   
@@ -276,7 +276,8 @@ use this string to select behavior.</p>
 | --- | --- |
 | Iterate names or get an array | <code>Port.each_name</code>, <code>Port.names</code> |
 | Discover ports with metadata | <code>Port.each</code>, <code>Port.find</code> |
-| Open for the duration of a block | <code>Port.open { ... }</code> |</p>
+| Open for the duration of a block | <code>Port.open { ... }</code> |
+| Verify requested settings | <code>Config#matches?</code> |</p>
 <h3><a id="opening-and-discovering-ports" class="anchor" href="#opening-and-discovering-ports">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -318,7 +319,14 @@ calling <code>first</code>. For several queries, keep one snapshot:</p>
 <pre><code class="language-crystal">ports <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.to_a
 puts ports.size
 ports.each { <span class="o">|</span>device<span class="o">|</span> puts device.name }</code></pre>
-<p><code>Port.each</code> yields independent, closed descriptors.</p>
+<p><code>Port.each</code> yields independent, closed descriptors. A snapshot does not keep
+a device connected, so opening it can still fail. To stop at the first USB
+port and open it for the duration of a block:</p>
+<pre><code class="language-crystal"><span class="k">if</span> device <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.find(<span class="o">&amp;</span>.transport.usb?)
+  device.open <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
+    puts port.read_config.baud_rate
+  <span class="k">end</span>
+<span class="k">end</span></code></pre>
 <p>Without a block, <code>port.open(mode)</code> returns <code>false</code> if already open, even when
 the requested mode differs. It never changes the current mode. Close and
 reopen the port to switch modes.</p>
@@ -328,6 +336,99 @@ replacement connection.</p>
 <p>Missing descriptions, USB metadata and Bluetooth addresses return <code>nil</code>.
 Use <code>port.usb_ids</code> for <code>vendor_id</code> and <code>product_id</code>, <code>port.usb_location</code> for
 <code>bus</code> and <code>address</code>, and <code>port.usb_serial_number</code> for the serial number.</p>
+<h3><a id="configuration" class="anchor" href="#configuration">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Configuration</h3>
+<p>| Intent | API |
+| --- | --- |
+| Inspect current device settings | <code>port.read_config</code> |
+| Apply a reusable configuration | <code>port.apply_config(settings)</code> |
+| Derive a copy, optionally clearing fields with <code>nil</code> | <code>config.with</code> |
+| Combine configurations, ignoring unspecified fields | <code>config.merge</code> |</p>
+<p>Use <code>data_bits</code> from 5 through 8 and <code>stop_bits</code> of 1 or 2. Other counts
+raise <code>ArgumentError</code> before reaching the driver. A device may impose
+further restrictions on combinations of settings.</p>
+<p>To reuse settings across devices, start with defaults, override them for one
+connection, then read back the settings you asked the device to apply:</p>
+<pre><code class="language-crystal">defaults <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(
+  baud_rate: <span class="n">9600</span>, data_bits: <span class="n">8</span>, parity: <span class="n">:none</span>, stop_bits: <span class="n">1</span>,
+)
+settings <span class="o">=</span> defaults.<span class="k">with</span>(baud_rate: <span class="n">115200</span>)
+port.apply_config(settings)
+
+<span class="k">unless</span> port.read_config.matches?(settings)
+  raise <span class="s">&quot;Unexpected serial port configuration&quot;</span>
+<span class="k">end</span></code></pre>
+<p><code>defaults</code> still has its original baud rate.
+Unspecified fields in <code>settings</code> are ignored, but an unspecified value in the
+device snapshot does not match a requested value. For a one-off check,
+<code>port.read_config.matches?(baud_rate: 115200, parity: :none)</code> skips creating
+a second configuration. Omitted or <code>nil</code> expectations are ignored.</p>
+<p>To compare two snapshots exactly, use <code>current.same_settings?(previous)</code>.
+Unlike <code>matches?</code>, this compares every field, including unspecified values
+on both sides.</p>
+<p>Inspecting a configuration shows its lifetime, not its settings. To debug
+the current device settings, read a snapshot explicitly:</p>
+<pre><code class="language-crystal">values <span class="o">=</span> port.read_config.to_named_tuple
+pp values</code></pre>
+<p>For lookup by a runtime symbol, use <code>settings.to_h</code>. This independent hash
+includes every field. Use <code>settings.to_h.compact</code> to omit unspecified fields.</p>
+<p>Use <code>settings.clear</code> to unset every field and reuse the same configuration.
+It returns <code>settings</code> and does not change the device.</p>
+<p>To change a copy, use <code>fast = defaults.with(baud_rate: 115200, parity: nil)</code>.
+Omitted settings are copied. Here <code>parity: nil</code> clears the setting in <code>fast</code>
+so applying it will not change the device’s parity.</p>
+<p>When assignment order matters, edit a copy in a block. <code>with</code> applies any
+keyword overrides before yielding, then returns that same copy. Here the
+block sees the new baud rate and <code>defaults</code> stays unchanged:</p>
+<pre><code class="language-crystal">variant <span class="o">=</span> defaults.<span class="k">with</span>(baud_rate: <span class="n">115200</span>) <span class="k">do</span> <span class="o">|</span>settings<span class="o">|</span>
+  settings.flow_control <span class="o">=</span> <span class="n">:none</span>
+  settings.rts <span class="o">=</span> <span class="n">:on</span>
+<span class="k">end</span></code></pre>
+<p>Use <code>defaults.merge(overrides)</code> to build an independent configuration or
+<code>defaults.merge!(overrides)</code> to update and return <code>defaults</code> in place.
+Both methods also accept typed keywords directly, without allocating an
+intermediate configuration. Omitted and <code>nil</code> fields leave existing settings
+unchanged. This differs from <code>with</code>, where an explicit <code>nil</code> clears the field.</p>
+<pre><code class="language-crystal">fast <span class="o">=</span> defaults.merge(baud_rate: <span class="n">115200</span>, parity: <span class="n">nil</span>) <span class="c"># Keeps the original parity</span>
+fast.merge!(parity: <span class="n">:even</span>, stop_bits: <span class="n">2</span>)             <span class="c"># Updates fast in place</span></code></pre>
+<p>With either a configuration or keywords, pass a block to <code>merge</code> or <code>merge!</code>
+to resolve fields specified by both inputs.
+Return a value of the field's type or <code>nil</code> to clear it. Both methods snapshot
+the inputs before calling the block. <code>merge!</code> waits until every conflict is
+resolved and validated before writing any fields. It cannot undo changes
+the block makes directly.</p>
+<p>In an inline resolver, <code>next value</code> resolves just the current field. A bare
+<code>next</code> returns <code>nil</code>, clearing that field. Use <code>break :cancelled</code> to stop the
+merge and return <code>:cancelled</code>, or <code>return</code> to exit the enclosing method.
+Like raising an exception, both exits stop <code>merge!</code> before it writes anything.</p>
+<p>For example, keep the current baud rate but prefer the incoming value for
+other overlapping fields:</p>
+<pre><code class="language-crystal">overrides <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(baud_rate: <span class="n">4800</span>, parity: <span class="n">:even</span>)
+merged <span class="o">=</span> defaults.merge(overrides) <span class="k">do</span> <span class="o">|</span>field, current, incoming<span class="o">|</span>
+  field <span class="o">==</span> <span class="n">:baud_rate</span> ? current : incoming
+<span class="k">end</span></code></pre>
+<p>Unlike typed keyword arguments, a resolver's return value does not auto-cast
+symbols to enums. Return the enum itself, for example:</p>
+<pre><code class="language-crystal">merged.merge!(baud_rate: <span class="n">4800</span>, parity: <span class="n">:even</span>) <span class="k">do</span> <span class="o">|</span>field, _, incoming<span class="o">|</span>
+  field <span class="o">==</span> <span class="n">:parity</span> ? <span class="t">SerialPort</span><span class="t">::</span><span class="t">Parity</span><span class="t">::</span><span class="t">None</span> : incoming
+<span class="k">end</span></code></pre>
+<p>An unspecified field reads as <code>nil</code>. Setting a field to <code>nil</code> removes it
+from the configuration; it does not reset that setting on the device.</p>
+<p>| Operation | What changes | Returns | Omitted field | Meaning of <code>nil</code> |
+| --- | --- | --- | --- | --- |
+| <code>Config.new</code> | New configuration | New config | Unspecified | Unspecified |
+| <code>config.with</code> | Independent copy | Edited copy | Copied | Cleared in copy |
+| <code>config.merge</code> | Independent copy | Merged copy | Copied | Ignored |
+| <code>config.merge!</code> | Receiver | Receiver | Preserved | Ignored |
+| <code>merge</code> / <code>merge!</code> resolver | Conflicting field | Replacement value | Block not called | Returning <code>nil</code> clears the field |</p>
+<p>Except for the resolver row, the last two columns describe keyword inputs before any block edits.
+A flow-control preset can change multiple handshake fields together.
+Both configuration and direct setters reject negative
+values, undefined enum members and explicit <code>Invalid</code> sentinels. Device-specific
+constraints are checked when the settings are applied.</p>
 <p>Port cleanup never acts on a replacement connection. If a port block raises
 and cleanup also fails, the block exception takes precedence and the cleanup
 failure is logged.</p>
