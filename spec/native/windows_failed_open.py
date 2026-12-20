@@ -246,6 +246,13 @@ int main(void) {
 
         p.writing = TRUE;
         pending |= 1 << p.write_ovl.hEvent;
+        /* A deferred read failure must precede cancellation and purge. */
+        p.deferred_read_error = ERROR_ACCESS_DENIED;
+        canceled = 0;
+        CHECK(sp_flush(&p, SP_BUF_BOTH) == SP_ERR_FAIL);
+        CHECK(GetLastError() == ERROR_ACCESS_DENIED && !p.deferred_read_error);
+        CHECK(p.writing && p.wait_running && !canceled && !purged && completions == 2);
+        CHECK(pending == ((1 << p.write_ovl.hEvent) | (1 << p.wait_ovl.hEvent)));
         CHECK(sp_flush(&p, SP_BUF_BOTH) == SP_OK);
         CHECK(!p.writing && p.wait_running && completions == 3);
         CHECK(purged == (PURGE_TXCLEAR | PURGE_RXCLEAR));
