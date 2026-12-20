@@ -1,5 +1,23 @@
 require "./spec_helper"
 
+describe SerialPort::DeadlineExceededError do
+  it "captures a budget and elapsed duration without transfer progress" do
+    error = SerialPort::DeadlineExceededError.new(duration: 1.second, elapsed: 2.seconds)
+    error.duration.should eq(1.second)
+    error.elapsed.should eq(2.seconds)
+    error.message.should eq("Deadline exceeded")
+    error.should be_a(IO::TimeoutError)
+  end
+
+  it "rejects timing metadata inconsistent with an expired budget" do
+    expect_raises(ArgumentError) { SerialPort::DeadlineExceededError.new(Time::Span::ZERO, 1.second) }
+    expect_raises(ArgumentError) { SerialPort::DeadlineExceededError.new(-1.second, 1.second) }
+    expect_raises(ArgumentError) { SerialPort::DeadlineExceededError.new(1.second, -1.second) }
+    expect_raises(ArgumentError) { SerialPort::DeadlineExceededError.new(1.second, 1.millisecond) }
+    SerialPort::DeadlineExceededError.new(1.second, 1.second).elapsed.should eq(1.second)
+  end
+end
+
 describe SerialPort::InvalidStateError do
   it "groups state-specific failures without including unsupported or native errors" do
     SerialPort::ClosedError.new.should be_a(SerialPort::InvalidStateError)
