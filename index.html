@@ -277,6 +277,9 @@ use this string to select behavior.</p>
 | Iterate names or get an array | <code>Port.each_name</code>, <code>Port.names</code> |
 | Discover ports with metadata | <code>Port.each</code>, <code>Port.find</code> |
 | Open for the duration of a block | <code>Port.open { ... }</code> |
+| Read or edit a snapshot | <code>read_config</code>, <code>configure</code> |
+| Temporarily change settings | <code>with_config { ... }</code> |
+| Apply independent changes or reusable settings | <code>update_config</code>, <code>apply_config</code> |
 | Verify requested settings | <code>Config#matches?</code> |</p>
 <h3><a id="opening-and-discovering-ports" class="anchor" href="#opening-and-discovering-ports">
   <svg class="octicon-link" aria-hidden="true">
@@ -345,11 +348,69 @@ Use <code>port.usb_ids</code> for <code>vendor_id</code> and <code>product_id</c
 | --- | --- |
 | Inspect current device settings | <code>port.read_config</code> |
 | Apply a reusable configuration | <code>port.apply_config(settings)</code> |
+| Change independent settings without reading a snapshot | <code>port.update_config</code> |
+| Edit a fresh device snapshot and apply it | <code>port.configure</code> |
+| Change settings temporarily | <code>port.with_config</code> |
 | Derive a copy, optionally clearing fields with <code>nil</code> | <code>config.with</code> |
 | Combine configurations, ignoring unspecified fields | <code>config.merge</code> |</p>
 <p>Use <code>data_bits</code> from 5 through 8 and <code>stop_bits</code> of 1 or 2. Other counts
 raise <code>ArgumentError</code> before reaching the driver. A device may impose
 further restrictions on combinations of settings.</p>
+<p>Passing a reusable <code>Config</code> as <code>settings</code> never modifies it. The block forms
+differ in what they yield and whether they restore the previous settings.</p>
+<p>| Operation | Snapshot reads | Writes | Block receives | On scope exit |
+| --- | ---: | --- | --- | --- |
+| <code>read_config</code> | 1 | None | — | — |
+| <code>port.baud_rate = 9600</code> | 0 | One immediate setting | — | — |
+| <code>apply_config(settings)</code> | 0 | Specified fields | — | — |
+| <code>update_config</code> | 0 | Specified fields | Partial config, if given a block | — |
+| <code>configure(settings)</code> | 1 if settings or a preset are supplied | Updated snapshot | — | — |
+| <code>configure(settings) { ... }</code> | 1 | Edited snapshot | Fresh snapshot | — |
+| <code>with_config(settings) { ... }</code> | 1 | Temporary snapshot if overrides were supplied | Open port | Restore known settings when possible |</p>
+<p>Counts refer to calls made by the wrapper, excluding code in your block.
+The native library may read the device even for a partial write. Each
+nonempty configuration takes one write; restoration is a separate write.
+Empty configurations skip the write. Without a block, <code>configure</code> skips the
+read as well if there are no settings or preset to apply. A <code>flow_control:</code>
+preset alone counts as an update, even with an empty configuration.</p>
+<p>Use <code>configure</code> to edit a fresh snapshot with keywords, a block, or both.
+Non-nil keywords are applied to the snapshot before the block runs. The
+block can override them. Do not combine a <code>flow_control</code> preset with
+individual <code>rts</code>, <code>cts</code>, <code>dtr</code>, <code>dsr</code> or <code>xon_xoff</code> settings, whether supplied
+as keywords or in a reusable configuration. To set a line after switching
+presets, assign it in the block:</p>
+<pre><code class="language-crystal">port.configure(baud_rate: <span class="n">115200</span>, flow_control: <span class="n">:none</span>) <span class="k">do</span> <span class="o">|</span>settings<span class="o">|</span>
+  settings.rts <span class="o">=</span> <span class="n">:on</span>
+<span class="k">end</span></code></pre>
+<p>The snapshot is applied once if the block completes normally.</p>
+<p>Use <code>port.configure(settings)</code> to overlay a reusable configuration on a fresh
+device snapshot. The block edits that snapshot, not <code>settings</code>. If you only
+want to write the specified fields without a snapshot, use
+<code>port.apply_config(settings)</code> instead.</p>
+<pre><code class="language-crystal">settings <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(baud_rate: <span class="n">19200</span>, parity: <span class="n">:even</span>)
+port.configure(settings, flow_control: <span class="n">:none</span>) <span class="k">do</span> <span class="o">|</span>snapshot<span class="o">|</span>
+  snapshot.stop_bits <span class="o">=</span> <span class="n">2</span>
+<span class="k">end</span></code></pre>
+<p>Each <code>port.read_config</code> call reads a fresh <code><a href="SerialPort/Port/Config.html">SerialPort::Port::Config</a></code> snapshot.
+Reuse it to inspect several settings. Applying a snapshot with
+<code>port.apply_config(snapshot)</code> can overwrite changes made since it was read.</p>
+<p>Crystal auto-casts symbol literals such as <code>config.parity = :even</code>. For a
+runtime symbol, use <code>config.parity = SerialPort::Parity.parse(value.to_s)</code>.</p>
+<p>Inside <code>configure</code>, edit the yielded snapshot. Direct port setters, <code>apply_config</code>,
+and nested <code>configure</code>, <code>with_config</code> or <code>update_config</code> calls on that connection raise
+<code><a href="SerialPort/ConfigurationConflictError.html">SerialPort::ConfigurationConflictError</a></code> before writing. Otherwise the
+outer snapshot could silently overwrite the intervening change. This guard
+only applies to the original connection. A replacement connection can be
+configured independently. Independent partial updates may
+nest, and the last update wins for fields assigned by both updates.</p>
+<p>For independent settings, <code>update_config</code> starts with just the supplied
+keywords, not a device snapshot. Edit the partial configuration in the
+block before the single write:</p>
+<pre><code class="language-crystal">port.update_config(baud_rate: <span class="n">115200</span>, data_bits: <span class="n">8</span>, parity: <span class="n">:none</span>) <span class="k">do</span> <span class="o">|</span>changes<span class="o">|</span>
+  changes.stop_bits <span class="o">=</span> <span class="n">1</span>
+<span class="k">end</span></code></pre>
+<p>Assigning <code>nil</code> to a field removes it from the update. If the block clears
+all fields, nothing is written.</p>
 <p>To reuse settings across devices, start with defaults, override them for one
 connection, then read back the settings you asked the device to apply:</p>
 <pre><code class="language-crystal">defaults <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(
@@ -373,8 +434,12 @@ on both sides.</p>
 the current device settings, read a snapshot explicitly:</p>
 <pre><code class="language-crystal">values <span class="o">=</span> port.read_config.to_named_tuple
 pp values</code></pre>
-<p>For lookup by a runtime symbol, use <code>settings.to_h</code>. This independent hash
+<p>You can compare these values or pass them to <code>port.update_config(**values)</code>.
+For lookup by a runtime symbol, use <code>settings.to_h</code>. This independent hash
 includes every field. Use <code>settings.to_h.compact</code> to omit unspecified fields.</p>
+<p>When all settings are unspecified,
+<code>settings.empty?</code> is true. Both <code>apply_config</code> and <code>update_config</code> still
+validate the connection but skip the native write.</p>
 <p>Use <code>settings.clear</code> to unset every field and reuse the same configuration.
 It returns <code>settings</code> and does not change the device.</p>
 <p>To change a copy, use <code>fast = defaults.with(baud_rate: 115200, parity: nil)</code>.
@@ -387,6 +452,16 @@ block sees the new baud rate and <code>defaults</code> stays unchanged:</p>
   settings.flow_control <span class="o">=</span> <span class="n">:none</span>
   settings.rts <span class="o">=</span> <span class="n">:on</span>
 <span class="k">end</span></code></pre>
+<p>A typed proc can reuse the same edits on a copy, a device snapshot, or a
+partial update. Choose one operation depending on what should change:</p>
+<pre><code class="language-crystal">configure_lines <span class="o">=</span> <span class="o">-&gt;</span>(settings : <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>) <span class="k">do</span>
+  settings.parity <span class="o">=</span> <span class="n">:even</span>
+  settings.stop_bits <span class="o">=</span> <span class="n">1</span>
+<span class="k">end</span>
+
+variant <span class="o">=</span> defaults.<span class="k">with</span>(baud_rate: <span class="n">115200</span>, <span class="o">&amp;</span>configure_lines)
+port.configure(baud_rate: <span class="n">115200</span>, <span class="o">&amp;</span>configure_lines)
+port.update_config(<span class="o">&amp;</span>configure_lines)</code></pre>
 <p>Use <code>defaults.merge(overrides)</code> to build an independent configuration or
 <code>defaults.merge!(overrides)</code> to update and return <code>defaults</code> in place.
 Both methods also accept typed keywords directly, without allocating an
@@ -423,12 +498,69 @@ from the configuration; it does not reset that setting on the device.</p>
 | <code>config.with</code> | Independent copy | Edited copy | Copied | Cleared in copy |
 | <code>config.merge</code> | Independent copy | Merged copy | Copied | Ignored |
 | <code>config.merge!</code> | Receiver | Receiver | Preserved | Ignored |
-| <code>merge</code> / <code>merge!</code> resolver | Conflicting field | Replacement value | Block not called | Returning <code>nil</code> clears the field |</p>
+| <code>merge</code> / <code>merge!</code> resolver | Conflicting field | Replacement value | Block not called | Returning <code>nil</code> clears the field |
+| <code>port.configure</code> | Device via snapshot | <code>nil</code> | Preserved | Ignored |
+| <code>port.update_config</code> | Specified device settings | <code>nil</code> | Not written | Ignored |
+| <code>port.with_config</code> | Device for the block | Block result | Preserved | Ignored |</p>
 <p>Except for the resolver row, the last two columns describe keyword inputs before any block edits.
 A flow-control preset can change multiple handshake fields together.
 Both configuration and direct setters reject negative
 values, undefined enum members and explicit <code>Invalid</code> sentinels. Device-specific
 constraints are checked when the settings are applied.</p>
+<p>For a flow-control preset, use <code>port.flow_control = :none</code> or
+<code>port.configure { |config| config.flow_control = :none }</code>. Switching away
+from hardware handshaking depends on the existing RTS and DTR settings.
+A partial update with <code>flow_control = :none</code> can leave those lines unchanged.
+Use individual line setters in a partial update when you know the desired
+state of each line. Read <code>rts</code>, <code>cts</code>, <code>dtr</code>, <code>dsr</code> and <code>xon_xoff</code> individually
+to inspect the active flow control settings.</p>
+<p>The <code>configure</code> and <code>update_config</code> blocks require an open port and skip
+applying changes if the block raises. Closing or reopening the port during
+a block raises
+<code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> when the block completes. A native failure can
+leave some settings applied. Read a fresh snapshot before deciding how to
+recover.</p>
+<h3><a id="temporary-settings" class="anchor" href="#temporary-settings">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Temporary settings</h3>
+<p>Use <code>with_config</code> to change settings for one operation. It accepts the same
+keywords as <code>configure</code>, yields the open port and returns the block result:</p>
+<pre><code class="language-crystal">rate <span class="o">=</span> port.with_config(baud_rate: <span class="n">9600</span>, parity: <span class="n">:even</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
+  connection.read_config.baud_rate
+<span class="k">end</span></code></pre>
+<p>Each scope reads one snapshot. Nested scopes restore the enclosing settings.
+Without overrides, <code>with_config</code> skips the initial write but still reapplies
+a nonempty snapshot once on exit, even if the block made no changes. This
+also restores changes made by direct setters such as <code>port.baud_rate = 9600</code>.
+Serialize access throughout the scope: restoration can overwrite other
+changes to that connection.</p>
+<p>Restoration is best effort, not a transaction. The port attempts to reapply
+known settings on exit, even if the initial write partially failed. It cannot
+restore unspecified fields or a connection that was closed or replaced.
+For example, if the original parity was <code>nil</code>, temporary <code>:even</code> parity can
+remain in effect after the block. A restoration failure propagates after a
+successful operation.</p>
+<h3><a id="scoped-operations" class="anchor" href="#scoped-operations">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Scoped operations</h3>
+<p>These methods yield the resource and return the block result. Cleanup runs
+on normal return, early exit or exception, from the innermost scope out.</p>
+<p>| Block form | Yields | Cleanup |
+| --- | --- | --- |
+| <code>Port.open</code> or <code>port.open</code> | Open port | Close the connection opened by the block form |
+| <code>port.with_config</code> | Same port | Reapply the original snapshot |
+| <code>port.with_break</code> | Same port | Release the break |</p>
+<p>For example, this releases the break before restoring the baud rate, then
+closes the port:</p>
+<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(<span class="s">&quot;/dev/ttyUSB0&quot;</span>) <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
+  port.with_config(baud_rate: <span class="n">9600</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
+    connection.with_break { sleep <span class="n">100</span>.milliseconds }
+  <span class="k">end</span>
+<span class="k">end</span></code></pre>
 <p>Port cleanup never acts on a replacement connection. If a port block raises
 and cleanup also fails, the block exception takes precedence and the cleanup
 failure is logged.</p>
