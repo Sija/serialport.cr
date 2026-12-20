@@ -12,26 +12,6 @@ module SerialPort
     end
 
     {% if flag?(:unix) %}
-      private lib LibPoll
-        {% if flag?(:linux) && !flag?(:android) %}
-          alias Count = LibC::ULong
-        {% else %}
-          alias Count = LibC::UInt
-        {% end %}
-
-        struct Descriptor
-          fd : LibC::Int
-          events : LibC::Short
-          revents : LibC::Short
-        end
-
-        POLLIN  = 0x01_i16
-        POLLOUT = 0x04_i16
-        POLLERR = 0x08_i16
-
-        fun poll(fds : Descriptor*, count : Count, timeout : LibC::Int) : LibC::Int
-      end
-
       private def self.wait_finite(set : LibSerialPort::EventSet, timeout : Time::Span) : Nil
         handles = set.handles.as(LibC::Int*)
         descriptors = Slice(LibPoll::Descriptor).new(set.count.to_i) do |i|
