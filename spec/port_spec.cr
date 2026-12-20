@@ -1,5 +1,96 @@
 require "./spec_helper"
 
+describe SerialPort::Timeout do
+  it "accepts the published timeout limits but not one nanosecond more" do
+    transfer = SerialPort::MAX_TRANSFER_TIMEOUT
+    readiness = SerialPort::MAX_READINESS_TIMEOUT
+    transfer.should eq(UInt32::MAX.milliseconds)
+    {% if flag?(:win32) %}
+      readiness.should eq(transfer - 1.millisecond)
+    {% else %}
+      readiness.should eq(transfer)
+    {% end %}
+    SerialPort::Timeout.transfer_ms(transfer).should eq(UInt32::MAX)
+    SerialPort::Timeout.readiness_ms(readiness).milliseconds.should eq(readiness)
+    expect_raises(ArgumentError) { SerialPort::Timeout.transfer_ms(transfer + 1.nanosecond) }
+    expect_raises(ArgumentError) { SerialPort::Timeout.readiness_ms(readiness + 1.nanosecond) }
+  end
+
+  it "validates timeouts before skipping empty transfers on a closed port" do
+    port = TestPort.new
+    {Time::Span::ZERO, -1.nanosecond, UInt32::MAX.milliseconds + 1.nanosecond}.each do |timeout|
+      {% for method in %w[read_up_to read_some] %}
+        expect_raises(ArgumentError) { port.{{ method.id }}(0, timeout) }
+        expect_raises(ArgumentError) { port.{{ method.id }}(Bytes.empty, timeout) }
+      {% end %}
+      {% for method in %w[write_up_to] %}
+        expect_raises(ArgumentError) { port.{{ method.id }}("", timeout) }
+        expect_raises(ArgumentError) { port.{{ method.id }}(Bytes.empty, timeout) }
+      {% end %}
+    end
+  end
+
+  it "rejects waits that round up to the Windows infinite sentinel" do
+    max = UInt32::MAX.milliseconds
+    SerialPort::Timeout.readiness_ms(nil).should eq(0_u32)
+    SerialPort::Timeout.readiness_ms(max - 1.millisecond).should eq(UInt32::MAX - 1)
+    {% if flag?(:win32) %}
+      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_ms(max - 1.nanosecond) }
+      expect_raises(ArgumentError) { SerialPort::Timeout.readiness_ms(max) }
+    {% else %}
+      SerialPort::Timeout.readiness_ms(max).should eq(UInt32::MAX)
+    {% end %}
+    SerialPort::Timeout.transfer_ms(max).should eq(UInt32::MAX)
+  end
+
+  it "applies the Windows read-next limit after rounding for both overloads" do
+    port = TestPort.new
+    max = UInt32::MAX.milliseconds
+    port.read_some(0, max - 1.millisecond).should be_empty
+    port.read_some(Bytes.empty, nil).should eq(0)
+    [max - 1.nanosecond, max].each do |timeout|
+      {% if flag?(:win32) %}
+        expect_raises(ArgumentError) { port.read_some(0, timeout) }
+        expect_raises(ArgumentError) { port.read_some(Bytes.empty, timeout) }
+      {% else %}
+        port.read_some(0, timeout).should be_empty
+        port.read_some(Bytes.empty, timeout).should eq(0)
+      {% end %}
+      port.read_up_to(0, timeout).should be_empty
+      port.write_up_to("", timeout).should eq(0)
+    end
+  end
+
+  it "reserves nil for infinite waits and rounds fractional milliseconds up" do
+    SerialPort::Timeout.transfer_ms(nil).should eq(0_u32)
+    SerialPort::Timeout.transfer_ms(1.nanosecond).should eq(1_u32)
+    SerialPort::Timeout.transfer_ms(1.second + 1.nanosecond).should eq(1001_u32)
+    SerialPort::Timeout.transfer_ms(UInt32::MAX.milliseconds).should eq(UInt32::MAX)
+    expect_raises(ArgumentError) { SerialPort::Timeout.transfer_ms(-1.nanosecond) }
+    expect_raises(ArgumentError) { SerialPort::Timeout.transfer_ms(UInt32::MAX.milliseconds + 1.nanosecond) }
+  end
+
+  it "rounds exactly at nanosecond boundaries throughout the native range" do
+    {1_u32, 999_u32, 1000_u32, 1001_u32, UInt32::MAX - 1, UInt32::MAX}.each do |millis|
+      exact = millis.milliseconds
+      SerialPort::Timeout.transfer_ms(exact - 1.nanosecond).should eq(millis)
+      SerialPort::Timeout.transfer_ms(exact).should eq(millis)
+      if millis < UInt32::MAX
+        SerialPort::Timeout.transfer_ms(exact + 1.nanosecond).should eq(millis + 1)
+      end
+    end
+  end
+
+  it "rejects extreme spans without overflowing native milliseconds" do
+    expect_raises(ArgumentError, "Timeout exceeds UInt32 milliseconds") do
+      SerialPort::Timeout.transfer_ms(Time::Span::MAX)
+    end
+    expect_raises(ArgumentError, "Negative timeout") do
+      SerialPort::Timeout.transfer_ms(Time::Span::MIN)
+    end
+  end
+end
+
 {% if flag?(:darwin) %}
   @[Link("util")]
   lib LibPTY
@@ -80,9 +171,16 @@ require "./spec_helper"
 describe SerialPort::Port do
   it "rejects operations requiring an open port before native calls" do
     port = TestPort.new
-    {% for method in %w[read_config handle signals start_break end_break] %}
+    expect_raises(SerialPort::ClosedError) { port.discard(:both) }
+    expect_raises(SerialPort::ClosedError) { port.write_up_to("hello") }
+    {% for method in %w[read_up_to read_some read_nonblock] %}
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(Bytes.new(1)) }
+    {% end %}
+    {% for method in %w[read_config handle signals start_break end_break drain bytes_available bytes_to_write] %}
       expect_raises(SerialPort::ClosedError) { port.{{ method.id }} }
     {% end %}
+    expect_raises(SerialPort::ClosedError) { port.write_nonblock("hello") }
+    expect_raises(SerialPort::ClosedError) { port.read_some(1, timeout: 2.minutes) }
     expect_raises(SerialPort::ClosedError) { port.baud_rate = 115200 }
     expect_raises(SerialPort::ClosedError) { port.data_bits = 8 }
     expect_raises(SerialPort::ClosedError) { port.stop_bits = 1 }
@@ -106,13 +204,50 @@ describe SerialPort::Port do
     port = TestPort.new
     expect_raises(ArgumentError) { port.open(:none) }
     expect_raises(ArgumentError) { port.open(SerialPort::Mode.new(5)) }
+    expect_raises(ArgumentError) { port.discard(:none) }
+    expect_raises(ArgumentError) { port.discard(SerialPort::Buffer.new(5)) }
   end
 
   it "accepts combined flags but rejects masks containing unknown bits" do
     port = TestPort.new
     port.open(SerialPort::Mode::Read | SerialPort::Mode::Write).should be_true
     port.close
+    expect_raises(SerialPort::ClosedError) { port.discard(SerialPort::Buffer::Input | SerialPort::Buffer::Output) }
+    expect_raises(ArgumentError) { port.discard(SerialPort::Buffer.new(-1)) }
     expect_raises(ArgumentError) { port.open(SerialPort::Mode.new(-1)) }
+  end
+
+  it "skips empty transfers but still checks configuration access on a closed port" do
+    port = TestPort.new
+    {% for method in %w[read_up_to read_nonblock read_available] %}
+      port.{{ method.id }}(0).should be_empty
+      port.{{ method.id }}(Bytes.empty).should eq(0)
+    {% end %}
+    port.write_up_to("").should eq(0)
+    expect_raises(SerialPort::ClosedError) { port.apply_config(SerialPort::Port::Config.new) }
+    expect_raises(SerialPort::ClosedError) { port.update_config }
+    expect_raises(SerialPort::ClosedError) { port.configure }
+  end
+
+  it "accepts empty buffers and rejects read-only destinations for every read" do
+    port = TestPort.new
+    {% for method in %w[read_up_to read_some read_nonblock] %}
+      port.{{ method.id }}(0).should be_empty
+      port.{{ method.id }}(Bytes.empty).should eq(0)
+      port.{{ method.id }}("".to_slice).should eq(0)
+      expect_raises(ArgumentError) { port.{{ method.id }}(-1) }
+      expect_raises(ArgumentError) { port.{{ method.id }}("abc".to_slice) }
+    {% end %}
+    [nil, 1.nanosecond, 65535.milliseconds, 65536.milliseconds, 2.minutes].each do |timeout|
+      port.read_some(0, timeout).should be_empty
+    end
+    port.write_up_to("", timeout: 2.minutes).should eq(0)
+    port.write_nonblock(Bytes.empty).should eq(0)
+    {% for method in %w[read_up_to read_some] %}
+      expect_raises(ArgumentError, "Negative timeout") { port.{{ method.id }}(count: -1, timeout: -1.nanosecond) }
+      expect_raises(ArgumentError, "Negative timeout") { port.{{ method.id }}(buffer: Bytes.empty, timeout: -1.nanosecond) }
+    {% end %}
+    expect_raises(ArgumentError) { port.write_up_to("", -1.nanosecond) }
   end
 
   it "formats port state without consulting a native descriptor" do

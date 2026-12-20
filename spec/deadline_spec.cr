@@ -180,5 +180,8 @@ describe SerialPort::Deadline do
     expect_raises(ArgumentError, "Deadline limit must be positive") do
       deadline.remaining(max: Time::Span::ZERO)
     end
+    expect_raises(IO::TimeoutError) do
+      TestPort.new.read_up_to(0, timeout: deadline.remaining)
+    end
   end
 end

@@ -1,56 +1,213 @@
+{% if flag?(:unix) %}
+  require "c/sys/select"
+{% end %}
+
 module SerialPort
   class Port
-    def blocking_read(count : Int32, timeout_ms : Int32 = 0) : Bytes
-      data = Pointer(UInt8).malloc(count)
-      bytes = LibSerialPort.blocking_read(self, data.as(Void*), LibC::SizeT.new(count), timeout_ms.to_u32)
-      SerialPort.check!(bytes)
-      data.to_slice(bytes)
+    private def perform_read(count : Int32, *, blocking : Bool, & : Bytes -> Int32) : Bytes
+      raise ::ArgumentError.new("Negative byte count") if count.negative?
+      return Bytes.empty if count.zero?
+      check_open!
+      check_selectable_handle! if blocking
+      buffer = Bytes.new(count)
+      buffer[0, SerialPort.check!(yield buffer)]
     end
 
-    def blocking_read_next(count : Int32, timeout_ms : Int32 = 0) : Bytes
-      data = Pointer(UInt8).malloc(count)
-      bytes = LibSerialPort.blocking_read_next(self, data.as(Void*), LibC::SizeT.new(count), timeout_ms.to_u32)
-      SerialPort.check!(bytes)
-      data.to_slice(bytes)
+    private def perform_read(buffer : Bytes, *, blocking : Bool, & : Bytes -> Int32) : Int32
+      return 0 if buffer.empty?
+      check_writable_buffer!(buffer)
+      check_open!
+      check_selectable_handle! if blocking
+      SerialPort.check!(yield buffer)
     end
 
-    def nonblocking_read(count : Int32) : Bytes
-      data = Pointer(UInt8).malloc(count)
-      bytes = LibSerialPort.nonblocking_read(self, data.as(Void*), LibC::SizeT.new(count))
-      SerialPort.check!(bytes)
-      data.to_slice(bytes)
+    # libserialport's POSIX blocking transfers use FD_SET without checking
+    # whether the descriptor fits the platform's fd_set bitmap.
+    private def check_selectable_handle! : Nil
+      {% if flag?(:unix) %}
+        fd = open_handle
+        unless 0 <= fd < sizeof(LibC::FdSet) * 8
+          raise UnsupportedOperationError.new("File descriptor #{fd} is outside FD_SETSIZE; use nonblocking I/O")
+        end
+      {% end %}
     end
 
-    def blocking_write(data : String | Bytes, timeout_ms : Int32 = 0) : Int32
-      bytes = LibSerialPort.blocking_write(self, data.to_unsafe.as(Void*), LibC::SizeT.new(data.bytesize), timeout_ms.to_u32)
-      SerialPort.check!(bytes)
-      bytes
+    private def checked_byte_count(count : Int) : Int32
+      checked_byte_count(count) { }
     end
 
-    def nonblocking_write(data : String | Bytes) : Int32
-      bytes = LibSerialPort.nonblocking_write(self, data.to_unsafe.as(Void*), LibC::SizeT.new(data.bytesize))
-      SerialPort.check!(bytes)
-      bytes
+    # Validate the timeout before a count error only when delegation is impossible.
+    # Valid counts reach the Int32 overload, which checks the timeout itself.
+    private def checked_byte_count(count : Int, &) : Int32
+      return count.to_i32 if !count.negative? && count <= Int32::MAX
+      yield
+      raise ::ArgumentError.new("Negative byte count") if count.negative?
+      raise ::ArgumentError.new("Byte count exceeds Int32")
     end
 
-    def input_waiting : Int32
-      bytes = LibSerialPort.input_waiting(self)
-      SerialPort.check!(bytes)
-      bytes
+    private def check_writable_buffer!(buffer : Bytes) : Nil
+      raise ::ArgumentError.new("Read-only buffer") if buffer.read_only?
     end
 
-    def output_waiting : Int32
-      bytes = LibSerialPort.output_waiting(self)
-      SerialPort.check!(bytes)
-      bytes
+    private def perform_write(data : String | Bytes, & : UInt8*, LibC::SizeT -> Int32) : Int32
+      return 0 if data.empty?
+      check_open!
+      SerialPort.check!(yield data.to_unsafe, LibC::SizeT.new(data.bytesize))
     end
 
-    def flush(buffers : Symbol = :BOTH) : Nil
-      buffers = LibSerialPort::Buffer.parse(buffers.to_s)
+    {% for arg, type in {count: Int32, buffer: Bytes} %}
+      {% result = type == Int32 ? Bytes : Int32 %}
+
+      # Waits for the full request, unlike `read_some`. On timeout returns
+      # the partial result.
+      # Returns the bytes read, or their count when given a writable buffer.
+      def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
+        ms = Timeout.transfer_ms(timeout)
+        perform_read({{ arg.id }}, blocking: true) do |dest|
+          LibSerialPort.blocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+        end
+      end
+
+      # Returns as soon as at least one byte is available, without waiting
+      # for the full request. On timeout returns an empty slice or zero.
+      # Returns the bytes read, or their count when given a writable buffer.
+      def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
+        ms = Timeout.readiness_ms(timeout)
+        perform_read({{ arg.id }}, blocking: true) do |dest|
+          LibSerialPort.blocking_read_next(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+        end
+      end
+
+      # Reads available bytes immediately, returning an empty slice or zero
+      # when nothing is ready. A writable buffer receives the bytes in place.
+      def read_nonblock({{ arg.id }} : {{ type }}) : {{ result }}
+        perform_read({{ arg.id }}, blocking: false) do |dest|
+          LibSerialPort.nonblocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size))
+        end
+      end
+    {% end %}
+
+    # Like the Int32 overload, accepting any integer count representable as a
+    # nonnegative Int32. Invalid timeouts take precedence over invalid counts.
+    def read_up_to(count : Int, timeout : Time::Span? = nil) : Bytes
+      count = checked_byte_count(count) { Timeout.validate!(timeout) }
+      read_up_to(count, timeout)
+    end
+
+    # Like the Int32 overload, accepting any integer count representable as a
+    # nonnegative Int32.
+    def read_some(count : Int, timeout : Time::Span? = nil) : Bytes
+      count = checked_byte_count(count) { Timeout.validate!(timeout, readiness: true) }
+      read_some(count, timeout)
+    end
+
+    # Like the Int32 overload, accepting any integer count representable as a
+    # nonnegative Int32.
+    def read_nonblock(count : Int) : Bytes
+      read_nonblock(checked_byte_count(count))
+    end
+
+    {% for method in [:read_up_to, :read_some, :read_nonblock, :read_available] %}
+      {% timed = method == :read_up_to || method == :read_some %}
+      # Reads into *buffer* and yields the received prefix only when nonempty.
+      # The slice aliases the caller's buffer; duplicate it before reusing the
+      # buffer if the received bytes must be retained. Returns the byte count.
+      def {{ method.id }}(buffer : Bytes, {% if timed %}timeout : Time::Span? = nil, {% end %}& : Bytes ->) : Int32
+        count = {{ method.id }}(buffer{% if timed %}, timeout{% end %})
+        yield buffer[0, count] if count.positive?
+        count
+      end
+    {% end %}
+
+    # Blocks until all bytes are accepted or the timeout expires. Returns the accepted count.
+    def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
+      ms = Timeout.transfer_ms(timeout)
+      perform_write(data) do |ptr, size|
+        check_selectable_handle!
+        LibSerialPort.blocking_write(self, ptr, size, ms)
+      end
+    end
+
+    # Returns the number of bytes accepted without waiting for space.
+    def write_nonblock(data : String | Bytes) : Int32
+      perform_write(data) do |ptr, size|
+        result = native_nonblocking_write(ptr, size)
+        {% if flag?(:unix) %}
+          # Before 0.1.2 a full output buffer was reported as SP_ERR_FAIL.
+          return 0 if result == ReturnCode::ErrFail.value && Errno.value == Errno::EAGAIN
+        {% end %}
+        result
+      end
+    end
+
+    private def native_nonblocking_write(ptr, size)
+      LibSerialPort.nonblocking_write(self, ptr, size)
+    end
+
+    # Reads currently queued input without waiting for more bytes. The queue
+    # size is a snapshot; the result may contain fewer bytes. Pass *max* to
+    # limit the allocation, or zero to return an empty slice without I/O.
+    def read_available(max : Int32? = nil) : Bytes
+      if max
+        raise ::ArgumentError.new("Negative byte limit") if max.negative?
+        return Bytes.empty if max.zero?
+      end
+
+      count = available_read_size(max)
+      return Bytes.empty if count.zero?
+      read_nonblock(count)
+    end
+
+    # Like the Int32 overload, accepting any integer limit representable as a
+    # nonnegative Int32.
+    def read_available(max : Int) : Bytes
+      read_available(checked_byte_limit(max))
+    end
+
+    # Reads currently queued input into a writable *buffer* without waiting.
+    # Reads at most the observed queue size or buffer capacity, whichever is
+    # smaller, and returns the actual number of bytes read. An empty buffer skips I/O.
+    def read_available(buffer : Bytes) : Int32
+      return 0 if buffer.empty?
+      check_writable_buffer!(buffer)
+      count = available_read_size(buffer.size)
+      return 0 if count.zero?
+      read_nonblock(buffer[0, count])
+    end
+
+    private def available_read_size(max : Int32?) : Int32
+      available = bytes_available
+      max ? Math.min(available, max) : available
+    end
+
+    private def checked_byte_limit(limit : Int) : Int32
+      raise ::ArgumentError.new("Negative byte limit") if limit.negative?
+      raise ::ArgumentError.new("Byte limit exceeds Int32") if limit > Int32::MAX
+      limit.to_i32
+    end
+
+    # Number of bytes queued for reading.
+    def bytes_available : Int32
+      check_open!
+      SerialPort.check! LibSerialPort.input_waiting(self)
+    end
+
+    # Number of bytes queued for transmission.
+    def bytes_to_write : Int32
+      check_open!
+      SerialPort.check! LibSerialPort.output_waiting(self)
+    end
+
+    # Discards queued data in the selected buffers without transmitting it.
+    def discard(buffers : Buffer) : Nil
+      SerialPort.validate_flags!(buffers, "Invalid buffer selection")
+      check_open!
       SerialPort.check! LibSerialPort.flush(self, buffers)
     end
 
+    # Blocks until queued output has been transmitted, without a timeout.
     def drain : Nil
+      check_open!
       SerialPort.check! LibSerialPort.drain(self)
     end
   end
