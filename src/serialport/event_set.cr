@@ -223,13 +223,13 @@ module SerialPort
     def close : Nil
       return if closed?
       {% if flag?(:unix) %}
-        @descriptors.clear
+        @descriptors = [] of LibPoll::Descriptor
         @closed = true
       {% else %}
         LibSerialPort.free_event_set(@ptr)
         @ptr = Pointer(LibSerialPort::EventSet).null
       {% end %}
-      @registrations.clear
+      @registrations = [] of Registration
     end
 
     # Reports the registration count and closed state without accessing ports.
@@ -242,10 +242,12 @@ module SerialPort
       inspect(io)
     end
 
-    # :nodoc:
-    def finalize
-      close
-    end
+    {% unless flag?(:unix) %}
+      # :nodoc:
+      def finalize
+        close
+      end
+    {% end %}
 
     # Registers an open port for one or more events. Combine flags in one
     # registration per port. Events must match the port's access mode.

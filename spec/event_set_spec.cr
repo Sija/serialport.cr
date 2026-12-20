@@ -52,6 +52,12 @@ private class ValidationCountingPort < TestPort
 end
 
 describe SerialPort::EventSet do
+  it "requires a finalizer only where it owns a native allocation" do
+    set = SerialPort::EventSet.new
+    set.responds_to?(:finalize).should eq({{ !flag?(:unix) }})
+    set.close
+  end
+
   it "returns the scoped subclass and honors early block exits" do
     set = RegistrationSet.open { |events| events }
     set.should be_a(RegistrationSet)
@@ -970,6 +976,16 @@ describe SerialPort::EventSet do
 end
 
 {% if flag?(:unix) %}
+  private class StorageEventSet < SerialPort::EventSet
+    def descriptor_storage
+      @descriptors
+    end
+
+    def registration_storage
+      @registrations
+    end
+  end
+
   # Supply pipe descriptors through the same borrowed-handle path as real ports.
   private class PipeEventPort < TestPort
     getter handle_queries = 0
@@ -986,6 +1002,20 @@ end
   end
 
   describe SerialPort::EventSet do
+    it "discards descriptor and registration arrays when closing" do
+      IO.pipe do |reader, _|
+        port = PipeEventPort.new(reader.fd).tap(&.open(:read))
+        set = StorageEventSet.new.add(port, :rx_ready)
+        descriptors = set.descriptor_storage
+        registrations = set.registration_storage
+        set.close
+        set.descriptor_storage.same?(descriptors).should be_false
+        set.registration_storage.same?(registrations).should be_false
+        set.empty?.should be_true
+        port.close
+      end
+    end
+
     it "reports invalid registrations even when another descriptor is ready" do
       IO.pipe do |_, writer|
         port = PipeEventPort.new(writer.fd).tap(&.open(:write))
