@@ -87,6 +87,15 @@ private class TemporaryConfigPort < TestPort
   end
 end
 
+private class AuditedConfigPort < TemporaryConfigPort
+  getter history = [] of SerialPort::Port::Config
+
+  def apply_config(config : SerialPort::Port::Config) : Nil
+    @history << config
+    super
+  end
+end
+
 private class FinalizedSnapshotPort < TemporaryConfigPort
   def read_config : SerialPort::Port::Config
     super.tap(&.finalize)
@@ -222,6 +231,18 @@ describe SerialPort::Port, "#configure" do
 end
 
 describe SerialPort::Port, "#with_config" do
+  it "does not pass short-lived internal settings to public apply_config overrides" do
+    port = AuditedConfigPort.new
+    port.open
+    port.with_config(baud_rate: 4800) { port.current.baud_rate.should eq(4800) }
+    port.current.baud_rate.should eq(9600)
+    port.history.should be_empty
+
+    settings = SerialPort::Port::Config.new(baud_rate: 19200)
+    port.apply_config(settings)
+    port.history.last.should be(settings)
+  end
+
   it "releases the internal temporary copy without releasing the original snapshot" do
     port = TemporaryConfigPort.new
     port.open

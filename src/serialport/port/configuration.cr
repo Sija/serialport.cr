@@ -32,6 +32,12 @@ module SerialPort
 
     # Applies the specified settings to the open port. An empty config skips the write.
     def apply_config(config : Config) : Nil
+      apply_settings(config)
+    end
+
+    # Internal snapshots are borrowed only for this call. Do not pass them
+    # through a public override which could retain them after release.
+    private def apply_settings(config : Config) : Nil
       check_config_write!
       empty = on_same_connection("checking configuration settings") { config.empty? }
       write_config(config) unless empty
@@ -139,10 +145,11 @@ module SerialPort
       temporary = original.temporary_copy?(settings, flow_control)
 
       # Applying can fail after modifying the device, so include it in the scope.
-      with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
+      with_connection_cleanup(generation, "restore configuration on", -> { apply_settings(original) }) do
         if temporary
           begin
-            apply_edited_config(temporary, generation)
+            check_connection!(generation, "editing configuration")
+            apply_settings(temporary)
           ensure
             # The temporary copy never escapes to the application block.
             temporary.release_config
