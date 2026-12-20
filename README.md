@@ -76,6 +76,7 @@ end
 | Allow an exact transfer to time out without progress | `read_fully?`, `write_fully?` |
 | Accept a partial write | `write_up_to`, `write_nonblock` |
 | Wait for transmission or discard queued bytes | `drain`, `discard` |
+| Wait on one port or several | `Port#wait`, `EventSet` |
 
 ### Opening and discovering ports
 
@@ -99,7 +100,9 @@ the current access mode, not readiness, and is `nil` when closed.
 
 With libserialport 0.1.2, POSIX opens request exclusive access where
 supported. Reuse an open connection rather than opening the same device
-twice. On 0.1.2, failed lock attempts can leak descriptors.
+twice. On unpatched 0.1.2, failed lock attempts can leak descriptors.
+For applications that retry opens, apply the [failed-open patch](patches/0.1.2-failed-open.patch)
+with `git apply` in the 0.1.2 source tree before building the library.
 The wrapper cannot safely close an unowned handle after a failed open.
 
 When the OS reports a baud rate of zero at open, 0.1.2 substitutes 9600.
@@ -389,6 +392,11 @@ Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
 constraints are checked when the settings are applied.
 
+For POSIX RTS/CTS, apply the [handshake patch](patches/termiox-handshake.patch)
+to libserialport 0.1.1 or 0.1.2. Both versions can otherwise report success
+without changing the terminal's hardware flow control. The patch also preserves
+omitted RTS/CTS and DTR/DSR settings on Linux builds with `termiox`. Without
+`termiox`, enable or disable RTS and CTS flow control together.
 
 For a flow-control preset, use `port.flow_control = :none` or
 `port.configure { |config| config.flow_control = :none }`. Switching away
@@ -448,6 +456,7 @@ on normal return, early exit or exception, from the innermost scope out.
 | `Port.open` or `port.open` | Open port | Close the connection opened by the block form |
 | `port.with_config` | Same port | Reapply the original snapshot |
 | `port.with_break` | Same port | Release the break |
+| `EventSet.open` | New event set | Close the set, not its ports |
 
 For example, this releases the break before restoring the baud rate, then
 closes the port:
@@ -519,6 +528,14 @@ timeout these methods wait indefinitely and raise
 `SerialPort::IncompleteTransferError` on a short transfer. Native errors
 always propagate. A successful write means acceptance, not transmission.
 
+On POSIX, stock libserialport can spin after a disconnect, even in a loop
+that calls `wait` before `read_nonblock`. With the disconnected-read patch,
+blocking and nonblocking reads raise `SerialPort::OSError` (`EIO`) on a
+confirmed hangup with no progress. If a blocking read already received
+bytes, the native call returns that prefix without reporting why it
+stopped. A short exact read therefore raises `TransferTimeoutError` with
+a timeout or `IncompleteTransferError` without one.
+
 ```crystal
 format = IO::ByteFormat::LittleEndian
 unless port.write_bytes?(42_u16, format, timeout: 100.milliseconds)
@@ -531,7 +548,20 @@ then reads at most that many bytes without waiting, capped at 4096 bytes.
 Omit `max` to use the full queue size. The result can be shorter, including
 an empty slice. A zero limit skips I/O; a negative limit is invalid.
 An empty queue skips the read, so `read_available` cannot reliably detect
-a disconnect. Use `read_nonblock` with a nonempty buffer.
+a disconnect. Use `read_nonblock` with a nonempty buffer after a wait.
+
+On Windows, use patched 0.1.2 for accurate transfer counts, including
+when the driver completes a short read or write immediately. Stock
+nonblocking reads can return while the driver still has access to the
+destination buffer. The patch requests only immediately available data
+and waits for the driver to finish using the buffer before returning.
+
+If restarting the Windows receive wait fails after a read transfers data,
+patched 0.1.2 returns the bytes first. The next nonempty read, input queue
+check (`bytes_available` or `read_available`), or input discard (`:input` or
+`:both`) reports the original OS error once, before changing the queue.
+If no bytes were read, the error is immediate. Reopening the port clears
+any deferred error.
 
 Buffer-oriented reads accept a byte count and return `Bytes`, or fill a
 writable `Bytes` buffer and return the number of bytes read.
@@ -561,7 +591,7 @@ finish and what happens if only part of the input arrives:
 | `read_fully?` | Full request or timeout | `nil` | Raises with progress |
 
 These read timeouts raise `SerialPort::TransferTimeoutError` where indicated.
-An expired `deadline.remaining` raises
+By contrast, an expired `deadline.remaining` raises
 `SerialPort::DeadlineExceededError` before the read starts.
 
 If the port might be busy or the device might not reply, use the optional
@@ -581,6 +611,17 @@ A full output buffer returns `0` from `write_nonblock` (`false` from
 `write_byte_nonblock`), including on POSIX with libserialport 0.1.1.
 Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
 inspect the input and output queue sizes.
+
+On Windows, stock libserialport 0.1.2 can wait indefinitely for an earlier
+asynchronous write even when the new write has a timeout. Patched 0.1.2
+counts that wait against the new write's timeout without cancelling the
+earlier write. If setup reduces the remaining timeout, the library adjusts
+the driver setting once. Driver latency can still delay completion.
+
+If an asynchronous write fails or completes short, the first operation
+that checks its completion reports the failure. This can be a nonempty
+write, `drain`, or a configuration change. Closing the port or discarding
+output intentionally discards the pending result instead.
 
 For exact transfers, `port.read_fully(16)` returns 16 bytes, while
 `port.read_fully(buffer)` and `port.write_fully(data)` return the full byte
@@ -616,6 +657,12 @@ choose a new timeout or use the time left before your original deadline.
 Call `port.drain` to wait for physical transmission. It has no timeout and
 does not confirm receipt. **`discard` drops queued data.** Explicitly select
 `port.discard(:input)`, `port.discard(:output)` or `port.discard(:both)`.
+On Windows with patched libserialport 0.1.2, discarding output cancels a
+pending write before clearing the queue. Closing cancels pending writes
+and receive waits.
+Both operations wait for the driver to release the affected buffers and
+can block. Call `drain` before closing if pending data must be transmitted.
+
 Zero-length transfers have no data to move, so they skip I/O and do not
 require an open port. Explicit timeouts are still validated first.
 Configuration changes always check that the connection is open and permits
@@ -636,14 +683,15 @@ passing `nil` waits indefinitely.
 Positive durations round up to whole milliseconds. Nonpositive durations and
 values above the operation's limit raise `ArgumentError`. Reads and writes that
 wait for a byte count accept up to `SerialPort::MAX_TRANSFER_TIMEOUT`
-(`UInt32::MAX.milliseconds`). For `read_some`, use
+(`UInt32::MAX.milliseconds`). For `read_some` and event waits, use
 `SerialPort::MAX_READINESS_TIMEOUT`, which is one millisecond shorter on
 Windows and identical elsewhere. For example, cap a long wait with
 `deadline.remaining(max: SerialPort::MAX_READINESS_TIMEOUT)`.
 
 On POSIX, blocking reads and writes require a descriptor below
 `FD_SETSIZE` because the native library uses `select`. Higher descriptors
-raise `SerialPort::UnsupportedOperationError`; use nonblocking I/O instead.
+raise `SerialPort::UnsupportedOperationError`; use event waits and
+nonblocking I/O instead.
 
 Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.
@@ -770,6 +818,88 @@ a hard real-time limit: timeouts round up to milliseconds and scheduling
 can delay completion. Rescue `IO::TimeoutError` to handle both deadline
 expiration and transfer timeouts.
 
+### Waiting for events
+
+Use `port.wait(:rx_ready, timeout: 1.second)` before `port.read_nonblock(buffer)`
+to avoid repeatedly polling an idle port. You can also wait for `:tx_ready` or
+combine flags with `SerialPort::Event.flags(RxReady, Error)`.
+The native wait blocks the calling thread and returns on either an event or
+a timeout. Always check the subsequent operation’s result. A `nil` timeout
+waits indefinitely. On Windows, receive and error events share a handle,
+so either event can wake a receive wait. Windows allows 64 wait handles
+per set. Each port uses one handle for receive and/or error and another
+for transmit if requested. Exceeding the limit raises `ArgumentError`
+without changing the set.
+
+On POSIX, `port.wait` and `events.wait` use `poll` and retry after signal
+interruptions. Indefinite waits keep waiting for an event. Finite waits
+use a monotonic deadline and round the remaining time up to the next
+millisecond. Both forms block the calling thread.
+
+For repeated waits, register one or more open ports once. The set retains
+each port until the set closes. Combine flags in one registration per port.
+
+```crystal
+SerialPort::EventSet.open(port, :rx_ready) do |events|
+  buffer = Bytes.new(1024)
+  10.times do
+    events.wait(100.milliseconds)
+    events.each_port(:rx_ready) do |device|
+      device.read_nonblock(buffer) { |bytes| STDOUT.write(bytes) }
+    end
+  end
+end
+```
+
+Use `EventSet.open` without arguments to start with an empty set.
+Chain registrations with `events.add(sensor, :rx_ready).add(controller, :rx_ready)`.
+Use `size`, `empty?`, `includes?(port)` and `events_for(port)` to inspect
+registrations, not readiness. Use `events.includes?(port, :rx_ready)` to check a
+specific flag. A combined mask matches only if all requested flags are
+registered. A closed set reports no registrations.
+`events[port]?` returns the registered mask or `nil`; `events[port]` raises
+`KeyError` if the port is absent. Use `events.fetch(port, :none)` for a
+default mask or `events.fetch(port, nil)` for the same result as `events[port]?`.
+Use `events.fetch(port, fallback: false)` for an arbitrary eager fallback.
+A positional `:none` becomes an event mask; `fallback: :none` stays a symbol.
+Use `events.fetch(port) { |missing| ... }` to compute a fallback only when the
+port is absent or the set is closed. Stale registrations raise
+`SerialPort::ClosedError` instead of using any fallback.
+
+Each registration query, including `size` and `empty?`, checks every registered
+connection (O(n)). Use `each_registration` to visit ports and masks together,
+or `each_port` for just the ports. Both visit registrations in insertion order.
+`each_port(:rx_ready)` selects ports **registered** for input, not necessarily
+ports with data ready. A combined filter requires all requested flags.
+Ports added inside the block are not visited until the next iteration.
+Closing the set stops iteration.
+
+For repeated queries, take a snapshot with `events.ports`,
+`events.ports(:rx_ready)` or `events.to_h`. The arrays and the identity-keyed
+hash of ports to masks retain the original port objects in registration order.
+Later changes to the set do not change these collections. The ports themselves
+can still close or reopen, so a snapshot is not a readiness or lifetime check.
+
+For iterator operations, use `events.ports.each` or `events.to_h.each`.
+These iterate over an array or hash built up front, not the live event set.
+For example, the iterator can outlive the set that supplied its registrations:
+
+```crystal
+registrations = SerialPort::EventSet.open do |events|
+  events.add(port, :rx_ready)
+  events.to_h.each
+end
+first_input = registrations.find { |_, mask| mask.rx_ready? }
+pp first_input
+```
+
+With multiple ports, check each one after the wait. Serialize access to
+the set and coordinate with every registered port. Close the set before
+closing any port. A closed or reopened port invalidates the registration
+even if the OS reuses its handle. The next query, add or wait closes the stale set
+and raises `SerialPort::ClosedError`. A native registration failure also
+closes the set. Sets cannot be duplicated.
+
 ### Ownership and concurrency
 
 Each port owns its native descriptor. `port.dup` creates an independent closed
@@ -791,16 +921,22 @@ ports and retired ports. Use `reopenable?` to identify a reusable closed port.
 When `retired?` is true, construct a fresh port
 to reconnect.
 
-Separate ports may be used concurrently. On POSIX a shared port permits one reader and one
-writer at the same time. On Windows, serialize reads and
+Separate ports may be used concurrently. On POSIX and with patched
+libserialport 0.1.2 on Windows, a shared port permits one reader and one
+writer at the same time. On stock Windows builds, serialize reads and
 writes because they update shared timeout settings without locking.
 The wrapper does no locking. Coordinate access across threads and fibers,
 including across yields in a block.
 
 - Reads include input queue checks and input-only discards. Writes include
   output queue checks, drain and output-only discards.
+- Register events with exclusive access. Only a pre-registered
+  `EventSet#wait` using RX-only or TX-only events qualifies as a read or
+  write respectively. Serialize `Port#wait` with other operations for
+  portability. On POSIX, `Port#wait` polls the borrowed descriptor directly.
+  On Windows, it registers events on each call.
 - Serialize all other operations with respect to both sides, including open,
-  close, configuration, signals and discarding both buffers.
+  close, configuration, signals, combined waits and discarding both buffers.
   Wait for active I/O to finish before closing. Use finite timeouts if a
   worker needs to stop on request.
 
@@ -814,7 +950,7 @@ Rescue `SerialPort::Failure` to handle port errors, short exact transfers
 and expired deadlines without catching unrelated I/O or argument errors.
 
 - Rescue `::ArgumentError` for invalid wrapper inputs such as a nonpositive
-  timeout, a read-only destination or an invalid buffer selection.
+  timeout, a read-only destination or an empty event mask.
 - Rescue `SerialPort::DeadlineExceededError` (an `IO::TimeoutError`) when the
   shared budget expires before the next operation. Its `duration` and `elapsed`
   are fixed at the time expiration was detected. It carries no transfer progress.
@@ -825,10 +961,10 @@ and expired deadlines without catching unrelated I/O or argument errors.
 - Rescue `SerialPort::Error` for port state and native errors, or a specific subclass:
   - `SerialPort::InvalidStateError` for a scoped open on an open port or
     conflicting break operations. Its subclasses include `ClosedError` for
-    unusable connections and `ConfigurationConflictError` for
+    unusable connections or event sets and `ConfigurationConflictError` for
     conflicting writes during snapshot editing.
   - `SerialPort::UnsupportedOperationError` for operations the wrapper
-    disallows, such as using a descriptor outside FD_SETSIZE for blocking I/O.
+    disallows, such as duplicating an event set.
   - `SerialPort::NativeError` for libserialport failures, including
     `SerialPort::InvalidArgumentError`. Inspect `return_code` for the native
     result and `os_error_code` on `SerialPort::OSError` for the OS error.
@@ -839,6 +975,10 @@ The `serialport` log source reports cleanup failures while another exception
 is in flight.
 
 Run `crystal spec` with Crystal 1.19.0 and the latest supported 1.x version.
+The loopback tests require a dedicated serial port with
+TX connected to RX. They change the port settings, discard queued data and write
+test bytes. To include them, run `SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec`.
+The macOS pseudo-terminal tests and Unix pipe event tests need no hardware.
 
 ## Contributing
 
