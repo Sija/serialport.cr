@@ -218,7 +218,7 @@ module SerialPort
         check_usable!
         incoming = other.to_named_tuple
         current = incoming if same?(other)
-        merged_copy(incoming, current: current) { |field, left, right| yield field, left, right }
+        resolved_copy(incoming, current: current) { |field, left, right| yield field, left, right }
       end
 
       # Resolves conflicts with non-nil keyword settings in an independent copy.
@@ -226,10 +226,10 @@ module SerialPort
       def_config_keywords :merge, self, scoped: true do |settings|
         check_usable!
         Config.validate_settings!(settings)
-        merged_copy(settings) { |field, left, right| yield field, left, right }
+        resolved_copy(settings) { |field, left, right| yield field, left, right }
       end
 
-      private def merged_copy(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
+      private def resolved_copy(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
         current ||= to_named_tuple
         return self.class.new(**current) if Config.empty_update?(incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
