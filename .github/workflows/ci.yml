@@ -85,6 +85,37 @@ jobs:
           crystal build spec/support/interrupt_poll.cr --link-flags="$RUNNER_TEMP/interrupt.o -pthread" -o "$RUNNER_TEMP/interrupt"
           "$RUNNER_TEMP/interrupt"
 
+      - name: Test native patches after the stock library specs
+        if: matrix.libserialport
+        working-directory: .native/libserialport
+        run: |
+          patches="$GITHUB_WORKSPACE/patches"
+          probes=(handshake disconnected_read)
+          if [[ "${{ matrix.libserialport }}" == 0.1.1 ]]; then
+            probes+=(monotonic_time)
+            git apply "$patches/posix-disconnected-read.patch" "$patches/termiox-handshake.patch" "$patches"/0.1.1/*.patch
+          else
+            git apply "$patches"/*.patch
+            probes+=(failed_open)
+          fi
+          make -j2
+          for probe in "${probes[@]}"; do
+            cc -I. -D_DEFAULT_SOURCE=1 -DNDEBUG -DLIBSERIALPORT_ATBUILD "$GITHUB_WORKSPACE/spec/native/$probe.c" .libs/libserialport.a -o "check-$probe"
+            "./check-$probe"
+          done
+          python3 -B "$GITHUB_WORKSPACE/spec/native/posix_read_errors.py" .
+
+      - name: Run Crystal specs against the patched shared library
+        if: matrix.libserialport
+        run: |
+          patched="$GITHUB_WORKSPACE/.native/libserialport/.libs"
+          export LD_LIBRARY_PATH="$patched:$LD_LIBRARY_PATH"
+          suite="$RUNNER_TEMP/patched-specs"
+          crystal build spec/*_spec.cr -o "$suite"
+          loaded=$(ldd "$suite" | awk '/libserialport[.]so/ { print $3 }')
+          test "$loaded" -ef "$patched/libserialport.so"
+          "$suite" --order random
+
   test-windows:
     runs-on: windows-2022
     timeout-minutes: 15
