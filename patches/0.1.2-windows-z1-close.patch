@@ -96,3 +96,20 @@
  	}
  #else
  #ifdef TIOCNXCL
+@@ -781,8 +823,15 @@
+ 	DWORD flags = 0;
+ 	if (buffers & SP_BUF_INPUT)
+ 		flags |= PURGE_RXCLEAR;
+-	if (buffers & SP_BUF_OUTPUT)
++	if (buffers & SP_BUF_OUTPUT) {
++		/* Do not leave an async write that can refill the purged queue. */
++		if (port->writing) {
++			enum sp_return result = cancel_pending_io(port, &port->write_ovl);
++			port->writing = FALSE;
++			TRY(result);
++		}
+ 		flags |= PURGE_TXCLEAR;
++	}
+ 
+ 	/* Returns non-zero upon success, 0 upon failure. */
+ 	if (PurgeComm(port->hdl, flags) == 0)

@@ -212,6 +212,43 @@ int main(void) {
     }
     cancel_error = ERROR_SUCCESS;
 
+    /* Output discard must settle the pending write before clearing the queue,
+       without disrupting the receive wait. Input-only discard leaves it alone. */
+    {
+        struct sp_port p = { .name = "COM1", .hdl = INVALID_HANDLE_VALUE };
+        fail_step = steps = completions = canceled = purged = 0;
+        CHECK(sp_open(&p, SP_MODE_READ_WRITE) == SP_OK);
+        p.writing = TRUE;
+        pending |= 1 << p.write_ovl.hEvent;
+        CHECK(sp_flush(&p, SP_BUF_INPUT) == SP_OK);
+        CHECK(p.writing && p.wait_running && completions == 0 && canceled == 0);
+        CHECK(purged == PURGE_RXCLEAR);
+        purged = 0;
+        CHECK(sp_flush(&p, SP_BUF_OUTPUT) == SP_OK);
+        CHECK(!p.writing && p.wait_running && completions == 1);
+        CHECK(pending == (1 << p.wait_ovl.hEvent));
+        CHECK(purged == PURGE_TXCLEAR);
+        CHECK(canceled == (1 << p.write_ovl.hEvent));
+
+        p.writing = TRUE;
+        pending |= 1 << p.write_ovl.hEvent;
+        cancel_error = ERROR_ACCESS_DENIED;
+        purged = 0;
+        CHECK(sp_flush(&p, SP_BUF_OUTPUT) == SP_ERR_FAIL);
+        CHECK(GetLastError() == ERROR_ACCESS_DENIED);
+        CHECK(!p.writing && p.wait_running && completions == 2 && purged == 0);
+        CHECK(pending == (1 << p.wait_ovl.hEvent));
+        cancel_error = ERROR_SUCCESS;
+
+        p.writing = TRUE;
+        pending |= 1 << p.write_ovl.hEvent;
+        CHECK(sp_flush(&p, SP_BUF_BOTH) == SP_OK);
+        CHECK(!p.writing && p.wait_running && completions == 3);
+        CHECK(purged == (PURGE_TXCLEAR | PURGE_RXCLEAR));
+        CHECK(sp_close(&p) == SP_OK);
+        CHECK(!pending && !handles && !bad_io);
+    }
+
     /* If closing one event fails, still clean up all other event handles
        and the buffer, and report the original error. */
     struct sp_port p = { .name = "COM1", .hdl = INVALID_HANDLE_VALUE };
