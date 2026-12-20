@@ -122,3 +122,13 @@ jobs:
           loaded=$(ldd "$suite" | awk '/libserialport[.]so/ { print $3 }')
           test "$loaded" -ef "$patched/libserialport.so"
           "$suite" --order random
+
+      - name: Cross-compile the complete patched Windows library
+        if: matrix.libserialport == '0.1.2'
+        working-directory: .native/libserialport
+        run: |
+          sudo apt-get install -y gcc-mingw-w64-x86-64
+          make distclean
+          CPPFLAGS="-D_WIN32_WINNT=0x0600" ./configure --host=x86_64-w64-mingw32 --disable-static
+          make -j2
+          test -s .libs/libserialport-0.dll
