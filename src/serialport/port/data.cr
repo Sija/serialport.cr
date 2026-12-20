@@ -25,7 +25,7 @@ module SerialPort
     # whether the descriptor fits the platform's fd_set bitmap.
     private def check_selectable_handle! : Nil
       {% if flag?(:unix) %}
-        fd = handle
+        fd = open_handle
         unless 0 <= fd < sizeof(LibC::FdSet) * 8
           raise UnsupportedOperationError.new("File descriptor #{fd} is outside FD_SETSIZE; use nonblocking I/O")
         end
@@ -151,7 +151,7 @@ module SerialPort
       Timeout.validate!(timeout, readiness: true)
       check_open!
       {% if flag?(:unix) %}
-        return EventWait.new.wait(handle, events, timeout) if timeout
+        return EventWait.new.wait(open_handle, events, timeout) if timeout
       {% end %}
       SerialPort.check! LibSerialPort.new_event_set(out set)
       begin
