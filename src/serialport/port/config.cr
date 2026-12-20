@@ -23,6 +23,16 @@ module SerialPort
         xon_xoff:  {type: SerialPort::XonXoff, unset: SerialPort::XonXoff::Invalid, handshake: true},
       }
 
+      # An independent value snapshot of all settings, including nil for
+      # unspecified fields. It owns no native resources.
+      {% begin %}
+        alias Settings = NamedTuple(
+          {% for field, definition in FIELDS %}
+            {{ field.id }}: {{ definition[:type] }}?,
+          {% end %}
+        )
+      {% end %}
+
       private def allocate_config : LibSerialPort::PortConfig*
         SerialPort.check! LibSerialPort.new_config(out ptr)
         ptr
@@ -149,7 +159,7 @@ module SerialPort
       end
 
       # Returns an independent value snapshot, including nil for unspecified fields.
-      def to_named_tuple
+      def to_named_tuple : Settings
         snapshot_settings
       end
 

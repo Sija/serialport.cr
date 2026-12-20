@@ -7,12 +7,14 @@ module SerialPort
     # A fresh snapshot. Changes take effect only when explicitly applied.
     # Raises `UnsupportedOperationError` if a known setting is outside the
     # wrapper's supported range.
+    #
+    # Subclasses implementing an alternative snapshot backend should override
+    # `native_read_config` rather than this convenience method.
     def read_config : Config
       check_open!
       config = Config.new
       begin
-        SerialPort.check! native_read_config(config)
-        validate_snapshot!(config)
+        load_settings(config)
       rescue ex
         config.release_config
         raise ex
@@ -20,28 +22,73 @@ module SerialPort
       config
     end
 
-    private def validate_snapshot!(config : Config) : Nil
-      Config.validate_settings!(config.to_named_tuple)
+    # Reads a validated named tuple, with nil for unspecified fields. Unlike
+    # `read_config`, this releases the native snapshot before returning.
+    # Both methods use `native_read_config`; this method does not call
+    # `read_config`, whose result may be retained by a subclass.
+    def read_settings : Config::Settings
+      check_open!
+      config = Config.new
+      begin
+        load_settings(config)
+      ensure
+        config.release_config
+      end
+    end
+
+    private def load_settings(config : Config)
+      SerialPort.check! native_read_config(config)
+      settings = config.to_named_tuple
+      validate_snapshot!(settings)
+      settings
+    end
+
+    private def validate_snapshot!(settings : NamedTuple) : Nil
+      Config.validate_settings!(settings)
     rescue error : ::ArgumentError
       raise UnsupportedOperationError.new("Unsupported device configuration: #{error.message}", cause: error)
     end
 
-    private def native_read_config(config : Config)
+    # Populates the supplied empty snapshot for the current open connection.
+    # Return the native status code; the caller checks it and validates the
+    # snapshot. The snapshot is borrowed for this call only: do not retain
+    # or finalize it, or close or replace the connection.
+    protected def native_read_config(config : Config) : ReturnCode
       LibSerialPort.get_config(self, config)
     end
 
     # Applies the specified settings to the open port. An empty config skips the write.
+    # Override `native_apply_config` to replace the snapshot write backend:
+    # scoped and keyword updates may bypass this convenience method to keep
+    # their short-lived configurations private.
     def apply_config(config : Config) : Nil
+      apply_settings(config)
+    end
+
+    # Internal snapshots are borrowed only for this call. Do not pass them
+    # through a public override which could retain them after release.
+    private def apply_settings(config : Config) : Nil
       check_config_write!
-      write_config(config) unless config.empty?
+      empty = on_same_connection("checking configuration settings") { config.empty? }
+      write_config(config) unless empty
     end
 
     private def write_config(config : Config) : Nil
       SerialPort.check! native_apply_config(config)
     end
 
-    private def native_apply_config(config : Config)
+    # Applies the specified fields of the supplied snapshot to the current
+    # open connection. Return the native status code; the caller checks it.
+    # Borrow the snapshot without mutating, retaining or finalizing it,
+    # and do not close or replace the connection.
+    # Direct setting setters do not use this snapshot-based hook.
+    protected def native_apply_config(config : Config) : ReturnCode
       LibSerialPort.set_config(self, config)
+    end
+
+    private def config_overrides(settings : Config)
+      check_config_write!
+      on_same_connection("reading configuration overrides") { settings.to_named_tuple }
     end
 
     # Apply keyword overrides to a fresh snapshot, then yield it for editing.
@@ -55,8 +102,7 @@ module SerialPort
     # The supplied configuration is not modified. A *flow_control* preset
     # requires the individual handshake settings to be unspecified.
     def configure(settings : Config, *, flow_control : FlowControl? = nil, & : Config ->) : Nil
-      check_config_write!
-      configure_snapshot(settings.to_named_tuple, flow_control) { |snapshot| yield snapshot }
+      configure_snapshot(config_overrides(settings), flow_control) { |snapshot| yield snapshot }
     end
 
     private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?, & : Config ->) : Nil
@@ -69,6 +115,7 @@ module SerialPort
       @editing_generation = generation
       begin
         settings.assign_settings(overrides, flow_control)
+        check_connection!(generation, "editing configuration")
         yield settings
       ensure
         @editing_generation = nil if @editing_generation == generation
@@ -99,8 +146,7 @@ module SerialPort
     # Unlike `apply_config`, this reads the device first. An empty configuration
     # without a *flow_control* preset skips both the read and the write.
     def configure(settings : Config, *, flow_control : FlowControl? = nil) : Nil
-      check_config_write!
-      configure_snapshot(settings.to_named_tuple, flow_control)
+      configure_snapshot(config_overrides(settings), flow_control)
     end
 
     private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?) : Nil
@@ -122,8 +168,7 @@ module SerialPort
     # As in `configure`, a *flow_control* preset cannot override individual
     # handshake fields specified in *settings*.
     def with_config(settings : Config, *, flow_control : FlowControl? = nil, &)
-      check_config_write!
-      with_temporary_config(settings.to_named_tuple, flow_control) { yield self }
+      with_temporary_config(config_overrides(settings), flow_control) { yield self }
     end
 
     private def with_temporary_config(settings : NamedTuple, flow_control : FlowControl?, &)
@@ -135,10 +180,11 @@ module SerialPort
       temporary = original.temporary_copy?(settings, flow_control)
 
       # Applying can fail after modifying the device, so include it in the scope.
-      with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
+      with_connection_cleanup(generation, "restore configuration on", -> { apply_settings(original) }) do
         if temporary
           begin
-            apply_edited_config(temporary, generation)
+            check_connection!(generation, "editing configuration")
+            apply_settings(temporary)
           ensure
             # The temporary copy never escapes to the application block.
             temporary.release_config

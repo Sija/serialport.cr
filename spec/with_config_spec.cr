@@ -4,13 +4,42 @@ private class SnapshotReadPort < TestPort
   getter snapshot : SerialPort::Port::Config?
   property result = SerialPort::ReturnCode::Ok
   property data_bits : Int32?
+  getter fields_read = [] of Symbol
 
-  private def native_read_config(config : SerialPort::Port::Config)
+  protected def native_read_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
     @snapshot = config
+    config.read_trace = fields_read
     if bits = data_bits
       SerialPort.check! LibSerialPort.set_config_data_bits(config, bits)
     end
     result
+  end
+end
+
+describe SerialPort::Port, "#read_settings" do
+  it "extracts each field once and releases the snapshot before returning" do
+    port = SnapshotReadPort.new
+    port.open
+    port.data_bits = 8
+    settings = port.read_settings
+    port.fields_read.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    expect_raises(SerialPort::ClosedError) { port.snapshot.should_not(be_nil).to_unsafe }
+    port.close
+    settings[:data_bits].should eq(8)
+    settings[:parity].should be_nil
+  end
+
+  it "checks the connection and releases invalid or failed snapshots" do
+    port = SnapshotReadPort.new
+    expect_raises(SerialPort::ClosedError) { port.read_settings }
+    port.snapshot.should be_nil
+    port.open
+    port.data_bits = 9
+    expect_raises(SerialPort::UnsupportedOperationError) { port.read_settings }
+    expect_raises(SerialPort::ClosedError) { port.snapshot.should_not(be_nil).to_unsafe }
+    port.result = :err_supp
+    expect_raises(SerialPort::NotSupportedError) { port.read_settings }
+    expect_raises(SerialPort::ClosedError) { port.snapshot.should_not(be_nil).to_unsafe }
   end
 end
 
@@ -50,6 +79,51 @@ describe SerialPort::Port, "#read_config" do
   end
 end
 
+# Only the shared backend hooks are overridden; each public operation owns
+# its configuration snapshots and performs the usual validation.
+private class ConfigHookPort < TestPort
+  getter current = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+  getter reads = 0
+  getter writes = 0
+
+  protected def native_read_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
+    @reads += 1
+    config.merge!(current)
+    SerialPort::ReturnCode::Ok
+  end
+
+  protected def native_apply_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
+    @writes += 1
+    current.merge!(config)
+    SerialPort::ReturnCode::Ok
+  end
+end
+
+describe SerialPort::Port, "configuration hooks" do
+  it "uses a shared backend for value snapshots, editable snapshots and scoped updates" do
+    port = ConfigHookPort.new
+    port.open
+    snapshot = port.read_config
+    port.read_settings.should eq(snapshot.to_named_tuple)
+    port.reads.should eq(2)
+
+    snapshot.baud_rate = 4800
+    port.apply_config(snapshot)
+    port.configure(baud_rate: 19200)
+    port.configure(&.baud_rate=(38400))
+    port.update_config(baud_rate: 57600)
+    port.update_config(&.baud_rate=(115200))
+
+    port.with_config(baud_rate: 9600) do
+      port.read_settings[:baud_rate].should eq(9600)
+    end
+    port.current.matches?(baud_rate: 115200, parity: :odd).should be_true
+    snapshot.baud_rate.should eq(4800)
+    port.reads.should eq(6)
+    port.writes.should eq(7)
+  end
+end
+
 private class TemporaryConfigPort < TestPort
   getter current = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
   getter reads = 0
@@ -73,7 +147,7 @@ private class TemporaryConfigPort < TestPort
     snapshot
   end
 
-  private def native_apply_config(config : SerialPort::Port::Config)
+  protected def native_apply_config(config : SerialPort::Port::Config) : SerialPort::ReturnCode
     @writes += 1
     @applied_configs << config
     # A device may accept part of the configuration before reporting failure.
@@ -84,6 +158,15 @@ private class TemporaryConfigPort < TestPort
     current.merge!(config)
     after_write.try(&.call(self))
     SerialPort::ReturnCode::Ok
+  end
+end
+
+private class AuditedConfigPort < TemporaryConfigPort
+  getter history = [] of SerialPort::Port::Config
+
+  def apply_config(config : SerialPort::Port::Config) : Nil
+    @history << config
+    super
   end
 end
 
@@ -222,6 +305,18 @@ describe SerialPort::Port, "#configure" do
 end
 
 describe SerialPort::Port, "#with_config" do
+  it "does not pass short-lived internal settings to public apply_config overrides" do
+    port = AuditedConfigPort.new
+    port.open
+    port.with_config(baud_rate: 4800) { port.current.baud_rate.should eq(4800) }
+    port.current.baud_rate.should eq(9600)
+    port.history.should be_empty
+
+    settings = SerialPort::Port::Config.new(baud_rate: 19200)
+    port.apply_config(settings)
+    port.history.last.should be(settings)
+  end
+
   it "releases the internal temporary copy without releasing the original snapshot" do
     port = TemporaryConfigPort.new
     port.open

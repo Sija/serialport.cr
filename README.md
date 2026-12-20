@@ -176,7 +176,8 @@ Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 
 | Intent | API |
 | --- | --- |
-| Inspect current device settings | `port.read_config` |
+| Inspect current device settings as values | `port.read_settings` |
+| Get an editable device snapshot | `port.read_config` |
 | Apply a reusable configuration | `port.apply_config(settings)` |
 | Change independent settings without reading a snapshot | `port.update_config` |
 | Edit a fresh device snapshot and apply it | `port.configure` |
@@ -188,17 +189,29 @@ Use `data_bits` from 5 through 8 and `stop_bits` of 1 or 2. Other counts
 raise `ArgumentError` before reaching the driver. A device may impose
 further restrictions on combinations of settings.
 
-`read_config` preserves unspecified fields as `nil`. If a device reports
-a value the shard cannot represent, it raises `SerialPort::UnsupportedOperationError`
+`port.read_settings` returns the same named tuple as
+`port.read_config.to_named_tuple`, but extracts each field once and releases
+the native snapshot immediately. For example, `port.read_settings[:baud_rate]`
+returns the current speed if known. Use `SerialPort::Port::Config::Settings`
+to type a stored snapshot or a method parameter.
+
+Both operations preserve unspecified fields as `nil`. If a device reports
+a value the shard cannot represent, both raise `SerialPort::UnsupportedOperationError`
 with the field name rather than returning a snapshot that cannot be copied.
 This also applies to `configure` and `with_config` when they read a snapshot.
 
 Passing a reusable `Config` as `settings` never modifies it. The block forms
 differ in what they yield and whether they restore the previous settings.
 
+If you subclass `Port::Config`, keep getters consistent with the native
+settings. `apply_config` submits the native configuration directly, while
+`configure` and `with_config` read the override values through getters.
+Set defaults in the constructor or use `with` or `merge` instead of
+returning computed defaults from getters.
+
 | Operation | Snapshot reads | Writes | Block receives | On scope exit |
 | --- | ---: | --- | --- | --- |
-| `read_config` | 1 | None | — | — |
+| `read_config`, `read_settings` | 1 | None | — | — |
 | `port.baud_rate = 9600` | 0 | One immediate setting | — | — |
 | `apply_config(settings)` | 0 | Specified fields | — | — |
 | `update_config` | 0 | Specified fields | Partial config, if given a block | — |
@@ -1002,6 +1015,11 @@ including across yields in a block.
   close, configuration, signals, combined waits and discarding both buffers.
   Wait for active I/O to finish before closing. Use finite timeouts if a
   worker needs to stop on request.
+
+Coordinate buffer access separately, even across different ports. Until a
+transfer finishes, keep its storage alive, give a read exclusive access to
+its destination, and do not modify a write's source. These rules also apply
+to overlapping slices of the same storage.
 
 For repeated reads, reuse a writable buffer. An allocating read that receives
 no bytes returns `Bytes.empty`. A nonempty short read can retain the entire
