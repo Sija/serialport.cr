@@ -907,6 +907,8 @@ for portable code.
 
 For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.
+During registration, nested additions and waits raise `InvalidStateError`.
+The new registration is visible only after setup succeeds.
 
 ```crystal
 SerialPort::EventSet.open(port, :rx_ready) do |events|

@@ -30,6 +30,7 @@ module SerialPort
     {% end %}
 
     @registrations = [] of Registration
+    @adding = false
 
     # Yields a new instance of the receiving class and returns the block's
     # result. Closes the set on normal return, early exit or exception.
@@ -274,29 +275,57 @@ module SerialPort
 
     # Registers an open port for one or more events. Combine flags in one
     # registration per port. Events must match the port's access mode.
-    # A native registration failure closes the set.
+    # Nested registration and waits during registration raise `InvalidStateError`.
+    # A native registration failure or connection change during registration closes the set.
     # On Windows, exceeding the native wait limit of 64 handles raises
     # `ArgumentError` without changing the set. TX consumes one handle and
     # RX/error share another handle per port.
     # Returns this set for chaining.
     def add(port : Port, events : Event) : self
+      check_not_adding!
+      @adding = true
+      begin
+        add_registration(port, events)
+      ensure
+        @adding = false
+      end
+      self
+    end
+
+    private def add_registration(port : Port, events : Event) : Nil
+      registration = Registration.new(port, port.open_generation, events)
+
       if find_registration?(port)
         raise ::ArgumentError.new("Combine event flags for the same port")
       end
 
       SerialPort.validate_flags!(events, "Invalid event selection")
       port.check_event_access!(events)
+      raise ClosedError.new("Event set is closed") if closed?
       check_wait_handle_capacity!(events)
 
-      @registrations << Registration.new(port, port.open_generation, events)
       begin
-        SerialPort.check! native_add(port, events)
+        validate_pending_registration!(registration)
+        SerialPort.check! native_add(registration)
+        validate_registrations!
+        validate_pending_registration!(registration)
+        # Publish only once the native registration has succeeded. No public
+        # wait may run while the two representations are being updated.
+        @registrations << registration
       rescue ex
         # A failed registration can leave a partially modified native set.
         close
         raise ex
       end
-      self
+    end
+
+    private def check_not_adding! : Nil
+      raise InvalidStateError.new("Event registration is in progress") if @adding
+    end
+
+    private def validate_pending_registration!(registration : Registration) : Nil
+      validate_registration!(registration)
+      raise ClosedError.new("Event set is closed") if closed?
     end
 
     # Blocks the calling thread until readiness or timeout (`nil` is indefinite).
@@ -338,6 +367,7 @@ module SerialPort
     end
 
     private def validate_wait!(timeout : Time::Span?) : Nil
+      check_not_adding!
       validate_registrations!
       raise ::ArgumentError.new("Empty event set") if @registrations.empty?
       Timeout.validate!(timeout, readiness: true)
@@ -373,12 +403,16 @@ module SerialPort
       {% end %}
     end
 
-    private def native_add(port, events)
+    private def native_add(registration : Registration)
       {% if flag?(:unix) %}
-        @descriptors << EventWait.descriptor(port.handle, events)
+        descriptor = EventWait.descriptor(registration.port.handle, registration.events)
+        validate_pending_registration!(registration)
+        @descriptors << descriptor
         ReturnCode::Ok
       {% else %}
-        LibSerialPort.add_port_events(@ptr, port, events)
+        port = registration.port.to_unsafe
+        validate_pending_registration!(registration)
+        LibSerialPort.add_port_events(@ptr, port, registration.events)
       {% end %}
     end
 

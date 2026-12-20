@@ -1,7 +1,7 @@
 require "./support/timeout_trace"
 
 private class RegistrationSet < SerialPort::EventSet
-  private def native_add(port, events)
+  private def native_add(registration)
     SerialPort::ReturnCode::Ok
   end
 end
@@ -28,8 +28,9 @@ private class LimitedRegistrationSet < RegistrationSet
     64_u32
   end
 
-  private def native_add(port, events)
+  private def native_add(registration)
     @native_adds += 1
+    events = registration.events
     # Match libserialport's two independent handles: TX and RX/error.
     @handle_count += 1_u32 if events.tx_ready?
     @handle_count += 1_u32 if events.rx_ready? || events.error?
@@ -1006,7 +1007,93 @@ end
     def_equals_and_hash label
   end
 
+  private class ReentrantPipeEventPort < PipeEventPort
+    property before_handle : Proc(Nil)?
+
+    def handle : Handle
+      callback, @before_handle = @before_handle, nil
+      callback.try(&.call)
+      super
+    end
+  end
+
   describe SerialPort::EventSet do
+    it "does not allow nested registrations or waits to observe an unfinished registration" do
+      IO.pipe do |first, _|
+        IO.pipe do |second, second_writer|
+          a = ReentrantPipeEventPort.new(first.fd).tap(&.open(:read))
+          b = PipeEventPort.new(second.fd).tap(&.open(:read))
+          SerialPort::EventSet.open do |set|
+            a.before_handle = -> do
+              set.empty?.should be_true
+              expect_raises(SerialPort::InvalidStateError) { set.add(a, :rx_ready) }
+              expect_raises(SerialPort::InvalidStateError) { set.add(b, :rx_ready) }
+              expect_raises(SerialPort::InvalidStateError) { set.wait_result(1.millisecond) }
+              nil
+            end
+            set.add(a, :rx_ready).add(b, :rx_ready)
+            set.ports.should eq([a, b])
+            second_writer.write_byte(2_u8)
+            second_writer.flush
+            result = set.wait_result(1.second)
+            result.size.should eq(1)
+            result.has_key?(a).should be_false
+            result[b].rx_ready?.should be_true
+          end
+          a.close
+          b.close
+        end
+      end
+    end
+
+    it "does not revive a set closed during handle acquisition" do
+      IO.pipe do |reader, _|
+        port = ReentrantPipeEventPort.new(reader.fd).tap(&.open(:read))
+        SerialPort::EventSet.open do |set|
+          port.before_handle = -> { set.close }
+          expect_raises(SerialPort::ClosedError) { set.add(port, :rx_ready) }
+          set.closed?.should be_true
+          set.empty?.should be_true
+        end
+        port.close
+      end
+    end
+
+    it "rejects a connection replaced during handle acquisition" do
+      IO.pipe do |reader, _|
+        port = ReentrantPipeEventPort.new(reader.fd).tap(&.open(:read))
+        SerialPort::EventSet.open do |set|
+          port.before_handle = -> do
+            port.close
+            port.open(:read)
+            nil
+          end
+          expect_raises(SerialPort::ClosedError) { set.add(port, :rx_ready) }
+          set.closed?.should be_true
+          set.empty?.should be_true
+        end
+        port.close
+      end
+    end
+
+    it "closes the set if a reentrant registration failure propagates from handle acquisition" do
+      IO.pipe do |reader, _|
+        port = ReentrantPipeEventPort.new(reader.fd).tap(&.open(:read))
+        other = PipeEventPort.new(reader.fd).tap(&.open(:read))
+        SerialPort::EventSet.open do |set|
+          port.before_handle = -> do
+            set.add(other, :rx_ready)
+            nil
+          end
+          expect_raises(SerialPort::InvalidStateError) { set.add(port, :rx_ready) }
+          set.closed?.should be_true
+          set.empty?.should be_true
+        end
+        port.close
+        other.close
+      end
+    end
+
     it "returns independent readiness snapshots in registration order using identity keys" do
       IO.pipe do |first, first_writer|
         IO.pipe do |second, second_writer|
