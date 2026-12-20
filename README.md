@@ -35,7 +35,7 @@ Add this to your application's `shard.yml`:
 ```yaml
 dependencies:
   serialport:
-    github: sija/serialport.cr
+    github: Sija/serialport.cr
 ```
 
 ## Usage
@@ -982,10 +982,10 @@ The macOS pseudo-terminal tests and Unix pipe event tests need no hardware.
 
 ## Contributing
 
-1. Fork it ( https://github.com/sija/serialport.cr/fork )
-2. Create your feature branch (git checkout -b my-new-feature)
-3. Commit your changes (git commit -am 'Add some feature')
-4. Push to the branch (git push origin my-new-feature)
+1. Fork it (<https://github.com/Sija/serialport.cr/fork>)
+2. Create your feature branch (`git checkout -b my-new-feature`)
+3. Commit your changes (`git commit -am 'Add some feature'`)
+4. Push to the branch (`git push origin my-new-feature`)
 5. Create a new Pull Request
 
 ## Contributors
