@@ -7,23 +7,18 @@ from native_probe import extract, read_source, run_probe
 
 source = read_source()
 cases = (
-    ("blocking_write", "remaining_ms", "WriteTotalTimeoutConstant", "set_write_timeout"),
-    ("nonblocking_write", "unused", "WriteTotalTimeoutConstant", "set_write_timeout"),
-    ("blocking_read", "timeout_ms", "ReadIntervalTimeout", "set_read_timeouts"),
-    ("blocking_read_next", "timeout_val", "ReadIntervalTimeout", "set_read_timeouts"),
-    ("nonblocking_read", "unused", "ReadIntervalTimeout", "set_read_timeouts"),
+    ("blocking_write", "remaining_ms", "set_write_timeout"),
+    ("nonblocking_write", "unused", "set_write_timeout"),
+    ("blocking_read", "timeout_ms", "set_read_timeouts"),
+    ("blocking_read_next", "timeout_val", "set_read_timeouts"),
+    ("nonblocking_read", "unused", "set_read_timeouts"),
 )
 
-# Compile the actual call sites and any shared native helper, but not unrelated IO.
-functions = ""
-if "static enum sp_return set_io_timeouts(" in source:
-    functions = extract(source, "static enum sp_return set_io_timeouts(", "static enum sp_return await_write_completion(")
-for name, argument, field, helper in cases:
+# Compile the patched timeout helpers and the initial setting at each call site.
+functions = extract(source, "static enum sp_return set_io_timeouts(", "static enum sp_return await_write_completion(")
+for name, argument, helper in cases:
     body = extract(source, f"SP_API enum sp_return sp_{name}(", "SP_API enum sp_return ")
-    if f"TRY({helper}(" in body:
-        block = extract(body, f"TRY({helper}(", ";") + ";"
-    else:
-        block = extract(body, f"if (port->timeouts.{field} !=", "}") + "}"
+    block = extract(body, f"TRY({helper}(", ";") + ";"
     functions += f"\nstatic enum sp_return {name}(struct sp_port *port, DWORD {argument}) {{\n{block}\nreturn SP_OK;\n}}\n"
 
 probe = r"""
