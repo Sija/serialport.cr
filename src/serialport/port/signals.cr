@@ -6,11 +6,11 @@ module SerialPort
         signal_mask
       end
 
-      def start_break : Void
+      def start_break : Nil
         SerialPort.check! LibSerialPort.start_break(self)
       end
 
-      def end_break : Void
+      def end_break : Nil
         SerialPort.check! LibSerialPort.end_break(self)
       end
     end

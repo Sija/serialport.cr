@@ -4,8 +4,9 @@ module SerialPort
       getter? opened : Bool = false
 
       def finalize
-        close if opened?
-        super
+        # Finalizers must not raise. Explicit close reports errors.
+        LibSerialPort.close(@ptr) if opened?
+        LibSerialPort.free_port(@ptr)
       end
 
       def closed?

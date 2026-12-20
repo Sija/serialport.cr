@@ -1,22 +1,32 @@
-require "./struct"
 require "./port/*"
 
 module SerialPort
   class Port
-    include SerialPort::Struct(LibSerialPort::Port)
+    @ptr : LibSerialPort::Port*
 
-    include Enumeration
+    def to_unsafe
+      @ptr
+    end
+
+    {% if flag?(:win32) %}
+      alias Handle = Void*
+    {% else %}
+      alias Handle = LibC::Int
+    {% end %}
+
     include Handling
-    include Configuration
     include Signals
-    include Data
 
     def name
       String.new LibSerialPort.get_port_name(self)
     end
 
+    private def optional_string(ptr : UInt8*) : String?
+      String.new(ptr) unless ptr.null?
+    end
+
     def description
-      String.new LibSerialPort.get_port_description(self)
+      optional_string(LibSerialPort.get_port_description(self))
     end
 
     def transport
@@ -34,23 +44,24 @@ module SerialPort
     end
 
     def usb_manufacturer
-      String.new LibSerialPort.get_port_usb_manufacturer(self)
+      optional_string(LibSerialPort.get_port_usb_manufacturer(self))
     end
 
     def usb_product
-      String.new LibSerialPort.get_port_usb_product(self)
+      optional_string(LibSerialPort.get_port_usb_product(self))
     end
 
     def usb_serial
-      String.new LibSerialPort.get_port_usb_serial(self)
+      optional_string(LibSerialPort.get_port_usb_serial(self))
     end
 
     def bluetooth_address
-      String.new LibSerialPort.sp_get_port_bluetooth_address(self)
+      optional_string(LibSerialPort.get_port_bluetooth_address(self))
     end
 
     def handle
-      fd = uninitialized LibC::Int
+      raise ClosedError.new("Port is closed") if closed?
+      fd = uninitialized Handle
       SerialPort.check! LibSerialPort.get_port_handle(self, pointerof(fd))
       fd
     end

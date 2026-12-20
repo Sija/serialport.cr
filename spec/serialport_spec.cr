@@ -1,7 +1,6 @@
 require "./spec_helper"
 
 VERSION_PATTERN = /^\d+(\.\d+){2,3}(-\w+)?$/
-ENV_DEBUG_KEY   = "DEBUG"
 
 describe SerialPort do
   describe "VERSION" do
@@ -10,68 +9,42 @@ describe SerialPort do
     end
   end
 
-  describe ".package_version" do
+  describe ".lib_version" do
     it "should have proper format" do
-      SerialPort.package_version.should match VERSION_PATTERN
+      SerialPort.lib_version.should match VERSION_PATTERN
     end
   end
 
-  describe ".check!" do
-    context "the return code is OK" do
-      it "should not raise" do
-        (SerialPort.check!(LibSerialPort::Return::OK) rescue :raised).should_not eq :raised
-      end
-    end
-    context "the return code is not OK" do
-      it "raises SerialPort::Error with return code" do
-        rc = LibSerialPort::Return::ERR_ARG
+  it "groups port state and native errors under one base type" do
+    SerialPort::ClosedError.new.should be_a(SerialPort::Error)
+    SerialPort::ConfigurationConflictError.new.should be_a(SerialPort::Error)
+    SerialPort::InvalidArgumentError.new.should be_a(SerialPort::Error)
+  end
 
-        expect_raises(SerialPort::Error, rc) do
-          SerialPort.check!(rc)
-        end
-      end
-    end
-    context "the return code is ERR_FAIL" do
-      it "raises SerialPort::OSError" do
-        expect_raises(SerialPort::OSError) do
-          SerialPort.check! LibSerialPort::Return::ERR_FAIL
-        end
-      end
+  it "accepts success and preserves native error codes" do
+    SerialPort.check!(SerialPort::ReturnCode::Ok)
+    rc = SerialPort::ReturnCode::ErrArg
+    error = expect_raises(SerialPort::InvalidArgumentError) { SerialPort.check!(rc) }
+    error.return_code.should eq(rc)
+  end
+
+  it "provides exception messages alongside structured error codes" do
+    error = SerialPort::OSError.new("Device disconnected", 5)
+    error.message.should eq("Device disconnected (5)")
+    error.os_error_code.should eq(5)
+    error.return_code.should eq(SerialPort::ReturnCode::ErrFail)
+    [-1, -3, -4, -99].each do |code|
+      failure = expect_raises(SerialPort::NativeError) { SerialPort.check!(code) }
+      failure.message.should eq(failure.to_s)
+      failure.message.should_not be_nil
     end
   end
 
-  describe ".debug?" do
-    context "ENV debug key is set to '1'" do
-      debug_flag = ENV[ENV_DEBUG_KEY]?
-      begin
-        ENV[ENV_DEBUG_KEY] = "1"
-        it "should be true" do
-          SerialPort.debug?.should be_true
-        end
-      ensure
-        ENV[ENV_DEBUG_KEY] = debug_flag
-      end
-    end
-    context "ENV debug key is set to value other than '1'" do
-      debug_flag = ENV[ENV_DEBUG_KEY]?
-      begin
-        ENV[ENV_DEBUG_KEY] = "10"
-        it "should be false" do
-          SerialPort.debug?.should be_false
-        end
-      ensure
-        ENV[ENV_DEBUG_KEY] = debug_flag
-      end
-    end
-    context "ENV debug key is unset" do
-      debug_flag = ENV.delete ENV_DEBUG_KEY
-      begin
-        it "should be false" do
-          SerialPort.debug?.should be_false
-        end
-      ensure
-        ENV[ENV_DEBUG_KEY] = debug_flag
-      end
-    end
+  it "distinguishes counts from error codes" do
+    SerialPort.check!(123).should eq(123)
+    expect_raises(SerialPort::MemoryAllocationError) { SerialPort.check!(-3) }
+    expect_raises(SerialPort::NotSupportedError) { SerialPort.check!(-4) }
+    error = expect_raises(SerialPort::NativeError) { SerialPort.check!(-99) }
+    error.return_code.value.should eq(-99)
   end
 end

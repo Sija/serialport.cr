@@ -1,120 +1,100 @@
-@[Link("serialport")]
+@[Link("serialport", pkg_config: "libserialport")]
 lib LibSerialPort
   enum Return
-    OK       =  0
-    ERR_ARG  = -1
-    ERR_FAIL = -2
-    ERR_MEM  = -3
-    ERR_SUPP = -4
+    Ok      =  0
+    ErrArg  = -1
+    ErrFail = -2
+    ErrMem  = -3
+    ErrSupp = -4
   end
 
+  @[Flags]
   enum Mode
-    READ       = 1
-    WRITE      = 2
-    READ_WRITE = 3
+    Read      = 1
+    Write     = 2
+    ReadWrite = 3
   end
 
+  @[Flags]
   enum Event
-    RXREADY = 1
-    TXREADY = 2
-    ERROR   = 4
+    RxReady = 1
+    TxReady = 2
+    Error   = 4
   end
 
+  @[Flags]
   enum Buffer
-    INPUT  = 1
-    OUTPUT = 2
-    BOTH   = 3
+    Input  = 1
+    Output = 2
+    Both   = 3
   end
 
   enum Parity
-    INVALID = -1
-    NONE    =  0
-    ODD     =  1
-    EVEN    =  2
-    MARK    =  3
-    SPACE   =  4
+    Invalid = -1
+    None    =  0
+    Odd     =  1
+    Even    =  2
+    Mark    =  3
+    Space   =  4
   end
 
   enum RTS
-    INVALID     = -1
-    OFF         =  0
-    ON          =  1
-    FLOWCONTROL =  2
+    Invalid     = -1
+    Off         =  0
+    On          =  1
+    FlowControl =  2
   end
 
   enum CTS
-    INVALID     = -1
-    IGNORE      =  0
-    FLOWCONTROL =  1
+    Invalid     = -1
+    Ignore      =  0
+    FlowControl =  1
   end
 
   enum DTR
-    INVALID     = -1
-    OFF         =  0
-    ON          =  1
-    FLOWCONTROL =  2
+    Invalid     = -1
+    Off         =  0
+    On          =  1
+    FlowControl =  2
   end
 
   enum DSR
-    INVALID     = -1
-    IGNORE      =  0
-    FLOWCONTROL =  1
+    Invalid     = -1
+    Ignore      =  0
+    FlowControl =  1
   end
 
   enum XonXoff
-    INVALID  = -1
-    DISABLED =  0
-    IN       =  1
-    OUT      =  2
-    INOUT    =  3
+    Invalid  = -1
+    Disabled =  0
+    In       =  1
+    Out      =  2
+    InOut    =  3
   end
 
   enum FlowControl
-    NONE    = 0
-    XONXOFF = 1
-    RTSCTS  = 2
-    DTRDSR  = 3
+    None    = 0
+    XonXoff = 1
+    RtsCts  = 2
+    DtrDsr  = 3
   end
 
+  @[Flags]
   enum Signal
-    CTS = 1
-    DSR = 2
-    DCD = 4
-    RI  = 8
+    Cts = 1
+    Dsr = 2
+    Dcd = 4
+    Ri  = 8
   end
 
   enum Transport
-    NATIVE
-    USB
-    BLUETOOTH
+    Native
+    Usb
+    Bluetooth
   end
 
-  struct Port
-    name : LibC::Char*
-    description : LibC::Char*
-    sp_transport : Transport
-    usb_bus : LibC::Int
-    usb_address : LibC::Int
-    usb_vid : LibC::Int
-    usb_pid : LibC::Int
-    usb_manufacturer : LibC::Char*
-    usb_product : LibC::Char*
-    usb_serial : LibC::Char*
-    bluetooth_address : LibC::Char*
-    fd : LibC::Int
-  end
-
-  struct PortConfig
-    baudrate : LibC::Int
-    bits : LibC::Int
-    parity : Parity
-    stopbits : LibC::Int
-    rts : RTS
-    cts : CTS
-    dtr : DTR
-    dsr : DSR
-    xon_xoff : XonXoff
-  end
+  type Port = Void
+  type PortConfig = Void
 
   struct EventSet
     handles : Void*
@@ -143,18 +123,18 @@ lib LibSerialPort
   fun free_config = "sp_free_config"(config : PortConfig*) : Void
   fun get_config = "sp_get_config"(port : Port*, config : PortConfig*) : Return
   fun set_config = "sp_set_config"(port : Port*, config : PortConfig*) : Return
-  fun set_baudrate = "sp_set_baudrate"(port : Port*, baudrate : Int32) : Return
-  fun get_config_baudrate = "sp_get_config_baudrate"(config : PortConfig*, baudrate_ptr : Int32*) : Return
-  fun set_config_baudrate = "sp_set_config_baudrate"(config : PortConfig*, baudrate : Int32) : Return
-  fun set_bits = "sp_set_bits"(port : Port*, bits : Int32) : Return
-  fun get_config_bits = "sp_get_config_bits"(config : PortConfig*, bits_ptr : Int32*) : Return
-  fun set_config_bits = "sp_set_config_bits"(config : PortConfig*, bits : Int32) : Return
+  fun set_baud_rate = "sp_set_baudrate"(port : Port*, baud_rate : Int32) : Return
+  fun get_config_baud_rate = "sp_get_config_baudrate"(config : PortConfig*, baud_rate_ptr : Int32*) : Return
+  fun set_config_baud_rate = "sp_set_config_baudrate"(config : PortConfig*, baud_rate : Int32) : Return
+  fun set_data_bits = "sp_set_bits"(port : Port*, data_bits : Int32) : Return
+  fun get_config_data_bits = "sp_get_config_bits"(config : PortConfig*, data_bits_ptr : Int32*) : Return
+  fun set_config_data_bits = "sp_set_config_bits"(config : PortConfig*, data_bits : Int32) : Return
   fun set_parity = "sp_set_parity"(port : Port*, parity : Parity) : Return
   fun get_config_parity = "sp_get_config_parity"(config : PortConfig*, parity_ptr : Parity*) : Return
   fun set_config_parity = "sp_set_config_parity"(config : PortConfig*, parity : Parity) : Return
-  fun set_stopbits = "sp_set_stopbits"(port : Port*, stopbits : Int32) : Return
-  fun get_config_stopbits = "sp_get_config_stopbits"(config : PortConfig*, stopbits_ptr : Int32*) : Return
-  fun set_config_stopbits = "sp_set_config_stopbits"(config : PortConfig*, stopbits : Int32) : Return
+  fun set_stop_bits = "sp_set_stopbits"(port : Port*, stop_bits : Int32) : Return
+  fun get_config_stop_bits = "sp_get_config_stopbits"(config : PortConfig*, stop_bits_ptr : Int32*) : Return
+  fun set_config_stop_bits = "sp_set_config_stopbits"(config : PortConfig*, stop_bits : Int32) : Return
   fun set_rts = "sp_set_rts"(port : Port*, rts : RTS) : Return
   fun get_config_rts = "sp_get_config_rts"(config : PortConfig*, rts_ptr : RTS*) : Return
   fun set_config_rts = "sp_set_config_rts"(config : PortConfig*, rts : RTS) : Return
@@ -170,13 +150,13 @@ lib LibSerialPort
   fun set_xon_xoff = "sp_set_xon_xoff"(port : Port*, xon_xoff : XonXoff) : Return
   fun get_config_xon_xoff = "sp_get_config_xon_xoff"(config : PortConfig*, xon_xoff_ptr : XonXoff*) : Return
   fun set_config_xon_xoff = "sp_set_config_xon_xoff"(config : PortConfig*, xon_xoff : XonXoff) : Return
-  fun set_config_flowcontrol = "sp_set_config_flowcontrol"(config : PortConfig*, flowcontrol : FlowControl) : Return
-  fun set_flowcontrol = "sp_set_flowcontrol"(port : Port*, flowcontrol : FlowControl) : Return
-  fun blocking_read = "sp_blocking_read"(port : Port*, buf : Void*, count : UInt32, timeout_ms : UInt32) : LibC::Int
-  fun blocking_read_next = "sp_blocking_read_next"(port : Port*, buf : Void*, count : UInt32, timeout_ms : UInt32) : LibC::Int
-  fun nonblocking_read = "sp_nonblocking_read"(port : Port*, buf : Void*, count : UInt32) : LibC::Int
-  fun blocking_write = "sp_blocking_write"(port : Port*, buf : Void*, count : UInt32, timeout_ms : UInt32) : LibC::Int
-  fun nonblocking_write = "sp_nonblocking_write"(port : Port*, buf : Void*, count : UInt32) : LibC::Int
+  fun set_config_flow_control = "sp_set_config_flowcontrol"(config : PortConfig*, flow_control : FlowControl) : Return
+  fun set_flow_control = "sp_set_flowcontrol"(port : Port*, flow_control : FlowControl) : Return
+  fun blocking_read = "sp_blocking_read"(port : Port*, buf : Void*, count : LibC::SizeT, timeout_ms : UInt32) : LibC::Int
+  fun blocking_read_next = "sp_blocking_read_next"(port : Port*, buf : Void*, count : LibC::SizeT, timeout_ms : UInt32) : LibC::Int
+  fun nonblocking_read = "sp_nonblocking_read"(port : Port*, buf : Void*, count : LibC::SizeT) : LibC::Int
+  fun blocking_write = "sp_blocking_write"(port : Port*, buf : Void*, count : LibC::SizeT, timeout_ms : UInt32) : LibC::Int
+  fun nonblocking_write = "sp_nonblocking_write"(port : Port*, buf : Void*, count : LibC::SizeT) : LibC::Int
   fun input_waiting = "sp_input_waiting"(port : Port*) : LibC::Int
   fun output_waiting = "sp_output_waiting"(port : Port*) : LibC::Int
   fun flush = "sp_flush"(port : Port*, buffers : Buffer) : Return
