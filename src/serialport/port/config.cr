@@ -24,11 +24,15 @@ module SerialPort
         xon_xoff: {type: XonXoff, unset: XonXoff::Invalid, handshake: true, initialize_unset: true},
       }
 
+      private def allocate_config : LibSerialPort::PortConfig*
+        SerialPort.check! LibSerialPort.new_config(out ptr)
+        ptr
+      end
+
       # Creates a configuration from the supplied settings. Omitted fields
       # and explicit `nil` values leave the corresponding settings unchanged.
       def_config_keywords :initialize, Nil do
-        SerialPort.check! LibSerialPort.new_config(out ptr)
-        @ptr = ptr
+        @ptr = allocate_config
         begin
           {% for field, definition in FIELDS %}
             {% if definition[:initialize_unset] %}

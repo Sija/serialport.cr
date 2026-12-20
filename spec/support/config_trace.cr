@@ -11,10 +11,9 @@ class SerialPort::Port::Config
   property parity_override : SerialPort::Parity?
   class_getter allocations = 0
 
-  def_config_keywords :initialize, Nil do |settings|
-    # Count construction attempts even when a setter rejects the new config.
+  private def allocate_config : LibSerialPort::PortConfig*
     @@allocations += 1
-    previous_def(**settings)
+    previous_def
   end
 
   {% for field, definition in SerialPort::Port::Config::FIELDS %}
