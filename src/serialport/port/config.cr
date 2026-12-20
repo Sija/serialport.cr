@@ -256,7 +256,11 @@ module SerialPort
       end
 
       private def resolve_value(field : Symbol, left : T?, right : T?, &) : T? forall T
-        value = left && right ? yield(field, left, right) : right || left
+        value = if left && right
+                  yield field, left, right
+                else
+                  right || left
+                end
         unless value.is_a?(T?)
           expected = public_type_name(T)
           actual = public_type_name(value.class)
