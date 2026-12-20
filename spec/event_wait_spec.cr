@@ -45,10 +45,7 @@ require "./spec_helper"
   end
 
   private class PollClock
-    getter duration : Time::Span
-
-    def initialize(@duration : Time::Span)
-      @remaining = @duration
+    def initialize(@remaining : Time::Span)
     end
 
     def advance(elapsed : Time::Span)
@@ -65,6 +62,25 @@ require "./spec_helper"
       SerialPort::EventWait.poll_ms(1.nanosecond).should eq(1)
       SerialPort::EventWait.poll_ms(1.millisecond + 1.nanosecond).should eq(2)
       SerialPort::EventWait.poll_ms(UInt32::MAX.milliseconds).should eq(Int32::MAX)
+    end
+
+    it "charges time elapsed before the first poll against the deadline" do
+      clock = PollClock.new(10.milliseconds)
+      clock.advance(9.milliseconds + 1.nanosecond)
+      intervals = [] of Int32
+      SerialPort::EventWait.poll_until_ready(clock) do |ms|
+        intervals << ms
+        1
+      end
+      intervals.should eq([1])
+    end
+
+    it "skips polling when the deadline has already expired" do
+      clock = PollClock.new(1.millisecond)
+      clock.advance(1.millisecond)
+      SerialPort::EventWait.poll_until_ready(clock) do
+        fail "polled after expiration"
+      end
     end
 
     it "rounds up the remaining fraction after repeated interruptions until ready" do

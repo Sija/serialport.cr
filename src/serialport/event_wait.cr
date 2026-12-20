@@ -47,26 +47,27 @@ module SerialPort
 
       private def poll(descriptors : Slice(LibPoll::Descriptor), timeout : Time::Span) : Nil
         count = LibPoll::Count.new(descriptors.size)
-        EventWait.poll_until_ready(Deadline.new(timeout)) do |ms|
+        # A fresh sub-millisecond wait gets one poll tick, even if its
+        # original duration is shorter than a clock query.
+        deadline = Deadline.new(Math.max(timeout, 1.millisecond))
+        EventWait.poll_until_ready(deadline) do |ms|
           LibPoll.poll(descriptors, count, ms)
         end
       end
 
       def self.poll_ms(remaining : Time::Span) : Int32
-        # Only the validated initial budget and positive remainders reach poll.
+        # Only positive remainders reach poll.
         Timeout.to_ms(Math.min(remaining, Int32::MAX.milliseconds)).to_i
       end
 
       def self.poll_until_ready(deadline, & : Int32 -> Int32) : Nil
-        remaining = deadline.duration
-        loop do
+        while remaining = deadline.remaining?
           result = yield poll_ms(remaining)
           return if result.positive?
           if result.negative?
             error = Errno.value
             raise OSError.new(error.message, error.value) unless error == Errno::EINTR
           end
-          remaining = deadline.remaining? || return
         end
       end
     {% end %}
