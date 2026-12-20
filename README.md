@@ -261,6 +261,20 @@ end
 > **configuration write** on the same connection raises
 > `SerialPort::ConfigurationConflictError`. This guard does not block data transfers.
 
+> [!WARNING]
+> On POSIX, stock libserialport 0.1.1 and 0.1.2 can report success without
+> changing RTS/CTS hardware flow control. After requesting a change, read
+> both settings back from the port rather than checking the snapshot you edited.
+
+For example, to enable RTS/CTS and verify the result:
+
+```crystal
+port.configure(flow_control: :rts_cts)
+unless port.read_config.matches?(rts: :flow_control, cts: :flow_control)
+  raise "Could not confirm RTS/CTS flow control"
+end
+```
+
 <details>
 <summary>How editing blocks and flow control work</summary>
 
