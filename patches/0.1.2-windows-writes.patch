@@ -24,38 +24,95 @@
 +		}
  		DEBUG("Previous write completed");
  	}
-@@ -959,4 +968,26 @@
+@@ -959,4 +968,78 @@
  	RETURN_OK();
  }
 +
-+/* Check the original monotonic budget and round positive remaining time up.
-+ * A zero COMMTIMEOUTS constant means no timeout, not an expired deadline. */
-+static bool write_remaining_ms(struct timeout *timeout, DWORD *ms)
++/* Keep the original duration and start counter separate so even a long
++ * finite timeout cannot overflow an absolute counter deadline. */
++struct write_timeout {
++	DWORD ms;
++	uint64_t frequency, start;
++};
++
++static enum sp_return start_write_timeout(struct write_timeout *timeout, DWORD ms)
 +{
-+	struct time rounded;
++	LARGE_INTEGER frequency, count;
++
++	timeout->ms = ms;
++	if (ms) {
++		QueryPerformanceCounter(&count);
++		if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0)
++			RETURN_FAIL("QueryPerformanceFrequency() failed");
++		timeout->frequency = (uint64_t) frequency.QuadPart;
++		timeout->start = (uint64_t) count.QuadPart;
++	}
++	RETURN_OK();
++}
++
++/* The fractional second normally fits a multiplication by 1000. Fall back
++ * to comparing tick thresholds for very large counter frequencies. */
++static DWORD fraction_ms(uint64_t ticks, uint64_t frequency)
++{
++	if (ticks <= UINT64_MAX / 1000)
++		return (DWORD) (ticks * 1000 / frequency);
++
++	DWORD low = 0, high = 1000;
++	while (high - low > 1) {
++		DWORD mid = low + (high - low) / 2;
++		uint64_t threshold = (frequency / 1000) * mid +
++			((frequency % 1000) * mid + 999) / 1000;
++		if (ticks < threshold)
++			high = mid;
++		else
++			low = mid;
++	}
++	return low;
++}
++
++/* Subtract elapsed whole milliseconds from the integer budget. This is
++ * equivalent to rounding positive remaining time up, without truncating
++ * the frequency to ticks per millisecond or multiplying the full budget. */
++static bool write_remaining_ms(const struct write_timeout *timeout, DWORD *ms)
++{
++	LARGE_INTEGER count;
++	uint64_t elapsed, seconds, elapsed_ms;
 +
 +	if (!timeout->ms) {
 +		*ms = 0;
 +		return true;
 +	}
 +
-+	if (timeout_check(timeout) || timeout->delta.ticks <= 0)
++	QueryPerformanceCounter(&count);
++	elapsed = (uint64_t) count.QuadPart - timeout->start;
++	if (elapsed <= UINT64_MAX / 1000) {
++		elapsed_ms = elapsed * 1000 / timeout->frequency;
++	} else {
++		seconds = elapsed / timeout->frequency;
++		if (seconds > timeout->ms / 1000)
++			return false;
++		elapsed_ms = seconds * 1000 +
++			fraction_ms(elapsed % timeout->frequency, timeout->frequency);
++	}
++	if (elapsed_ms >= timeout->ms)
 +		return false;
 +
-+	*ms = timeout_remaining_ms(timeout);
-+	time_set_ms(&rounded, *ms);
-+	if (*ms < MAXDWORD && time_greater(&timeout->delta, &rounded))
-+		++*ms;
++	*ms = timeout->ms - (DWORD) elapsed_ms;
 +	return true;
 +}
 +
  #endif
  
-@@ -989,4 +1020,20 @@
- 
- 	timeout_start(&timeout, timeout_ms);
+@@ -986,7 +1069,22 @@
+ 	const uint8_t *write_ptr = (uint8_t *) buf;
+ 	bool result;
+-	struct timeout timeout;
+-
+-	timeout_start(&timeout, timeout_ms);
++	struct write_timeout timeout;
++
++	TRY(start_write_timeout(&timeout, timeout_ms));
 +	/* Account for an earlier asynchronous write in the same budget. */
-+	timeout_update(&timeout);
 +	while (port->writing && timeout_ms) {
 +		DWORD wait_result;
 +
@@ -72,7 +129,7 @@
 +	}
  
  	TRY(await_write_completion(port));
-@@ -994,10 +1041,21 @@
+@@ -994,10 +1092,21 @@
  	while (total_bytes_written < count) {
  
 -		if (timeout_check(&timeout))
@@ -92,13 +149,13 @@
 +				break;
 +			if (adjusted_ms < remaining_ms) {
 +				TRY(set_write_timeout(port, adjusted_ms));
-+				if (timeout_check(&timeout) || timeout.delta.ticks <= 0)
++				if (!write_remaining_ms(&timeout, &adjusted_ms))
 +					break;
 +			}
 +		}
  
  		/* Reduce write size if it exceeds the WriteFile limit. */
-@@ -1012,26 +1070,18 @@
+@@ -1012,26 +1121,18 @@
  		result = WriteFile(port->hdl, write_ptr, write_size, NULL, &port->write_ovl);
  
 -		timeout_update(&timeout);
@@ -134,7 +191,7 @@
 +			break;
  	}
  
-@@ -1112,15 +1162,8 @@
+@@ -1112,15 +1213,8 @@
  	size_t buf_bytes;
  
 -	/* Check whether previous write is complete. */
@@ -154,7 +211,7 @@
 +	TRY(await_write_completion(port));
  
  	/* Set timeout. */
-@@ -1135,19 +1178,17 @@
+@@ -1135,19 +1229,17 @@
  	memcpy(port->write_buf, buf, buf_bytes);
  
 -	/* Start asynchronous write. */

@@ -1,7 +1,7 @@
 """Exercise Windows blocking writes against a deterministic native clock.
 
-Compile the upstream write implementation and timing functions with mocked
-Windows wait and completion calls. No serial hardware or actual days-long
+Compile the patched write implementation with mocked Windows wait and
+completion calls. No serial hardware or actual days-long
 waits are necessary.
 """
 from native_probe import extract, read_source, run_probe
@@ -9,8 +9,6 @@ from native_probe import extract, read_source, run_probe
 source = read_source()
 functions = extract(source, "SP_API enum sp_return sp_drain(", "SP_API enum sp_return sp_nonblocking_write(")
 functions += extract(source, "SP_API enum sp_return sp_nonblocking_write(", "\n}\n") + "\n}\n"
-clock = extract(read_source("timing.c"), "SP_PRIV void time_get(")
-definitions = extract(read_source("libserialport_internal.h"), "struct time {", "SP_PRIV void time_get(")
 
 probe = r"""
 #include <stdint.h>
@@ -24,7 +22,6 @@ probe = r"""
 #define HasOverlappedIoCompleted(ovl) (!busy)
 
 #define _WIN32 1
-#define SP_PRIV
 #define SP_API
 #define TRUE 1
 #define FALSE 0
@@ -56,7 +53,6 @@ typedef struct {
     DWORD ReadIntervalTimeout, ReadTotalTimeoutMultiplier, ReadTotalTimeoutConstant;
     DWORD WriteTotalTimeoutMultiplier, WriteTotalTimeoutConstant;
 } COMMTIMEOUTS;
-struct timeval { long tv_sec, tv_usec; };
 struct sp_port {
     HANDLE hdl;
     OVERLAPPED write_ovl;
@@ -75,11 +71,13 @@ static int busy, failed, flushes;
 static BOOL FlushFileBuffers(HANDLE h) { (void)h; ++flushes; return TRUE; }
 static void AcquireSRWLockExclusive(int *lock) { ++*lock; }
 static void ReleaseSRWLockExclusive(int *lock) { --*lock; }
-static int64_t ticks, previous_completion, first_write_ticks;
+static int64_t ticks, previous_completion, first_write_ticks, frequency;
+static int frequency_calls;
 static int signal_error, previous_completed, waits, writes, completions, premature_waits;
 static DWORD wait_ms[4], write_ms[4], error_code;
 static BOOL QueryPerformanceFrequency(LARGE_INTEGER *value) {
-    value->QuadPart = 1000000;
+    ++frequency_calls;
+    value->QuadPart = frequency;
     return TRUE;
 }
 static BOOL QueryPerformanceCounter(LARGE_INTEGER *value) {
@@ -93,12 +91,14 @@ static DWORD WaitForSingleObject(HANDLE h, DWORD ms) {
     if (waits >= 4) return WAIT_FAILED;
     wait_ms[waits++] = ms;
     if (signal_error) return WAIT_FAILED;
-    if (ms == INFINITE || ticks + (int64_t)ms * 1000 >= previous_completion) {
+    int64_t interval_ticks = (frequency / 1000) * ms +
+        ((frequency % 1000) * ms + 999) / 1000;
+    if (ms == INFINITE || interval_ticks >= previous_completion - ticks) {
         ticks = previous_completion;
         previous_completed = 1;
         return WAIT_OBJECT_0;
     }
-    ticks += (int64_t)ms * 1000;
+    ticks += interval_ticks;
     return WAIT_TIMEOUT;
 }
 static BOOL GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, BOOL wait) {
@@ -150,7 +150,7 @@ static BOOL WriteFile(HANDLE h, const void *buf, DWORD size, DWORD *written, OVE
     }
     return TRUE;
 }
-""" + definitions + clock + functions + r"""
+""" + functions + r"""
 
 static struct sp_port port;
 
@@ -168,6 +168,8 @@ static void reset(BOOL writing, int64_t completes_at) {
     submit_pending = setup_ticks = correction_ticks = settings_calls = fail_correction = 0;
     error_code = 0;
     ticks = first_write_ticks = 0;
+    frequency = 1000000;
+    frequency_calls = 0;
     waits = writes = completions = premature_waits = signal_error = 0;
 }
 
@@ -278,6 +280,38 @@ int main(void) {
     reset(TRUE, 20000);
     CHECK(sp_blocking_write(&port, data, 4, 0) == 4);
     CHECK(!port.writing && completions == 1 && write_ms[0] == 0);
+    CHECK(frequency_calls == 0);
+
+    /* A counter frequency not divisible by 1000 must not truncate
+       a long duration or lose a last fractional millisecond. */
+    reset(FALSE, 0);
+    frequency = 3579545;
+    first_write_ticks = frequency * 9999 / 1000;
+    CHECK(sp_blocking_write(&port, data, 8, 10000) == 8);
+    CHECK(writes == 2 && write_ms[0] == 10000 && write_ms[1] == 2);
+    CHECK(frequency_calls == 1);
+
+    /* Large frequencies and maximum durations must not overflow an
+       absolute deadline or a ticks-to-milliseconds product. */
+    reset(FALSE, 0);
+    frequency = INT64_MAX;
+    first_write_ticks = frequency / 2 + 1;
+    CHECK(sp_blocking_write(&port, data, 8, 1000) == 8);
+    CHECK(writes == 2 && write_ms[0] == 1000 && write_ms[1] == 500);
+    CHECK(frequency_calls == 1);
+
+    reset(FALSE, 0);
+    frequency = INT64_C(10000000000);
+    first_write_ticks = frequency * 10;
+    CHECK(sp_blocking_write(&port, data, 8, MAXDWORD) == 8);
+    CHECK(writes == 2 && write_ms[0] == MAXDWORD && write_ms[1] == MAXDWORD - 10000);
+    CHECK(frequency_calls == 1);
+
+    reset(TRUE, (int64_t)3579545 * MAXDWORD / 1000 - 1);
+    frequency = 3579545;
+    CHECK(sp_blocking_write(&port, data, 4, MAXDWORD) == 4);
+    CHECK(waits == 2 && wait_ms[0] == MAXDWORD - 1 && wait_ms[1] == 1);
+    CHECK(write_ms[0] == 1 && frequency_calls == 1);
 
     reset(TRUE, 20000);
     signal_error = 1;
