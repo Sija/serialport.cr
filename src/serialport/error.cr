@@ -103,7 +103,7 @@ module SerialPort
 
   class ConfigurationConflictError < InvalidStateError; end
 
-  # The wrapper cannot perform this operation. No native call was made.
+  # The wrapper cannot perform this operation. No transfer was attempted.
   class UnsupportedOperationError < Error; end
 
   class NativeError < Error

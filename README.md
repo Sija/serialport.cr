@@ -178,6 +178,10 @@ Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 | Derive a copy, optionally clearing fields with `nil` | `config.with` |
 | Combine configurations, ignoring unspecified fields | `config.merge` |
 
+Use `data_bits` from 5 through 8 and `stop_bits` of 1 or 2. Other counts
+raise `ArgumentError` before reaching the driver. A device may impose
+further restrictions on combinations of settings.
+
 Passing a reusable `Config` as `settings` never modifies it. The block forms
 differ in what they yield and whether they restore the previous settings.
 
@@ -648,6 +652,11 @@ wait for a byte count accept up to `SerialPort::MAX_TRANSFER_TIMEOUT`
 Windows and identical elsewhere. For example, cap a long wait with
 `deadline.remaining(max: SerialPort::MAX_READINESS_TIMEOUT)`.
 
+On POSIX, blocking reads and writes require a descriptor below
+`FD_SETSIZE` because the native library uses `select`. Higher descriptors
+raise `SerialPort::UnsupportedOperationError`; use event waits and
+nonblocking I/O instead.
+
 Blocking calls occupy the calling thread. Use the nonblocking methods when
 other fibers need to run on that thread.
 
@@ -781,7 +790,10 @@ combine flags with `SerialPort::Event.flags(RxReady, Error)`.
 The native wait blocks the calling thread and returns on either an event or
 a timeout. Always check the subsequent operation’s result. A `nil` timeout
 waits indefinitely. On Windows, receive and error events share a handle,
-so either event can wake a receive wait.
+so either event can wake a receive wait. Windows allows 64 wait handles
+per set. Each port uses one handle for receive and/or error and another
+for transmit if requested. Exceeding the limit raises `ArgumentError`
+without changing the set.
 
 On POSIX, finite `port.wait` and `events.wait` calls use `poll` with a
 monotonic deadline. An interrupted wait retries with the remaining budget,
