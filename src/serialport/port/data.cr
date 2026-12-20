@@ -150,6 +150,9 @@ module SerialPort
       SerialPort.validate_flags!(events, "Invalid event selection")
       Timeout.validate!(timeout, readiness: true)
       check_open!
+      {% if flag?(:unix) %}
+        return EventWait.new.wait(handle, events, timeout) if timeout
+      {% end %}
       SerialPort.check! LibSerialPort.new_event_set(out set)
       begin
         SerialPort.check! LibSerialPort.add_port_events(set, self, events)

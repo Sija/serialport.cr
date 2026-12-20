@@ -899,8 +899,9 @@ access across threads and fibers, including across yields in a block.
   output queue checks, drain and output-only discards.
 - Register events with exclusive access. Only a pre-registered
   `EventSet#wait` using RX-only or TX-only events qualifies as a read or
-  write respectively. Serialize `Port#wait` with other operations because
-  it registers events on every call.
+  write respectively. Serialize `Port#wait` with other operations for
+  portability. Finite POSIX waits poll the borrowed descriptor directly;
+  indefinite waits and Windows waits register events on each call.
 - Serialize all other operations with respect to both sides, including open,
   close, configuration, signals, combined waits and discarding both buffers.
   Wait for active I/O to finish before closing. Use finite timeouts if a

@@ -21,25 +21,28 @@ module SerialPort
     {% if flag?(:unix) %}
       @descriptors : Slice(LibPoll::Descriptor)?
 
-      private def wait_finite(set : LibSerialPort::EventSet, timeout : Time::Span) : Nil
-        if set.count == 1
-          single = StaticArray[descriptor(set, 0)]
-          poll(single.to_slice, timeout)
-        else
-          # Each EventSet owns its wait state and resets it on mutation.
-          # poll overwrites revents on every call; fd and events are inputs.
-          descriptors = @descriptors ||= Slice(LibPoll::Descriptor).new(set.count.to_i) { |i| descriptor(set, i) }
-          poll(descriptors, timeout)
-        end
+      def wait(fd : LibC::Int, mask : Event, timeout : Time::Span) : Nil
+        single = StaticArray[descriptor(fd, mask)]
+        poll(single.to_slice, timeout)
       end
 
-      private def descriptor(set : LibSerialPort::EventSet, index : Int32) : LibPoll::Descriptor
-        mask = set.masks[index]
+      private def wait_finite(set : LibSerialPort::EventSet, timeout : Time::Span) : Nil
+        handles = set.handles.as(LibC::Int*)
+        return wait(handles[0], set.masks[0], timeout) if set.count == 1
+
+        # poll overwrites revents on every call; fd and events are inputs.
+        descriptors = @descriptors ||= Slice(LibPoll::Descriptor).new(set.count.to_i) do |i|
+          descriptor(handles[i], set.masks[i])
+        end
+        poll(descriptors, timeout)
+      end
+
+      private def descriptor(fd : LibC::Int, mask : Event) : LibPoll::Descriptor
         events = 0_i16
         events |= LibPoll::POLLIN if mask.rx_ready?
         events |= LibPoll::POLLOUT if mask.tx_ready?
         events |= LibPoll::POLLERR if mask.error?
-        LibPoll::Descriptor.new(fd: set.handles.as(LibC::Int*)[index], events: events)
+        LibPoll::Descriptor.new(fd: fd, events: events)
       end
 
       private def poll(descriptors : Slice(LibPoll::Descriptor), timeout : Time::Span) : Nil

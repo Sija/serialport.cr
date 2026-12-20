@@ -1,6 +1,49 @@
 require "./spec_helper"
 
 {% if flag?(:unix) %}
+  private class PipeWaitPort < TestPort
+    getter handle_queries = 0
+
+    def initialize(@fd : Int32)
+      super()
+    end
+
+    private def native_get_handle(result : Handle*) : SerialPort::ReturnCode
+      @handle_queries += 1
+      result.value = @fd
+      SerialPort::ReturnCode::Ok
+    end
+  end
+
+  describe SerialPort::Port, "#wait" do
+    it "polls the borrowed descriptor directly for finite waits" do
+      IO.pipe do |reader, writer|
+        port = PipeWaitPort.new(reader.fd)
+        port.open
+        expect_raises(ArgumentError) { port.wait(:none, 1.second) }
+        expect_raises(ArgumentError) { port.wait(:rx_ready, Time::Span::ZERO) }
+        port.handle_queries.should eq(0)
+        Time.measure { port.wait(:rx_ready, 20.milliseconds) }.should be >= 15.milliseconds
+        writer.write_byte(42_u8)
+        writer.flush
+        mask = SerialPort::Event::RxReady | SerialPort::Event::Error
+        Time.measure { port.wait(mask, 2.seconds) }.should be < 1.second
+        port.handle_queries.should eq(2)
+        reader.read_byte.should eq(42_u8)
+        port.close
+      end
+    end
+
+    it "keeps indefinite waits on the native registration path" do
+      port = PipeWaitPort.new(-1)
+      port.open
+      # TestPort's null native port is rejected before the indefinite wait.
+      expect_raises(SerialPort::InvalidArgumentError) { port.wait(:rx_ready) }
+      port.handle_queries.should eq(0)
+      port.close
+    end
+  end
+
   private class PollClock
     def initialize(@remaining : Time::Span)
     end
