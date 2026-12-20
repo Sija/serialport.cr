@@ -75,6 +75,17 @@ end
 
 ### Opening and discovering ports
 
+`Port.new` and both forms of `Port.open` accept a device name as a `String`
+or a `Path`. A path is passed to the native library as written, without
+normalization. The port's `name` is always a `String`.
+
+```crystal
+device = Path["/dev", "ttyUSB0"]
+SerialPort::Port.open(device, :read) do |connection|
+  puts connection.name
+end
+```
+
 `Port.open` closes the port when the block exits, even on an exception.
 Without a block, it returns an open port that you must close. `Port.new`
 returns a closed port. Use `port.open?` to check its state. `port.mode` reports
