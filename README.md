@@ -149,7 +149,8 @@ Counts refer to calls made by the wrapper, excluding code in your block.
 The native library may read the device even for a partial write. Each
 nonempty configuration takes one write; restoration is a separate write.
 Empty configurations skip the write. Without a block, `configure` also
-skips the read if all keywords are omitted or `nil`.
+skips the read if all keywords are omitted or `nil`, or if the supplied
+configuration is empty.
 
 Use `configure` to edit a fresh snapshot with keywords, a block, or both.
 Non-nil keywords are applied to the snapshot before the block runs. The
@@ -164,6 +165,18 @@ end
 ```
 
 The snapshot is applied once if the block completes normally.
+
+Use `port.configure(settings)` to overlay a reusable configuration on a fresh
+device snapshot. The block edits that snapshot, not `settings`. If you only
+want to write the specified fields without a snapshot, use
+`port.apply_config(settings)` instead.
+
+```crystal
+settings = SerialPort::Port::Config.new(baud_rate: 19200, parity: :even)
+port.configure(settings) do |snapshot|
+  snapshot.stop_bits = 2
+end
+```
 
 Each `port.read_config` call reads a fresh `SerialPort::Port::Config` snapshot.
 Reuse it to inspect several settings. Applying a snapshot with
