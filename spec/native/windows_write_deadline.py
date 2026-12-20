@@ -8,7 +8,7 @@ from native_probe import extract, read_source, run_probe
 
 source = read_source()
 functions = "#ifdef _WIN32\n" + extract(
-    source, "static enum sp_return await_write_completion(", "SP_API enum sp_return sp_nonblocking_write("
+    source, "static enum sp_return set_io_timeouts(", "SP_API enum sp_return sp_nonblocking_write("
 )
 clock = extract(read_source("timing.c"), "SP_PRIV void time_get(")
 definitions = extract(read_source("libserialport_internal.h"), "struct time {", "SP_PRIV void time_get(")
@@ -48,11 +48,19 @@ typedef int BOOL;
 typedef intptr_t HANDLE;
 typedef struct { int64_t QuadPart; } LARGE_INTEGER;
 typedef struct { HANDLE hEvent; } OVERLAPPED;
-typedef struct { DWORD WriteTotalTimeoutConstant; } COMMTIMEOUTS;
+typedef struct {
+    DWORD ReadIntervalTimeout, ReadTotalTimeoutMultiplier, ReadTotalTimeoutConstant;
+    DWORD WriteTotalTimeoutMultiplier, WriteTotalTimeoutConstant;
+} COMMTIMEOUTS;
 struct timeval { long tv_sec, tv_usec; };
-struct sp_port { HANDLE hdl; OVERLAPPED write_ovl; BOOL writing; COMMTIMEOUTS timeouts; };
+struct sp_port { HANDLE hdl; OVERLAPPED write_ovl; BOOL writing; int timeouts_lock; COMMTIMEOUTS timeouts; };
 enum sp_return { SP_OK = 0, SP_ERR_ARG = -1, SP_ERR_FAIL = -2 };
 
+static DWORD transferred, completion_limit;
+static int submit_pending, setup_ticks;
+static void SetLastError(DWORD error);
+static void AcquireSRWLockExclusive(int *lock) { ++*lock; }
+static void ReleaseSRWLockExclusive(int *lock) { --*lock; }
 static int64_t ticks, previous_completion, first_write_ticks;
 static int signal_error, previous_completed, waits, writes, completions, premature_waits;
 static DWORD wait_ms[4], write_ms[4], error_code;
@@ -64,6 +72,7 @@ static BOOL QueryPerformanceCounter(LARGE_INTEGER *value) {
     value->QuadPart = ticks;
     return TRUE;
 }
+static void SetLastError(DWORD error) { error_code = error; }
 static DWORD GetLastError(void) { return error_code; }
 static DWORD WaitForSingleObject(HANDLE h, DWORD ms) {
     (void)h;
@@ -80,6 +89,10 @@ static DWORD WaitForSingleObject(HANDLE h, DWORD ms) {
 }
 static BOOL GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, BOOL wait) {
     (void)h; (void)ovl;
+    if (writes) {
+        *size = transferred;
+        return TRUE;
+    }
     ++completions;
     if (!previous_completed) {
         /* Simulate an unbounded wait by advancing the clock to completion. */
@@ -93,16 +106,8 @@ static BOOL GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, BOOL wai
 }
 static BOOL SetCommTimeouts(HANDLE h, COMMTIMEOUTS *settings) {
     (void)h; (void)settings;
+    ticks += setup_ticks;
     return TRUE;
-}
-/* Use the transaction helper signature if the timeout patch precedes this one.
- * Its failure paths are independently tested by windows_timeouts.py. */
-static enum sp_return set_write_timeout(struct sp_port *port, DWORD ms) {
-    COMMTIMEOUTS settings = port->timeouts;
-    settings.WriteTotalTimeoutConstant = ms;
-    if (!SetCommTimeouts(port->hdl, &settings)) return SP_ERR_FAIL;
-    port->timeouts = settings;
-    return SP_OK;
 }
 static struct sp_port *active_port;
 static BOOL WriteFile(HANDLE h, const void *buf, DWORD size, DWORD *written, OVERLAPPED *ovl) {
@@ -110,6 +115,11 @@ static BOOL WriteFile(HANDLE h, const void *buf, DWORD size, DWORD *written, OVE
     if (writes >= 4) return FALSE;
     write_ms[writes++] = active_port->timeouts.WriteTotalTimeoutConstant;
     if (writes == 1) ticks += first_write_ticks;
+    transferred = size < completion_limit ? size : completion_limit;
+    if (submit_pending) {
+        error_code = ERROR_IO_PENDING;
+        return FALSE;
+    }
     return TRUE;
 }
 """ + definitions + clock + functions + r"""
@@ -121,12 +131,30 @@ static void reset(BOOL writing, int64_t completes_at) {
     active_port = &port;
     previous_completion = completes_at;
     previous_completed = !writing;
+    completion_limit = MAXDWORD;
+    submit_pending = setup_ticks = 0;
     ticks = first_write_ticks = 0;
     waits = writes = completions = premature_waits = signal_error = 0;
 }
 
 int main(void) {
     const char data[8] = {0};
+
+    for (int pending = 0; pending <= 1; ++pending) {
+        reset(FALSE, 0);
+        completion_limit = 2;
+        submit_pending = pending;
+        CHECK(sp_blocking_write(&port, data, 4, 10) == 2 && writes == 1);
+
+        reset(FALSE, 0);
+        completion_limit = 0;
+        submit_pending = pending;
+        CHECK(sp_blocking_write(&port, data, 4, 10) == 0 && writes == 1);
+    }
+
+    reset(FALSE, 0);
+    setup_ticks = 10000;
+    CHECK(sp_blocking_write(&port, data, 4, 10) == 0 && writes == 0);
 
     reset(TRUE, 20000);
     CHECK(sp_blocking_write(&port, data, 4, 10) == 0);

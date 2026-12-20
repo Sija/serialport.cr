@@ -1,0 +1,48 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -986,6 +986,9 @@
+ 			break;
+ 
+ 		TRY(set_write_timeout(port, remaining_ms));
++		/* Updating the driver settings may have consumed the budget. */
++		if (timeout_ms && (timeout_check(&timeout) || timeout.delta.ticks <= 0))
++			break;
+ 
+ 		/* Reduce write size if it exceeds the WriteFile limit. */
+ 		remaining_bytes = count - total_bytes_written;
+@@ -998,26 +1001,20 @@
+ 
+ 		result = WriteFile(port->hdl, write_ptr, write_size, NULL, &port->write_ovl);
+ 
+-		if (result) {
+-			DEBUG("Write completed immediately");
+-			bytes_written = write_size;
+-		} else if (GetLastError() == ERROR_IO_PENDING) {
+-			DEBUG("Waiting for write to complete");
+-			if (GetOverlappedResult(port->hdl, &port->write_ovl, &bytes_written, TRUE) == 0) {
+-				if (GetLastError() == ERROR_SEM_TIMEOUT) {
+-					DEBUG("Write timed out");
+-					break;
+-				} else {
+-					RETURN_FAIL("GetOverlappedResult() failed");
+-				}
+-			}
+-			DEBUG_FMT("Write completed, %d/%d bytes written", bytes_written, write_size);
+-		} else {
++		if (!result && GetLastError() != ERROR_IO_PENDING)
+ 			RETURN_FAIL("WriteFile() failed");
++
++		/* Success can mean a partial transfer, even on immediate completion. */
++		if (!GetOverlappedResult(port->hdl, &port->write_ovl, &bytes_written, TRUE)) {
++			if (GetLastError() == ERROR_SEM_TIMEOUT)
++				break;
++			RETURN_FAIL("GetOverlappedResult() failed");
+ 		}
+ 
+ 		write_ptr += bytes_written;
+ 		total_bytes_written += bytes_written;
++		if (bytes_written < write_size)
++			break;
+ 	}
+ 
+ 	RETURN_INT((int) total_bytes_written);
