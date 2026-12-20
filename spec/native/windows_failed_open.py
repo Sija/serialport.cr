@@ -12,6 +12,7 @@ checks = extract(source, "#define CHECK_PORT()", "#ifdef WIN32\n/** To be called
 macros = extract(header, "/* Debug output macros.", "SP_PRIV struct sp_port **list_append(")
 
 probe = r"""
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,6 +74,7 @@ static int fail_step, steps, handles, bad_closes;
 static HANDLE fail_close;
 static int pending, canceled, completions, purged, bad_io;
 static DWORD cancel_error;
+#define HasOverlappedIoCompleted(ovl) (!(pending & (1 << (ovl)->hEvent)))
 static BOOL CancelIoEx(HANDLE h, OVERLAPPED *ovl) {
     if (h != 1 || (ovl->hEvent != 3 && ovl->hEvent != 4) ||
             !(pending & (1 << ovl->hEvent))) {

@@ -4,7 +4,9 @@ from native_probe import extract, read_source, run_probe
 
 source = read_source()
 functions = extract(source, "static enum sp_return restart_wait(", "#endif")
-functions += extract(source, "static bool wait_needs_restart(", "/* Always retrieve the transferred byte count")
+functions += extract(source, "static bool wait_needs_restart(", "#endif")
+functions += extract(source, "static enum sp_return restart_wait_if_needed(", "/* Always retrieve the transferred byte count")
+functions += extract(source, "SP_API enum sp_return sp_flush(", "\n}\n") + "\n}\n"
 functions += extract(source, "SP_API enum sp_return sp_input_waiting(", "SP_API enum sp_return sp_output_waiting(")
 
 probe = r"""
@@ -18,6 +20,9 @@ probe = r"""
 #define TRACE(...)
 #define CHECK_OPEN_PORT()
 #define DEBUG_FMT(...)
+#define RETURN_ERROR(code, msg) return (code)
+#define PURGE_RXCLEAR 1
+#define PURGE_TXCLEAR 2
 #define RETURN_INT(count) return (count)
 #define TRUE 1
 #define FALSE 0
@@ -35,10 +40,12 @@ typedef uint32_t DWORD;
 typedef int HANDLE;
 typedef struct { int completed; } OVERLAPPED;
 typedef struct { DWORD cbInQue; } COMSTAT;
-enum sp_return { SP_OK = 0, SP_ERR_FAIL = -2 };
+enum sp_return { SP_OK = 0, SP_ERR_ARG = -1, SP_ERR_FAIL = -2 };
+enum sp_buffer { SP_BUF_INPUT = 1, SP_BUF_OUTPUT = 2, SP_BUF_BOTH = 3 };
 struct sp_port {
     HANDLE hdl;
-    OVERLAPPED wait_ovl;
+    OVERLAPPED wait_ovl, write_ovl;
+    int writing;
     DWORD events;
     int wait_running, last_wait_thread_exited;
 };
@@ -78,6 +85,24 @@ static int ClearCommError(HANDLE h, DWORD *errors, COMSTAT *status) {
         queued = 1;
         port.wait_ovl.completed = 1;
         arrival = 0;
+    }
+    return TRUE;
+}
+
+static enum sp_return cancel_pending_io(struct sp_port *p, OVERLAPPED *ovl) {
+    abort(); /* No output is pending in these receive tests. */
+}
+
+static int PurgeComm(HANDLE h, DWORD flags) {
+    (void)h;
+    if (flags & PURGE_RXCLEAR) {
+        queued = 0;
+        if (arrival) {
+            /* The purge has finished, but sp_flush has not returned yet. */
+            queued = 1;
+            port.wait_ovl.completed = 1;
+            arrival = 0;
+        }
     }
     return TRUE;
 }
@@ -183,6 +208,22 @@ int main(void) {
     CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
     CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
     CHECK(!port.last_wait_thread_exited);
+
+    for (int mask = SP_BUF_INPUT; mask <= SP_BUF_BOTH; mask += 2) {
+        reset(1, 0);
+        arrival = 1;
+        CHECK(sp_flush(&port, mask) == SP_OK);
+        CHECK(queued == 1 && !harvested && !rearms && port.wait_ovl.completed);
+
+        reset(1, 1);
+        queued = 1;
+        CHECK(sp_flush(&port, mask) == SP_OK);
+        CHECK(!queued && harvested == 1 && rearms == 1 && port.wait_running);
+    }
+
+    reset(1, 1);
+    CHECK(sp_flush(&port, SP_BUF_OUTPUT) == SP_OK);
+    CHECK(!harvested && !rearms && port.wait_ovl.completed);
 
     /* A nonempty queue snapshot must preserve the signaled wait. */
     reset(1, 1);
