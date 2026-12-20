@@ -1018,6 +1018,17 @@ to observed statuses in registration order. Only ports with events appear;
 an empty hash means timeout. Both forms of <code>wait_result</code> raise
 <code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code> on non-POSIX platforms. Use <code>wait</code>
 for portable code.</p>
+<p>For repeated POSIX waits, reuse an identity-keyed hash rather than allocating
+a new one on every call:</p>
+<pre><code class="language-crystal">ready <span class="o">=</span> <span class="t">Hash</span>(<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>, <span class="t">SerialPort</span><span class="t">::</span><span class="t">WaitStatus</span>).new.compare_by_identity
+<span class="n">10</span>.times <span class="k">do</span>
+  events.wait_result_into(ready, timeout: <span class="n">100</span>.milliseconds)
+  ready.each { <span class="o">|</span>device, status<span class="o">|</span> puts <span class="s">&quot;</span><span class="i">#{</span>device.name<span class="i">}</span><span class="s">: </span><span class="i">#{</span>status<span class="i">}</span><span class="s">&quot;</span> }
+<span class="k">end</span></code></pre>
+<p><code>wait_result_into</code> returns the same hash. Validation errors leave it unchanged;
+timeouts and polling errors leave it empty. Do not share the hash during a wait.
+Nested waits or registrations from destination callbacks raise <code>InvalidStateError</code>.
+Use <code>wait_result</code> instead if earlier snapshots must remain independent.</p>
 <p>For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.
 During registration, nested additions and waits raise <code>InvalidStateError</code>.
@@ -1109,8 +1120,9 @@ including across yields in a block.</p>
 output queue checks, drain and output-only discards.</li>
 <li>Register events with exclusive access. Serialize all operations on the
 same event set, including waits: polling updates its descriptor storage.
-For each port, a pre-registered <code>EventSet#wait</code> or <code>EventSet#wait_result</code>
-with RX-only or TX-only events counts as a read or write respectively.
+For each port, a pre-registered <code>EventSet#wait</code>, <code>EventSet#wait_result</code> or
+<code>EventSet#wait_result_into</code> with RX-only or TX-only events counts as a
+read or write respectively.
 Serialize <code>Port#wait</code> and <code>Port#wait_result</code> with other port operations.
 On POSIX they poll the borrowed descriptor directly. On Windows,
 <code>Port#wait</code> registers events on each call.</li>
