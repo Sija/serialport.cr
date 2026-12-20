@@ -604,8 +604,12 @@ port.write_bytes(1.0, format)     # 8 bytes
 port.write_bytes(1.0_f32, format) # 4 bytes
 ```
 
+Allocating reads accept any integer width for byte counts and for
+`read_available(max:)`. Values outside `0..Int32::MAX` raise `ArgumentError`.
+Use a smaller protocol-specific limit before allocating from a wire length.
+
 For example, suppose a device accepts a one-byte command followed by a
-little-endian 16-bit record ID. Its reply starts with a little-endian 16-bit
+little-endian 16-bit record ID. Its reply starts with a little-endian 32-bit
 payload length. Check that length before allocating the payload:
 
 ```crystal
@@ -617,7 +621,7 @@ SerialPort::Port.open("/dev/ttyUSB0") do |port|
   port.write_byte(0x01_u8, timeout: 1.second)
   port.write_bytes(42_u16, format, timeout: 1.second)
 
-  length = port.read_bytes(UInt16, format, timeout: 1.second)
+  length = port.read_bytes(UInt32, format, timeout: 1.second)
   raise "Unexpected frame size: #{length}" if length > 4096
   payload = port.read_fully(length, timeout: 1.second)
   STDOUT.write(payload)
@@ -677,7 +681,7 @@ deadline = SerialPort::Deadline.new(1.second)
 
 port.write_byte(0x01_u8, timeout: deadline.remaining)
 port.write_bytes(42_u16, format, timeout: deadline.remaining)
-length = port.read_bytes(UInt16, format, timeout: deadline.remaining(max: 100.milliseconds))
+length = port.read_bytes(UInt32, format, timeout: deadline.remaining(max: 100.milliseconds))
 raise "Unexpected frame size: #{length}" if length > 4096
 payload = port.read_fully(length, timeout: deadline.remaining)
 ```
