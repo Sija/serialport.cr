@@ -1,6 +1,14 @@
 --- a/serialport.c
 +++ b/serialport.c
-@@ -1168,4 +1168,26 @@
+@@ -453,4 +453,7 @@
+ 			RETURN_OK();
+ 		} else {
++			/* A terminal error consumes the request, just like success. */
++			port->wait_running = FALSE;
++			port->last_wait_thread_exited = FALSE;
+ 			RETURN_FAIL("GetOverlappedResult() failed");
+ 		}
+@@ -1168,4 +1171,26 @@
  
  #ifdef _WIN32
 +/* A completed or aborted receive wait must be rearmed once no input remains. */
@@ -27,23 +35,24 @@
 +
  /* Restart wait operation if buffer was emptied. */
  static enum sp_return restart_wait_if_needed(struct sp_port *port, unsigned int bytes_read)
-@@ -1173,10 +1195,10 @@
+@@ -1173,10 +1198,10 @@
  	DWORD errors;
  	COMSTAT comstat;
-+	bool needs_restart = wait_needs_restart(port);
- 
+-
 -	/* Only skip restarting the wait operation if we didn't have a
 -	 * wakeup immediately following the exit of the last thread that
 -	 * re-initiated the wait loop.
 -	 */
 -	if (!port->last_wait_thread_exited && bytes_read == 0)
++	bool needs_restart = wait_needs_restart(port);
++
 +	/* An empty read can follow a completed error event or an aborted
 +	 * wait. Keep a genuinely pending wait, but harvest and rearm a
 +	 * completed one once the receive queue is empty. */
 +	if (bytes_read == 0 && !port->last_wait_thread_exited && !needs_restart)
  		RETURN_OK();
  
-@@ -1184,6 +1206,21 @@
+@@ -1184,6 +1209,21 @@
  		RETURN_FAIL("ClearCommError() failed");
  
 -	if (comstat.cbInQue == 0)
@@ -67,7 +76,7 @@
 +		RETURN_FAIL("GetOverlappedResult() failed");
  
  	RETURN_OK();
-@@ -1217,16 +1254,5 @@
+@@ -1217,16 +1257,5 @@
  	TRY(set_read_timeouts(port, 0, 0, timeout_ms));
  
 -	/* Start read. */
@@ -85,7 +94,7 @@
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
  
  	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1324,25 +1350,10 @@
+@@ -1324,25 +1353,10 @@
  	TRY(set_read_timeouts(port, MAXDWORD, MAXDWORD, timeout_val));
  
 -	/* Loop until we have at least one byte, or timeout is reached. */
@@ -117,7 +126,7 @@
 +	} while (timeout_ms == 0 && bytes_read == 0);
  
  	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1424,12 +1435,7 @@
+@@ -1424,12 +1438,7 @@
  	TRY(set_read_timeouts(port, MAXDWORD, 0, 0));
  
 -	/* Do read. */
@@ -133,7 +142,7 @@
 +	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
  
  	TRY(restart_wait_if_needed(port, bytes_read));
-@@ -1463,7 +1469,11 @@
+@@ -1463,7 +1472,11 @@
  	DWORD errors;
  	COMSTAT comstat;
 +	bool needs_restart = wait_needs_restart(port);

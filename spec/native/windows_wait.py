@@ -203,6 +203,11 @@ int main(void) {
     CHECK(sp_input_waiting(&port) == SP_ERR_FAIL);
     CHECK(GetLastError() == ERROR_ACCESS_DENIED && harvested == 1 && !rearms);
 
+    /* A terminal failure must only be harvested once. */
+    CHECK(!port.wait_running);
+    CHECK(sp_input_waiting(&port) == 0);
+    CHECK(harvested == 1 && rearms == 1 && port.wait_running);
+
     reset(1, 1);
     clear_fails = 1;
     CHECK(sp_input_waiting(&port) == SP_ERR_FAIL);
