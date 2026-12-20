@@ -749,8 +749,7 @@ For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.
 
 ```crystal
-SerialPort::EventSet.open do |events|
-  events.add(port, :rx_ready)
+SerialPort::EventSet.open(port, :rx_ready) do |events|
   buffer = Bytes.new(1024)
   10.times do
     events.wait(100.milliseconds)
@@ -761,6 +760,7 @@ SerialPort::EventSet.open do |events|
 end
 ```
 
+Use `EventSet.open` without arguments to start with an empty set.
 Chain registrations with `events.add(sensor, :rx_ready).add(controller, :rx_ready)`.
 Use `size`, `empty?`, `includes?(port)` and `events_for(port)` to inspect
 registrations, not readiness. Use `events.includes?(port, :rx_ready)` to check a

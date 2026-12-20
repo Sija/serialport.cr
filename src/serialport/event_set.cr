@@ -36,6 +36,15 @@ module SerialPort
       end
     end
 
+    # Registers *port* before yielding. Closes the set even if registration
+    # fails, leaving the port open. Returns the block's result.
+    def self.open(port : Port, events : Event, &)
+      open do |set|
+        set.add(port, events)
+        yield set
+      end
+    end
+
     # Creates an empty set. Add at least one registration before waiting.
     def initialize
       SerialPort.check! LibSerialPort.new_event_set(out ptr)

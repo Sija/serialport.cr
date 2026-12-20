@@ -6,6 +6,15 @@ private class RegistrationSet < SerialPort::EventSet
   end
 end
 
+private class TrackedRegistrationSet < RegistrationSet
+  class_getter last_created : TrackedRegistrationSet?
+
+  def initialize
+    super
+    @@last_created = self
+  end
+end
+
 private class EqualRegistrationPort < TestPort
   getter label = "same device"
   def_equals_and_hash label
@@ -27,6 +36,31 @@ describe SerialPort::EventSet do
     set.closed?.should be_true
     result = RegistrationSet.open { break :done }
     result.should eq(:done)
+  end
+
+  it "registers the initial port before yielding and closes only the set" do
+    port = TestPort.new
+    port.open
+    result = TrackedRegistrationSet.open(port, :rx_ready) do |set|
+      set.should be_a(TrackedRegistrationSet)
+      set[port].should eq(SerialPort::Event::RxReady)
+      :done
+    end
+    result.should eq(:done)
+    TrackedRegistrationSet.last_created.not_nil!.closed?.should be_true
+    port.open?.should be_true
+    port.close
+  end
+
+  it "closes the scoped set without yielding if initial registration fails" do
+    port = TestPort.new
+    previous = TrackedRegistrationSet.last_created
+    expect_raises(SerialPort::ClosedError) do
+      TrackedRegistrationSet.open(port, :rx_ready) { fail "Unexpected yield" }
+    end
+    set = TrackedRegistrationSet.last_created.not_nil!
+    set.should_not be(previous)
+    set.closed?.should be_true
   end
 
   it "exposes registered ports and event masks and supports chained additions" do
