@@ -1,5 +1,15 @@
 require "./support/config_trace"
 
+private alias ResolverInput = Int32 | SerialPort::Parity | SerialPort::RTS | SerialPort::CTS | SerialPort::DTR | SerialPort::DSR | SerialPort::XonXoff
+
+private def exit_during_merge(settings : SerialPort::Port::Config)
+  settings.merge!(baud_rate: 4800, parity: :even) do |field, _, incoming|
+    return :cancelled if field == :parity
+    incoming
+  end
+  :completed
+end
+
 VERSION_PATTERN = /^\d+(\.\d+){2,3}(-\w+)?$/
 
 describe SerialPort do
@@ -243,6 +253,387 @@ describe SerialPort::Port::Config do
     expect_raises(SerialPort::ClosedError) { empty.matches?(retired) }
   end
 
+  it "merges non-nil keywords into one copy without reading overridden fields" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    reads = [] of Symbol
+    config.read_trace = reads
+    before = SerialPort::Port::Config.allocations
+    merged = config.merge(baud_rate: 0, parity: :none, data_bits: nil)
+    SerialPort::Port::Config.allocations.should eq(before + 1)
+    reads.should eq([:data_bits, :stop_bits, :rts, :cts, :dtr, :dsr, :xon_xoff])
+    merged.matches?(baud_rate: 0, parity: :none, data_bits: 8).should be_true
+    config.matches?(baud_rate: 9600, parity: :odd).should be_true
+    config.merge(parity: nil).same_settings?(config).should be_true
+    config.merge.to_unsafe.should_not eq(config.to_unsafe)
+  end
+
+  it "merges keywords in place without allocating or writing unspecified fields" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    writes = [] of Symbol
+    config.write_trace = writes
+    before = SerialPort::Port::Config.allocations
+    config.merge!(baud_rate: 0, parity: nil, xon_xoff: :disabled).should be(config)
+    config.merge!(parity: nil).merge!.should be(config)
+    SerialPort::Port::Config.allocations.should eq(before)
+    writes.should eq([:baud_rate, :xon_xoff])
+    config.matches?(baud_rate: 0, parity: :odd, xon_xoff: :disabled).should be_true
+  end
+
+  it "checks keyword merge inputs before touching settings, even for empty merges" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600)
+    writes = [] of Symbol
+    config.write_trace = writes
+    expect_raises(ArgumentError) { config.merge!(baud_rate: 4800, parity: :invalid) }
+    expect_raises(ArgumentError) { config.merge(baud_rate: -1) }
+    writes.should be_empty
+    all_fields = config.to_named_tuple
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.merge(**all_fields) }
+    expect_raises(SerialPort::ClosedError) { config.merge! }
+  end
+
+  it "accepts a reusable typed resolver with native and keyword overrides" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even)
+    resolver = ->(field : Symbol, left : ResolverInput, right : ResolverInput) { field == :baud_rate ? left : right }
+
+    copy = config.merge(overrides, &resolver)
+    copy.matches?(baud_rate: 9600, parity: :even).should be_true
+    config.merge!(baud_rate: 4800, parity: :even, &resolver).same_settings?(copy).should be_true
+  end
+
+  it "uses next as the result for just one conflict" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    config.merge!(baud_rate: 4800, parity: :even) do |field, _, incoming|
+      next if field == :baud_rate
+      incoming
+    end
+    config.baud_rate.should be_nil
+    config.parity.should eq(SerialPort::Parity::Even)
+  end
+
+  it "returns the break value or exits the caller without committing earlier resolutions" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    config.write_trace = writes = [] of Symbol
+    result = config.merge!(baud_rate: 4800, parity: :even) do |field, _, incoming|
+      break :cancelled if field == :parity
+      incoming
+    end
+    result.should eq(:cancelled)
+    exit_during_merge(config).should eq(:cancelled)
+    writes.should be_empty
+  end
+
+  it "resolves keyword conflicts from a stable snapshot into one independent copy" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    before = SerialPort::Port::Config.allocations
+    conflicts = [] of Symbol
+    copy = config.merge(baud_rate: 4800, parity: :none, data_bits: nil, stop_bits: 2) do |field, left, right|
+      conflicts << field
+      config.parity = :even
+      field == :parity ? left : right
+    end
+    SerialPort::Port::Config.allocations.should eq(before + 1)
+    conflicts.should eq([:baud_rate, :parity])
+    copy.matches?(baud_rate: 4800, parity: :odd, data_bits: 8, stop_bits: 2).should be_true
+    config.parity.should eq(SerialPort::Parity::Even)
+  end
+
+  it "resolves only specified keywords in place and clears fields on nil results" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    config.read_trace = reads = [] of Symbol
+    config.write_trace = writes = [] of Symbol
+    before = SerialPort::Port::Config.allocations
+    config.merge!(baud_rate: nil) { fail "yielded" }.should be(config)
+    result = config.merge!(baud_rate: nil, parity: :even, stop_bits: 2) do |field, _, _|
+      field.should eq(:parity)
+      nil
+    end
+    result.should be(config)
+    SerialPort::Port::Config.allocations.should eq(before)
+    reads.should eq([:parity, :stop_bits])
+    writes.should eq([:parity, :stop_bits])
+    config.parity.should be_nil
+    config.matches?(baud_rate: 9600, stop_bits: 2).should be_true
+  end
+
+  it "checks keyword inputs before resolving and results before writing" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    config.read_trace = reads = [] of Symbol
+    config.write_trace = writes = [] of Symbol
+    expect_raises(ArgumentError) { config.merge(parity: :invalid) { fail "yielded" } }
+    expect_raises(ArgumentError) { config.merge!(baud_rate: -1) { fail "yielded" } }
+    reads.should be_empty
+    expect_raises(ArgumentError, "parity") { config.merge!(baud_rate: 0, parity: :none) { 0 } }
+    writes.should be_empty
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.merge { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { config.merge! { fail "yielded" } }
+  end
+
+  it "merges specified settings without sharing or modifying either input" do
+    defaults = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    overrides = SerialPort::Port::Config.new(baud_rate: 115200, parity: :none, xon_xoff: :disabled)
+    merged = defaults.merge(overrides)
+    merged.baud_rate.should eq(115200)
+    merged.parity.should eq(SerialPort::Parity::None)
+    merged.data_bits.should eq(8)
+    merged.xon_xoff.should eq(SerialPort::XonXoff::Disabled)
+    merged.baud_rate = nil
+    defaults.baud_rate.should eq(9600)
+    overrides.baud_rate.should eq(115200)
+    overrides.data_bits.should be_nil
+  end
+
+  it "resolves only overlapping fields, including equal and zero-valued settings" do
+    defaults = SerialPort::Port::Config.new(baud_rate: 0, parity: :none, data_bits: 8, rts: :off)
+    overrides = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, stop_bits: 1, rts: :off)
+    conflicts = [] of Symbol
+    merged = defaults.merge(overrides) do |field, current, incoming|
+      conflicts << field
+      field == :baud_rate ? current : incoming
+    end
+    conflicts.should eq([:baud_rate, :parity, :rts])
+    merged.matches?(baud_rate: 0, parity: :odd, data_bits: 8, stop_bits: 1, rts: :off).should be_true
+    merged.parity = nil
+    defaults.parity.should eq(SerialPort::Parity::None)
+    overrides.parity.should eq(SerialPort::Parity::Odd)
+  end
+
+  it "resolves conflicts from snapshots taken before the first callback" do
+    current = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    incoming = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even, stop_bits: 2)
+    merged = current.merge(incoming) do |field, left, right|
+      if field == :baud_rate
+        current.clear
+        incoming.clear
+      end
+      field == :parity ? left : right
+    end
+    merged.matches?(baud_rate: 4800, parity: :odd, stop_bits: 2).should be_true
+  end
+
+  it "accepts a computed value or nil and validates the resolved field" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    merged = settings.merge(settings) { |field, _, _| field == :baud_rate ? 115200 : nil }
+    merged.baud_rate.should eq(115200)
+    merged.parity.should be_nil
+    expect_raises(ArgumentError, "parity") { settings.merge(settings) { 9600 } }
+    expect_raises(ArgumentError, "baud_rate") { settings.merge(settings) { -1 } }
+    settings.matches?(baud_rate: 9600, parity: :odd).should be_true
+  end
+
+  it "identifies the expected public field type and the actual merge result" do
+    config = SerialPort::Port::Config.new(parity: :odd)
+    expect_raises(ArgumentError, "Invalid merge result for parity: expected SerialPort::Parity or nil, got Symbol") do
+      config.merge!(config) { :none }
+    end
+    expect_raises(ArgumentError, "Invalid merge result for parity: expected SerialPort::Parity or nil, got SerialPort::RTS") do
+      config.merge(config) { SerialPort::RTS::On }
+    end
+    config.parity.should eq(SerialPort::Parity::Odd)
+    config.merge!(config) { SerialPort::Parity::None }
+    config.parity.should eq(SerialPort::Parity::None)
+    config.baud_rate = 9600
+    expect_raises(ArgumentError, "Invalid merge result for baud_rate: expected Int32 or nil, got String") do
+      config.merge(config) { "9600" }
+    end
+  end
+
+  it "checks both inputs before resolving and propagates block failures" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600)
+    error = Exception.new("conflict")
+    expect_raises(Exception) { settings.merge(settings) { raise error } }.should be(error)
+    settings.baud_rate.should eq(9600)
+    retired = settings.dup
+    retired.finalize
+    expect_raises(SerialPort::ClosedError) { settings.merge(retired) { fail "yielded" } }
+    settings.read_trace = reads = [] of Symbol
+    expect_raises(SerialPort::ClosedError) { retired.merge(settings) { fail "yielded" } }
+    reads.should be_empty
+  end
+
+  it "checks both merge inputs even when every field is overridden" do
+    full = SerialPort::Port::Config.new(
+      baud_rate: 9600, data_bits: 8, stop_bits: 1, parity: :none,
+      rts: :off, cts: :ignore, dtr: :off, dsr: :ignore, xon_xoff: :disabled,
+    )
+    retired = SerialPort::Port::Config.new
+    retired.finalize
+    expect_raises(SerialPort::ClosedError) { retired.merge(full) }
+    expect_raises(SerialPort::ClosedError) { full.merge(retired) }
+    full.merge(full).to_named_tuple.should eq(full.to_named_tuple)
+  end
+
+  it "skips receiver reads for empty in-place overrides but copies for merge" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600)
+    empty = SerialPort::Port::Config.new
+    reads = [] of Symbol
+    settings.read_trace = reads
+    settings.merge!(empty) { fail "unexpected conflict" }.should be(settings)
+    reads.should be_empty
+    copy = settings.merge(empty) { fail "unexpected conflict" }
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    copy.to_unsafe.should_not eq(settings.to_unsafe)
+    copy.baud_rate.should eq(9600)
+
+    settings.finalize
+    expect_raises(SerialPort::ClosedError) { settings.merge!(empty) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { settings.merge(empty) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { empty.merge!(settings) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { empty.merge(settings) { fail "yielded" } }
+  end
+
+  it "snapshots only incoming fields on the receiver before in-place resolution" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even)
+    reads = [] of Symbol
+    settings.read_trace = reads
+    settings.merge!(overrides) do |field, left, right|
+      reads.should eq([:baud_rate, :parity])
+      if field == :baud_rate
+        settings.parity = :mark
+        overrides.clear
+      end
+      field == :parity ? left : right
+    end
+    reads.should eq([:baud_rate, :parity])
+    settings.matches?(baud_rate: 4800, parity: :odd, data_bits: 8).should be_true
+  end
+
+  it "skips redundant self-merge access while still returning an independent copy" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :none)
+    reads = [] of Symbol
+    writes = [] of Symbol
+    config.read_trace = reads
+    config.write_trace = writes
+    config.merge!(config).should be(config)
+    reads.should be_empty
+    writes.should be_empty
+    copy = config.merge(config)
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    writes.should be_empty
+    copy.to_unsafe.should_not eq(config.to_unsafe)
+    copy.matches?(baud_rate: 9600, parity: :none).should be_true
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.merge(config) }
+    expect_raises(SerialPort::ClosedError) { config.merge!(config) }
+  end
+
+  it "reuses a single snapshot when resolving a self-merge" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600)
+    reads = [] of Symbol
+    settings.read_trace = reads
+    copy = settings.merge(settings) { |_, _, right| right }
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+    copy.to_unsafe.should_not eq(settings.to_unsafe)
+    copy.baud_rate.should eq(9600)
+
+    reads.clear
+    settings.merge!(settings) { |_, _, right| right }
+    reads.should eq(SerialPort::Port::Config::FIELDS.keys.to_a)
+  end
+
+  it "resolves conflicts in place, including explicit clears and self-merges" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd, data_bits: 8)
+    overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even, stop_bits: 2)
+    ptr = settings.to_unsafe
+    result = settings.merge!(overrides) do |field, left, _|
+      field == :parity ? nil : left
+    end
+    result.should be(settings)
+    settings.to_unsafe.should eq(ptr)
+    settings.matches?(baud_rate: 9600, data_bits: 8, stop_bits: 2).should be_true
+    settings.parity.should be_nil
+    overrides.parity.should eq(SerialPort::Parity::Even)
+    settings.merge!(settings) { |field, _, right| field == :baud_rate ? 0 : right }
+    settings.matches?(baud_rate: 0, data_bits: 8, stop_bits: 2).should be_true
+  end
+
+  it "does not commit earlier fields when a later conflict fails or exits early" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600, parity: :odd)
+    before = settings.to_named_tuple
+    overrides = settings.with(baud_rate: 4800, data_bits: 7, parity: :even)
+    error = Exception.new("resolver")
+    expect_raises(Exception) do
+      settings.merge!(overrides) do |field, _, incoming|
+        raise error if field == :parity
+        incoming
+      end
+    end.should be(error)
+    settings.to_named_tuple.should eq(before)
+    expect_raises(ArgumentError, "parity") do
+      settings.merge!(overrides) { |field, _, incoming| field == :parity ? SerialPort::Parity::Invalid : incoming }
+    end
+    settings.to_named_tuple.should eq(before)
+    settings.merge!(overrides) do |field, _, incoming|
+      break if field == :parity
+      incoming
+    end
+    settings.to_named_tuple.should eq(before)
+  end
+
+  it "checks both in-place merge inputs before invoking the resolver" do
+    settings = SerialPort::Port::Config.new(baud_rate: 9600)
+    retired = settings.dup
+    retired.finalize
+    expect_raises(SerialPort::ClosedError) { settings.merge!(retired) { fail "yielded" } }
+    expect_raises(SerialPort::ClosedError) { retired.merge!(settings) { fail "yielded" } }
+  end
+
+  it "rejects invalid overrides before reading the receiver or allocating a merged copy" do
+    current = SerialPort::Port::Config.new(baud_rate: 9600)
+    current.read_trace = reads = [] of Symbol
+    incoming = SerialPort::Port::Config.new(baud_rate: 4800)
+    incoming.parity_override = SerialPort::Parity.new(99)
+    before = SerialPort::Port::Config.allocations
+
+    expect_raises(ArgumentError, "Invalid parity") { current.merge(**incoming.to_named_tuple) }
+    expect_raises(ArgumentError, "Invalid parity") { current.merge(incoming) }
+    SerialPort::Port::Config.allocations.should eq(before)
+    reads.should be_empty
+  end
+
+  it "validates the whole incoming configuration before overwriting any fields" do
+    current = SerialPort::Port::Config.new(baud_rate: 9600)
+    current.write_trace = writes = [] of Symbol
+    incoming = SerialPort::Port::Config.new(baud_rate: 4800)
+    incoming.parity_override = SerialPort::Parity.new(99)
+
+    expect_raises(ArgumentError, "Invalid parity") { current.merge!(incoming) }
+    writes.should be_empty
+    current.baud_rate.should eq(9600)
+  end
+
+  it "validates non-conflicting fields before committing resolved settings" do
+    current = SerialPort::Port::Config.new(baud_rate: 9600)
+    current.write_trace = writes = [] of Symbol
+    incoming = SerialPort::Port::Config.new(baud_rate: 4800)
+    incoming.parity_override = SerialPort::Parity.new(99)
+
+    expect_raises(ArgumentError, "Invalid parity") do
+      current.merge!(incoming) { |_, _, right| right }
+    end
+    writes.should be_empty
+
+    current.parity = :odd
+    current.merge!(incoming) { |_, left, _| left }
+    current.parity.should eq(SerialPort::Parity::Odd)
+  end
+
+  it "merges in place and preserves settings omitted by the other config" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600)
+    overrides = SerialPort::Port::Config.new(data_bits: 8)
+    config.merge!(overrides).should be(config)
+    config.baud_rate.should eq(9600)
+    config.data_bits.should eq(8)
+    before = config.to_named_tuple
+    config.merge!(config).merge!(SerialPort::Port::Config.new)
+    config.to_named_tuple.should eq(before)
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.merge!(SerialPort::Port::Config.new) }
+  end
+
   it "round-trips an independent named tuple including unspecified settings" do
     config = SerialPort::Port::Config.new(baud_rate: 9600, parity: :even)
     settings = config.to_named_tuple
@@ -293,6 +684,8 @@ describe SerialPort::Port::Config do
         expect_raises(ArgumentError, {{ field.stringify }}) { SerialPort::Port::Config.new({{ field.id }}: count) }
         expect_raises(ArgumentError, {{ field.stringify }}) { config.{{ field.id }} = count }
         expect_raises(ArgumentError, {{ field.stringify }}) { port.{{ field.id }} = count }
+        expect_raises(ArgumentError, {{ field.stringify }}) { config.merge!({{ field.id }}: count) }
+        expect_raises(ArgumentError, {{ field.stringify }}) { config.merge!({{ field.id }}: config.{{ field.id }}) { count } }
       end
     {% end %}
     config.data_bits.should eq(8)
@@ -343,6 +736,15 @@ describe SerialPort::Port::Config do
     config.finalize
     config.inspect.should eq("#<SerialPort::Port::Config finalized=true>")
     config.to_s.should eq(config.inspect)
+  end
+
+  it "initializes unspecified XON/XOFF only on construction, not on partial updates" do
+    config = SerialPort::Port::Config.new(baud_rate: 9600, xon_xoff: nil)
+    config.xon_xoff.should be_nil
+    config.xon_xoff = :in_out
+    config.merge!(baud_rate: 4800, xon_xoff: nil)
+    config.xon_xoff.should eq(SerialPort::XonXoff::InOut)
+    SerialPort::Port::Config.new(xon_xoff: :disabled).xon_xoff.should eq(SerialPort::XonXoff::Disabled)
   end
 
   it "initializes every unset field even across native allocation reuse" do

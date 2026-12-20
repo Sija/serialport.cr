@@ -53,6 +53,7 @@ SerialPort::Port.each_name { |name| puts name }
 | Iterate names or get an array | `Port.each_name`, `Port.names` |
 | Discover ports with metadata | `Port.each`, `Port.find` |
 | Open for the duration of a block | `Port.open { ... }` |
+| Verify requested settings | `Config#matches?` |
 
 ### Opening and discovering ports
 
@@ -106,7 +107,17 @@ puts ports.size
 ports.each { |device| puts device.name }
 ```
 
-`Port.each` yields independent, closed descriptors.
+`Port.each` yields independent, closed descriptors. A snapshot does not keep
+a device connected, so opening it can still fail. To stop at the first USB
+port and open it for the duration of a block:
+
+```crystal
+if device = SerialPort::Port.find(&.transport.usb?)
+  device.open do |port|
+    puts port.read_config.baud_rate
+  end
+end
+```
 
 Without a block, `port.open(mode)` returns `false` if already open, even when
 the requested mode differs. It never changes the current mode. Close and
@@ -119,6 +130,132 @@ replacement connection.
 Missing descriptions, USB metadata and Bluetooth addresses return `nil`.
 Use `port.usb_ids` for `vendor_id` and `product_id`, `port.usb_location` for
 `bus` and `address`, and `port.usb_serial_number` for the serial number.
+
+### Configuration
+
+| Intent | API |
+| --- | --- |
+| Inspect current device settings | `port.read_config` |
+| Apply a reusable configuration | `port.apply_config(settings)` |
+| Derive a copy, optionally clearing fields with `nil` | `config.with` |
+| Combine configurations, ignoring unspecified fields | `config.merge` |
+
+Use `data_bits` from 5 through 8 and `stop_bits` of 1 or 2. Other counts
+raise `ArgumentError` before reaching the driver. A device may impose
+further restrictions on combinations of settings.
+
+To reuse settings across devices, start with defaults, override them for one
+connection, then read back the settings you asked the device to apply:
+
+```crystal
+defaults = SerialPort::Port::Config.new(
+  baud_rate: 9600, data_bits: 8, parity: :none, stop_bits: 1,
+)
+settings = defaults.with(baud_rate: 115200)
+port.apply_config(settings)
+
+unless port.read_config.matches?(settings)
+  raise "Unexpected serial port configuration"
+end
+```
+
+`defaults` still has its original baud rate.
+Unspecified fields in `settings` are ignored, but an unspecified value in the
+device snapshot does not match a requested value. For a one-off check,
+`port.read_config.matches?(baud_rate: 115200, parity: :none)` skips creating
+a second configuration. Omitted or `nil` expectations are ignored.
+
+To compare two snapshots exactly, use `current.same_settings?(previous)`.
+Unlike `matches?`, this compares every field, including unspecified values
+on both sides.
+
+Inspecting a configuration shows its lifetime, not its settings. To debug
+the current device settings, read a snapshot explicitly:
+
+```crystal
+values = port.read_config.to_named_tuple
+pp values
+```
+
+For lookup by a runtime symbol, use `settings.to_h`. This independent hash
+includes every field. Use `settings.to_h.compact` to omit unspecified fields.
+
+Use `settings.clear` to unset every field and reuse the same configuration.
+It returns `settings` and does not change the device.
+
+To change a copy, use `fast = defaults.with(baud_rate: 115200, parity: nil)`.
+Omitted settings are copied. Here `parity: nil` clears the setting in `fast`
+so applying it will not change the device’s parity.
+
+When assignment order matters, edit a copy in a block. `with` applies any
+keyword overrides before yielding, then returns that same copy. Here the
+block sees the new baud rate and `defaults` stays unchanged:
+
+```crystal
+variant = defaults.with(baud_rate: 115200) do |settings|
+  settings.flow_control = :none
+  settings.rts = :on
+end
+```
+
+Use `defaults.merge(overrides)` to build an independent configuration or
+`defaults.merge!(overrides)` to update and return `defaults` in place.
+Both methods also accept typed keywords directly, without allocating an
+intermediate configuration. Omitted and `nil` fields leave existing settings
+unchanged. This differs from `with`, where an explicit `nil` clears the field.
+
+```crystal
+fast = defaults.merge(baud_rate: 115200, parity: nil) # Keeps the original parity
+fast.merge!(parity: :even, stop_bits: 2)             # Updates fast in place
+```
+
+With either a configuration or keywords, pass a block to `merge` or `merge!`
+to resolve fields specified by both inputs.
+Return a value of the field's type or `nil` to clear it. Both methods snapshot
+the inputs before calling the block. `merge!` waits until every conflict is
+resolved and validated before writing any fields. It cannot undo changes
+the block makes directly.
+
+In an inline resolver, `next value` resolves just the current field. A bare
+`next` returns `nil`, clearing that field. Use `break :cancelled` to stop the
+merge and return `:cancelled`, or `return` to exit the enclosing method.
+Like raising an exception, both exits stop `merge!` before it writes anything.
+
+For example, keep the current baud rate but prefer the incoming value for
+other overlapping fields:
+
+```crystal
+overrides = SerialPort::Port::Config.new(baud_rate: 4800, parity: :even)
+merged = defaults.merge(overrides) do |field, current, incoming|
+  field == :baud_rate ? current : incoming
+end
+```
+
+Unlike typed keyword arguments, a resolver's return value does not auto-cast
+symbols to enums. Return the enum itself, for example:
+
+```crystal
+merged.merge!(baud_rate: 4800, parity: :even) do |field, _, incoming|
+  field == :parity ? SerialPort::Parity::None : incoming
+end
+```
+
+An unspecified field reads as `nil`. Setting a field to `nil` removes it
+from the configuration; it does not reset that setting on the device.
+
+| Operation | What changes | Returns | Omitted field | Meaning of `nil` |
+| --- | --- | --- | --- | --- |
+| `Config.new` | New configuration | New config | Unspecified | Unspecified |
+| `config.with` | Independent copy | Edited copy | Copied | Cleared in copy |
+| `config.merge` | Independent copy | Merged copy | Copied | Ignored |
+| `config.merge!` | Receiver | Receiver | Preserved | Ignored |
+| `merge` / `merge!` resolver | Conflicting field | Replacement value | Block not called | Returning `nil` clears the field |
+
+Except for the resolver row, the last two columns describe keyword inputs before any block edits.
+A flow-control preset can change multiple handshake fields together.
+Both configuration and direct setters reject negative
+values, undefined enum members and explicit `Invalid` sentinels. Device-specific
+constraints are checked when the settings are applied.
 
 Port cleanup never acts on a replacement connection. If a port block raises
 and cleanup also fails, the block exception takes precedence and the cleanup

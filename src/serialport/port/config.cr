@@ -187,6 +187,137 @@ module SerialPort
         self.with(**settings).tap { |copy| yield copy }
       end
 
+      # Returns an independent copy with specified settings from *other* taking precedence.
+      def merge(other : Config) : self
+        check_usable!
+        return dup if same?(other)
+        merge_settings(other.to_named_tuple)
+      end
+
+      # Returns an independent copy. Unlike `with`, nil overrides are ignored.
+      def_config_keywords :merge, self do |settings|
+        check_usable!
+        merge_settings(settings)
+      end
+
+      private def merge_settings(settings : NamedTuple) : self
+        Config.validate_settings!(settings)
+        merged_copy(settings)
+      end
+
+      private def merged_copy(settings : NamedTuple) : self
+        {% begin %}
+          self.class.new(
+            {% for field in FIELDS.keys %}
+              {{ field.id }}: settings[:{{ field.id }}] || self.{{ field.id }},
+            {% end %}
+          )
+        {% end %}
+      end
+
+      # Yields the field name and both values when both inputs specify a field.
+      # Return a value of that field's type or nil to clear it in the new copy.
+      def merge(other : Config, &) : self
+        check_usable!
+        incoming = other.to_named_tuple
+        current = incoming if same?(other)
+        resolved_copy(incoming, current: current) { |field, left, right| yield field, left, right }
+      end
+
+      # Resolves conflicts with non-nil keyword settings in an independent copy.
+      # Return nil to clear a conflicting field.
+      def_config_keywords :merge, self, accepts_block: true do |settings|
+        check_usable!
+        Config.validate_settings!(settings)
+        resolved_copy(settings) { |field, left, right| yield field, left, right }
+      end
+
+      private def resolved_copy(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
+        current ||= to_named_tuple
+        return self.class.new(**current) if Config.empty_update?(incoming)
+        resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
+        self.class.new(**resolved)
+      end
+
+      # Resolve from stable inputs and validate each result before any writes.
+      private def resolve_settings(current : NamedTuple, incoming : NamedTuple, &)
+        {% begin %}
+          {
+            {% for field in FIELDS.keys %}
+              {{ field.id }}: resolve_value(:{{ field.id }}, current[:{{ field.id }}], incoming[:{{ field.id }}]) do |field, left, right|
+                yield field, left, right
+              end,
+            {% end %}
+          }
+        {% end %}
+      end
+
+      private def resolve_value(field : Symbol, left : T?, right : T?, &) : T? forall T
+        value = if left && right
+                  yield field, left, right
+                else
+                  right || left
+                end
+        unless value.is_a?(T?)
+          expected = public_type_name(T)
+          actual = public_type_name(value.class)
+          raise ::ArgumentError.new("Invalid merge result for #{field}: expected #{expected} or nil, got #{actual}")
+        end
+        Config.validate!(field, value) if value
+        value
+      end
+
+      private def public_type_name(type : Class) : String
+        type.name.sub(/^LibSerialPort::/, "SerialPort::")
+      end
+
+      # Overwrites only settings specified by *other* and returns this configuration.
+      def merge!(other : Config) : self
+        check_usable!
+        return self if same?(other)
+        merge_settings!(other.to_named_tuple)
+      end
+
+      # Validates all keywords, then overwrites only non-nil settings in place.
+      def_config_keywords :merge!, self do |settings|
+        check_usable!
+        merge_settings!(settings)
+      end
+
+      private def merge_settings!(settings : NamedTuple) : self
+        Config.validate_settings!(settings)
+        assign_settings(settings)
+        self
+      end
+
+      # Resolves overlapping settings as in `merge`, then updates and returns
+      # this configuration. Returning nil clears the corresponding field.
+      # No fields are written by this method if the resolver fails.
+      def merge!(other : Config, &) : self
+        check_usable!
+        incoming = other.to_named_tuple
+        current = incoming if same?(other)
+        merge_resolved!(incoming, current: current) { |field, left, right| yield field, left, right }
+      end
+
+      # Resolves conflicts with non-nil keyword settings before writing in place.
+      # Return nil to clear a conflicting field.
+      def_config_keywords :merge!, self, accepts_block: true do |settings|
+        check_usable!
+        Config.validate_settings!(settings)
+        merge_resolved!(settings) { |field, left, right| yield field, left, right }
+      end
+
+      private def merge_resolved!(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
+        return self if Config.empty_update?(incoming)
+        current ||= snapshot_settings(only: incoming)
+        resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
+        {% for field in FIELDS.keys %}
+          self.{{ field.id }} = resolved[:{{ field.id }}] if incoming[:{{ field.id }}]
+        {% end %}
+        self
+      end
+
       # Shows whether the native allocation is still owned, without reading it.
       # Use `pp config.to_named_tuple` to inspect the settings explicitly.
       def inspect(io : IO) : Nil
