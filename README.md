@@ -266,12 +266,18 @@ end
 > changing RTS/CTS hardware flow control. After requesting a change, read
 > both settings back from the port rather than checking the snapshot you edited.
 
-For example, to enable RTS/CTS and verify the result:
+The `:rts_cts` preset enables RTS/CTS and **disables XON/XOFF** software
+flow control. If you need both, set `xon_xoff` inside the same `configure`
+block, not as a keyword alongside `flow_control`. For example, to request
+XON/XOFF in both directions:
 
 ```crystal
-port.configure(flow_control: :rts_cts)
-unless port.read_config.matches?(rts: :flow_control, cts: :flow_control)
-  raise "Could not confirm RTS/CTS flow control"
+port.configure(flow_control: :rts_cts) do |settings|
+  settings.xon_xoff = :in_out
+end
+
+unless port.read_config.matches?(rts: :flow_control, cts: :flow_control, xon_xoff: :in_out)
+  raise "Could not confirm both RTS/CTS and XON/XOFF flow control"
 end
 ```
 
