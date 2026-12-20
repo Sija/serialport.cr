@@ -573,6 +573,13 @@ nonblocking reads can return while the driver still has access to the
 destination buffer. The patch requests only immediately available data
 and waits for the driver to finish using the buffer before returning.
 
+If restarting the Windows receive wait fails after a read transfers data,
+patched 0.1.2 returns the bytes first. The next nonempty read, input queue
+check (`bytes_available` or `read_available`), or input discard (`:input` or
+`:both`) reports the original OS error once, before changing the queue.
+If no bytes were read, the error is immediate. Reopening the port clears
+any deferred error.
+
 Buffer-oriented reads accept a byte count and return `Bytes`, or fill a
 writable `Bytes` buffer and return the number of bytes read.
 
