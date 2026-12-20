@@ -75,7 +75,7 @@ describe SerialPort::Port, "#configure" do
     port.configure(empty)
     port.reads.should eq(0)
     port.writes.should eq(0)
-    port.configure(empty) { |snapshot| snapshot.data_bits = 7 }
+    port.configure(empty, &.data_bits=(7))
     port.current.data_bits.should eq(7)
     port.configure(SerialPort::Port::Config.new(baud_rate: 4800)) { break }
     port.current.baud_rate.should eq(9600)
