@@ -34,6 +34,37 @@ require "./spec_helper"
       port.close
     end
 
+    it "rejects an unsupported descriptor before allocating a blocking read buffer" do
+      port = SelectDescriptorPort.new
+      port.fd = sizeof(LibC::FdSet) * 8
+      port.open
+      count = 8 * 1024 * 1024
+
+      {% for method in [:read_up_to, :read_some, :read_fully] %}
+        before = GC.stats.total_bytes
+        expect_raises(SerialPort::UnsupportedOperationError, "FD_SETSIZE") { port.{{ method.id }}(count, 1.millisecond) }
+        # The exception can allocate, but the rejected multi-megabyte buffer must not.
+        (GC.stats.total_bytes - before).should be < count
+      {% end %}
+      port.handle_queries.should eq(3)
+      port.close
+    end
+
+    it "keeps count, timeout, buffer and connection validation ahead of the descriptor check" do
+      port = SelectDescriptorPort.new
+      port.fd = sizeof(LibC::FdSet) * 8
+      {% for method in [:read_up_to, :read_some, :read_fully] %}
+        expect_raises(ArgumentError, "Zero timeout") { port.{{ method.id }}(-1, Time::Span::ZERO) }
+        expect_raises(ArgumentError, "Negative byte count") { port.{{ method.id }}(-1) }
+        expect_raises(ArgumentError, "Read-only buffer") { port.{{ method.id }}("X".to_slice) }
+        expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(1) }
+      {% end %}
+      port.open
+      expect_raises(ArgumentError, "Read-only buffer") { port.read_some("X".to_slice) }
+      port.handle_queries.should eq(0)
+      port.close
+    end
+
     it "allows descriptors at either end of the select range to reach the native operation" do
       port = SelectDescriptorPort.new
       port.open

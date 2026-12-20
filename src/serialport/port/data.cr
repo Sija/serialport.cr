@@ -4,18 +4,20 @@
 
 module SerialPort
   class Port
-    private def perform_read(count : Int32, & : Bytes -> Int32) : Bytes
+    private def perform_read(count : Int32, *, blocking : Bool, & : Bytes -> Int32) : Bytes
       raise ::ArgumentError.new("Negative byte count") if count.negative?
       return Bytes.empty if count.zero?
       check_open!
+      check_selectable_handle! if blocking
       buffer = Bytes.new(count)
       buffer[0, SerialPort.check!(yield buffer)]
     end
 
-    private def perform_read(buffer : Bytes, & : Bytes -> Int32) : Int32
+    private def perform_read(buffer : Bytes, *, blocking : Bool, & : Bytes -> Int32) : Int32
       return 0 if buffer.empty?
       check_writable_buffer!(buffer)
       check_open!
+      check_selectable_handle! if blocking
       SerialPort.check!(yield buffer)
     end
 
@@ -61,8 +63,7 @@ module SerialPort
       # Returns the bytes read, or their count when given a writable buffer.
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.transfer_ms(timeout)
-        perform_read({{ arg.id }}) do |dest|
-          check_selectable_handle!
+        perform_read({{ arg.id }}, blocking: true) do |dest|
           LibSerialPort.blocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
       end
@@ -72,8 +73,7 @@ module SerialPort
       # Returns the bytes read, or their count when given a writable buffer.
       def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.readiness_ms(timeout)
-        perform_read({{ arg.id }}) do |dest|
-          check_selectable_handle!
+        perform_read({{ arg.id }}, blocking: true) do |dest|
           LibSerialPort.blocking_read_next(self, dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
         end
       end
@@ -81,7 +81,7 @@ module SerialPort
       # Reads available bytes immediately, returning an empty slice or zero
       # when nothing is ready. A writable buffer receives the bytes in place.
       def read_nonblock({{ arg.id }} : {{ type }}) : {{ result }}
-        perform_read({{ arg.id }}) do |dest|
+        perform_read({{ arg.id }}, blocking: false) do |dest|
           LibSerialPort.nonblocking_read(self, dest.to_unsafe, LibC::SizeT.new(dest.size))
         end
       end
