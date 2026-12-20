@@ -54,9 +54,9 @@
 -				}
 +			/* Omitted fields keep their current setting. Without termiox,
 +			 * both lines must use the same flow-control setting. */
-+			bool current_flow = (data->term.c_cflag & CRTSCTS) != 0;
-+			bool rts_flow = config->rts < 0 ? current_flow : config->rts == SP_RTS_FLOW_CONTROL;
-+			bool cts_flow = config->cts < 0 ? current_flow : config->cts == SP_CTS_FLOW_CONTROL;
++			int current_flow = (data->term.c_cflag & CRTSCTS) != 0;
++			int rts_flow = config->rts < 0 ? current_flow : config->rts == SP_RTS_FLOW_CONTROL;
++			int cts_flow = config->cts < 0 ? current_flow : config->cts == SP_CTS_FLOW_CONTROL;
 +
 +			if (rts_flow != cts_flow)
 +				RETURN_ERROR(SP_ERR_SUPP, "RTS & CTS flow control must be enabled or disabled together");

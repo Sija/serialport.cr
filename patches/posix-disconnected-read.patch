@@ -7,7 +7,7 @@
 +#ifndef _WIN32
 +/* With VMIN=VTIME=0, a zero-byte read does not by itself mean EOF.
 + * A hangup, however, remains readable and must not be retried forever. */
-+static bool read_hung_up(struct sp_port *port)
++static int read_hung_up(struct sp_port *port)
 +{
 +	struct pollfd pfd = { port->fd, POLLIN, 0 };
 +	return poll(&pfd, 1, 0) > 0 && (pfd.revents & POLLHUP);
