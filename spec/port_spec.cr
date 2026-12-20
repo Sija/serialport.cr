@@ -18,6 +18,7 @@ describe SerialPort::Timeout do
 
   it "validates timeouts before skipping empty transfers on a closed port" do
     port = TestPort.new
+    expect_raises(ArgumentError) { port.wait(:rx_ready, Time::Span::ZERO) }
     {Time::Span::ZERO, -1.nanosecond, UInt32::MAX.milliseconds + 1.nanosecond}.each do |timeout|
       {% for method in %w[read_up_to read_some read_fully] %}
         expect_raises(ArgumentError) { port.{{ method.id }}(0, timeout) }
@@ -212,9 +213,20 @@ describe SerialPort::Port do
     port = TestPort.new
     port.open(SerialPort::Mode::Read | SerialPort::Mode::Write).should be_true
     port.close
+    events = SerialPort::Event::RxReady | SerialPort::Event::Error
+    expect_raises(SerialPort::ClosedError) { port.wait(events) }
     expect_raises(SerialPort::ClosedError) { port.discard(SerialPort::Buffer::Input | SerialPort::Buffer::Output) }
+    expect_raises(ArgumentError) { port.wait(SerialPort::Event.new(9)) }
     expect_raises(ArgumentError) { port.discard(SerialPort::Buffer.new(-1)) }
     expect_raises(ArgumentError) { port.open(SerialPort::Mode.new(-1)) }
+  end
+
+  it "validates events and timeout before waiting on a closed port" do
+    port = TestPort.new
+    expect_raises(ArgumentError) { port.wait(:none) }
+    expect_raises(ArgumentError) { port.wait(SerialPort::Event.new(8)) }
+    expect_raises(ArgumentError) { port.wait(:rx_ready, -1.second) }
+    expect_raises(SerialPort::ClosedError) { port.wait(:rx_ready, 1.millisecond) }
   end
 
   it "skips empty transfers but still checks configuration access on a closed port" do
