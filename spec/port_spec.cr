@@ -167,3 +167,418 @@ describe SerialPort::Port do
     end
   end
 end
+
+# Exercise the configuration block with real native snapshots and no device.
+private class ConfigurationRecorder < TestPort
+  property? fail_on_apply = false
+
+  getter applied : SerialPort::Port::Config?
+
+  getter reads = 0
+  getter writes = 0
+  getter snapshot = SerialPort::Port::Config.new
+
+  def read_config : SerialPort::Port::Config
+    @reads += 1
+    snapshot.dup
+  end
+
+  private def native_apply_config(config : SerialPort::Port::Config)
+    raise SerialPort::OSError.new("save failed", 5) if fail_on_apply?
+    @writes += 1
+    @applied = config
+    SerialPort::ReturnCode::Ok
+  end
+end
+
+describe SerialPort::Port, "configuration" do
+  it "rejects invalid snapshot keywords before reading, after checking port state" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.configure(baud_rate: -1) }
+    port.open
+    expect_raises(ArgumentError, "baud_rate") { port.configure(baud_rate: -1) }
+    expect_raises(ArgumentError, "parity") { port.configure(baud_rate: 9600, parity: :invalid) }
+    expect_raises(ArgumentError, "xon_xoff") { port.configure(xon_xoff: SerialPort::XonXoff.new(99)) }
+    expect_raises(ArgumentError, "flow_control") { port.configure(flow_control: SerialPort::FlowControl.new(99)) }
+    port.reads.should eq(0)
+    port.applied.should be_nil
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.configure(baud_rate: -1) }
+    end
+    port.reads.should eq(1)
+  end
+
+  it "edits one snapshot with keyword settings before applying the block result" do
+    port = ConfigurationRecorder.new
+    port.open
+    port.snapshot.baud_rate = 9600
+    port.snapshot.data_bits = 8
+    port.snapshot.flow_control = :rts_cts
+    result = port.configure(baud_rate: 115200, parity: nil, flow_control: :none) do |settings|
+      settings.matches?(baud_rate: 115200, data_bits: 8, cts: :ignore).should be_true
+      port.writes.should eq(0)
+      port.reads.should eq(1)
+      expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(data_bits: 7) }
+      settings.rts = :on
+      settings.baud_rate = 19200
+      :ignored
+    end
+    result.should be_nil
+    port.reads.should eq(1)
+    port.writes.should eq(1)
+    port.applied.should_not(be_nil).matches?(baud_rate: 19200, data_bits: 8, rts: :on, cts: :ignore).should be_true
+  end
+
+  it "validates combined configure arguments before reading or yielding" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.configure(baud_rate: -1) { fail "yielded" } }
+    port.open
+    expect_raises(ArgumentError, "baud_rate") { port.configure(baud_rate: -1) { fail "yielded" } }
+    expect_raises(ArgumentError, "flow_control") do
+      port.configure(flow_control: :none, rts: :on) { fail "yielded" }
+    end
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.configure(baud_rate: 9600) { fail "yielded" } }
+    end
+    port.reads.should eq(1)
+    port.writes.should eq(0)
+  end
+
+  it "does not write combined configure settings after cancellation or connection replacement" do
+    port = ConfigurationRecorder.new
+    port.open
+    error = Exception.new("cancel")
+    expect_raises(Exception) do
+      port.configure(baud_rate: 9600) { raise error }
+    end.should be(error)
+    port.configure(baud_rate: 9600) { break }
+    expect_raises(SerialPort::ClosedError) do
+      port.configure(baud_rate: 9600) do
+        port.close
+        port.open
+      end
+    end
+    port.reads.should eq(3)
+    port.writes.should eq(0)
+    port.configure(baud_rate: 4800) { |settings| settings.baud_rate.should eq(4800) }
+    port.writes.should eq(1)
+  end
+
+  it "applies keyword settings and a flow-control preset to one snapshot" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.configure(baud_rate: 9600) }
+    port.open
+    port.snapshot.data_bits = 8
+    port.configure(baud_rate: 115200, data_bits: nil, parity: :none, flow_control: :rts_cts)
+    port.reads.should eq(1)
+    settings = port.applied.should_not be_nil
+    settings.baud_rate.should eq(115200)
+    settings.data_bits.should eq(8)
+    settings.parity.should eq(SerialPort::Parity::None)
+    settings.rts.should eq(SerialPort::RTS::FlowControl)
+    settings.cts.should eq(SerialPort::CTS::FlowControl)
+    port.configure(flow_control: :none)
+    port.reads.should eq(2)
+    port.applied.should_not(be_nil).xon_xoff.should eq(SerialPort::XonXoff::Disabled)
+  end
+
+  it "ignores nil keywords and rejects conflicting handshake fields before reading" do
+    port = ConfigurationRecorder.new
+    port.open
+    port.configure(parity: nil)
+    {% for field, value in {rts: :off, cts: :ignore, dtr: :on, dsr: :ignore, xon_xoff: :disabled} %}
+      expect_raises(ArgumentError) { port.configure(flow_control: :none, {{ field.id }}: {{ value }}) }
+    {% end %}
+    port.reads.should eq(0)
+    port.applied.should be_nil
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.configure(parity: :even) }
+    end
+    port.configure(rts: :on, cts: :ignore)
+    port.applied.should_not(be_nil).rts.should eq(SerialPort::RTS::On)
+  end
+
+  it "guards only the connection whose snapshot is being edited" do
+    port = ConfigurationRecorder.new
+    port.open
+    expect_raises(SerialPort::ClosedError) do
+      port.configure do |old|
+        old.baud_rate = 9600
+        port.close
+        port.open
+        port.update_config(baud_rate: 19200)
+        port.applied.should_not(be_nil).baud_rate.should eq(19200)
+        port.configure do |current|
+          current.baud_rate = 115200
+          expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(data_bits: 8) }
+        end
+      end
+    end
+    port.applied.should_not(be_nil).baud_rate.should eq(115200)
+    port.update_config(data_bits: 7)
+    port.applied.should_not(be_nil).data_bits.should eq(7)
+  end
+
+  it "skips empty partial configurations only after validating the connection" do
+    port = ConfigurationRecorder.new
+    empty = SerialPort::Port::Config.new
+    expect_raises(SerialPort::ClosedError) { port.apply_config(empty) }
+    port.open
+    port.apply_config(empty)
+    port.update_config(&.parity=(nil))
+    port.applied.should be_nil
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.apply_config(empty) }
+    end
+    expect_raises(SerialPort::ClosedError) do
+      port.update_config do
+        port.close
+        port.open
+      end
+    end
+    port.applied.should be_nil
+  end
+
+  it "validates empty keyword updates without applying a configuration" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.update_config }
+    port.open
+    port.update_config
+    port.update_config(parity: nil, baud_rate: nil)
+    port.applied.should be_nil
+    port.reads.should eq(0)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(parity: nil) }
+    end
+  end
+
+  it "yields keyword-initialized partial settings and writes only the final changes" do
+    port = ConfigurationRecorder.new
+    port.open
+    port.snapshot.stop_bits = 1
+    result = port.update_config(baud_rate: 115200, parity: :none, data_bits: nil) do |changes|
+      changes.baud_rate.should eq(115200)
+      changes.parity.should eq(SerialPort::Parity::None)
+      changes.data_bits.should be_nil
+      changes.stop_bits.should be_nil
+      port.writes.should eq(0)
+      port.reads.should eq(0)
+      changes.baud_rate = 9600
+      changes.parity = nil
+      changes.xon_xoff = :disabled
+      :ignored
+    end
+    result.should be_nil
+    port.reads.should eq(0)
+    port.writes.should eq(1)
+    changes = port.applied.should_not be_nil
+    changes.matches?(baud_rate: 9600, xon_xoff: :disabled).should be_true
+    changes.parity.should be_nil
+    changes.stop_bits.should be_nil
+  end
+
+  it "performs no partial write if the block clears all keyword changes" do
+    port = ConfigurationRecorder.new
+    port.open
+    port.update_config(baud_rate: 9600, rts: :off) do |changes|
+      changes.clear
+    end
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+  end
+
+  it "validates combined update arguments before yielding or writing" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.update_config(baud_rate: -1) { fail "yielded" } }
+    port.open
+    expect_raises(ArgumentError, "baud_rate") { port.update_config(baud_rate: -1) { fail "yielded" } }
+    expect_raises(ArgumentError, "parity") { port.update_config(parity: :invalid) { fail "yielded" } }
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(baud_rate: 9600) { fail "yielded" } }
+    end
+    port.writes.should eq(0)
+  end
+
+  it "does not write combined partial updates after cancellation or connection replacement" do
+    port = ConfigurationRecorder.new
+    port.open
+    error = Exception.new("cancel")
+    expect_raises(Exception) do
+      port.update_config(baud_rate: 9600) { raise error }
+    end.should be(error)
+    port.update_config(baud_rate: 9600) { break }
+    expect_raises(SerialPort::ClosedError) do
+      port.update_config(baud_rate: 9600) do |changes|
+        changes.clear
+        port.close
+        port.open
+      end
+    end
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+    port.update_config(baud_rate: 4800) { |changes| changes.baud_rate.should eq(4800) }
+    port.writes.should eq(1)
+  end
+
+  it "applies keyword settings without reading a snapshot" do
+    port = ConfigurationRecorder.new
+    expect_raises(SerialPort::ClosedError) { port.update_config(baud_rate: 9600) }
+    port.open
+    port.update_config(xon_xoff: :disabled)
+    port.applied.should_not(be_nil).xon_xoff.should eq(SerialPort::XonXoff::Disabled)
+    port.update_config(baud_rate: 115200, data_bits: nil, parity: :even)
+    changes = port.applied.should_not be_nil
+    changes.baud_rate.should eq(115200)
+    changes.parity.should eq(SerialPort::Parity::Even)
+    changes.data_bits.should be_nil
+    changes.xon_xoff.should be_nil
+    port.reads.should eq(0)
+    expect_raises(ArgumentError) { port.update_config(baud_rate: -1) }
+    port.applied.should be(changes)
+    port.configure do
+      expect_raises(SerialPort::ConfigurationConflictError) { port.update_config(parity: :odd) }
+    end
+  end
+
+  {% for method in %w[configure update_config] %}
+    it "rejects closed and retired ports before yielding to {{ method.id }}" do
+      port = ConfigurationRecorder.new
+      yielded = false
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }} { yielded = true } }
+      port.finalize
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }} { yielded = true } }
+      yielded.should be_false
+      port.reads.should eq(0)
+    end
+
+    it "does not save {{ method.id }} changes across a close or reopen" do
+      [false, true].each do |reopen|
+        port = ConfigurationRecorder.new
+        port.open(:read_write)
+        expect_raises(SerialPort::ClosedError) do
+          port.{{ method.id }} do |changes|
+            changes.baud_rate = 19200
+            port.close
+            port.open(:read_write) if reopen
+          end
+        end
+        port.applied.should be_nil
+      end
+    end
+
+    it "propagates save errors after {{ method.id }} completes" do
+      port = ConfigurationRecorder.new
+      port.open(:read_write)
+      port.fail_on_apply = true
+      expect_raises(SerialPort::OSError, "save failed") do
+        port.{{ method.id }} { |changes| changes.data_bits = 8 }
+      end
+      port.applied.should be_nil
+    end
+  {% end %}
+
+  {% for method in %w[configure update_config] %}
+    it "rejects nested {{ method.id }} before yielding inside a snapshot" do
+      port = ConfigurationRecorder.new
+      port.open(:read_write)
+      yielded = false
+      expect_raises(SerialPort::ConfigurationConflictError) do
+        port.configure do |outer|
+          outer.data_bits = 8
+          port.{{ method.id }} { yielded = true }
+        end
+      end
+      yielded.should be_false
+      port.applied.should be_nil
+      port.configure { |settings| settings.baud_rate = 115200 }
+      port.applied.should_not(be_nil).baud_rate.should eq(115200)
+    end
+  {% end %}
+
+  it "rejects direct mutations while a snapshot is being edited" do
+    port = ConfigurationRecorder.new
+    port.open(:read_write)
+    port.configure do |settings|
+      expect_raises(SerialPort::ConfigurationConflictError) { port.baud_rate = 9600 }
+      expect_raises(SerialPort::ConfigurationConflictError) { port.flow_control = :none }
+      expect_raises(SerialPort::ConfigurationConflictError) { port.apply_config(settings) }
+      settings.data_bits = 8
+    end
+    port.applied.should_not(be_nil).data_bits.should eq(8)
+  end
+
+  it "allows independent partial edits to compose" do
+    port = ConfigurationRecorder.new
+    port.open(:read_write)
+    port.update_config do |outer|
+      outer.data_bits = 8
+      port.update_config(&.baud_rate=(115200))
+      port.applied.should_not(be_nil).baud_rate.should eq(115200)
+    end
+    applied = port.applied.should_not be_nil
+    applied.data_bits.should eq(8)
+    applied.baud_rate.should be_nil
+  end
+
+  it "allows a snapshot within a partial update without retaining its write guard" do
+    port = ConfigurationRecorder.new
+    port.open(:read_write)
+    port.update_config do |outer|
+      outer.data_bits = 8
+      port.configure do |snapshot|
+        snapshot.baud_rate = 9600
+        expect_raises(SerialPort::ConfigurationConflictError) { port.apply_config(outer) }
+      end
+      port.applied.should_not(be_nil).baud_rate.should eq(9600)
+      port.update_config(&.stop_bits=(1))
+      port.applied.should_not(be_nil).stop_bits.should eq(1)
+    end
+    port.applied.should_not(be_nil).data_bits.should eq(8)
+  end
+
+  it "releases the snapshot guard after a failed save" do
+    port = ConfigurationRecorder.new
+    port.open(:read_write)
+    port.fail_on_apply = true
+    expect_raises(SerialPort::OSError) { port.configure(&.data_bits=(8)) }
+    port.fail_on_apply = false
+    port.update_config(&.data_bits=(7))
+    port.applied.should_not(be_nil).data_bits.should eq(7)
+  end
+
+  it "saves only assigned fields without fetching a separate snapshot" do
+    recorder = ConfigurationRecorder.new
+    recorder.open(:read_write)
+    recorder.update_config(&.baud_rate=(115200))
+    changes = recorder.applied.should_not be_nil
+    changes.baud_rate.should eq(115200)
+    changes.data_bits.should be_nil
+    changes.parity.should be_nil
+    changes.xon_xoff.should be_nil
+    expect_raises(Exception, "cancel") do
+      recorder.update_config do |config|
+        config.data_bits = 7
+        raise "cancel"
+      end
+    end
+    recorder.applied.should be(changes)
+    recorder.reads.should eq(0)
+  end
+
+  it "applies a fresh snapshot only on normal block completion" do
+    recorder = ConfigurationRecorder.new
+    recorder.open(:read_write)
+    recorder.configure(&.baud_rate=(115200))
+    expect_raises(Exception, "cancel") do
+      recorder.configure do |config|
+        config.baud_rate = 9600
+        raise "cancel"
+      end
+    end
+    recorder.applied.should_not(be_nil).baud_rate.should eq(115200)
+  end
+end
