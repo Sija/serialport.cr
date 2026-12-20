@@ -5,11 +5,21 @@ private class TemporaryConfigPort < TestPort
   getter reads = 0
   getter snapshot_reads = [] of Symbol
   getter writes = 0
+  property after_read : Proc(Nil)?
+  property after_write : Proc(Nil)?
   getter failures = {} of Int32 => Exception
+
+  def change_connection(*, reopen : Bool) : Nil
+    close
+    open if reopen
+  end
 
   def read_config : SerialPort::Port::Config
     @reads += 1
-    current.dup.tap(&.read_trace=(snapshot_reads))
+    snapshot = current.dup
+    snapshot.read_trace = snapshot_reads
+    after_read.try(&.call)
+    snapshot
   end
 
   private def native_apply_config(config : SerialPort::Port::Config)
@@ -20,6 +30,7 @@ private class TemporaryConfigPort < TestPort
       raise error
     end
     current.merge!(config)
+    after_write.try(&.call)
     SerialPort::ReturnCode::Ok
   end
 end
@@ -235,6 +246,32 @@ describe SerialPort::Port, "#with_config" do
     port.open
     port.failures[2] = Exception.new("restore")
     expect_raises(Exception, "restore") { port.with_config(baud_rate: 4800) { :done } }
+  end
+
+  it "does not yield or write if the connection changes during snapshot acquisition" do
+    [false, true].each do |reopen|
+      port = TemporaryConfigPort.new
+      port.open
+      port.after_read = -> { port.change_connection(reopen: reopen) }
+      expect_raises(SerialPort::ClosedError, "Port connection changed") do
+        port.with_config { fail "yielded" }
+      end
+      port.writes.should eq(0)
+      port.open?.should eq(reopen)
+    end
+  end
+
+  it "does not yield or restore if the connection changes during the initial write" do
+    [false, true].each do |reopen|
+      port = TemporaryConfigPort.new
+      port.open
+      port.after_write = -> { port.change_connection(reopen: reopen) }
+      expect_raises(SerialPort::ClosedError, "Port connection changed") do
+        port.with_config(baud_rate: 4800) { fail "yielded" }
+      end
+      port.writes.should eq(1)
+      port.open?.should eq(reopen)
+    end
   end
 
   it "never writes to a closed or replacement connection on exit" do

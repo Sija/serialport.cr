@@ -95,6 +95,7 @@ module SerialPort
       # Applying can fail after modifying the device, so include it in the scope.
       with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
         apply_edited_config(temporary, generation) if temporary
+        check_config_connection!(generation)
         yield
       end
     end
