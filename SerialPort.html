@@ -82,6 +82,16 @@
       
     </li>
   
+  <li class=" " data-id="serialport/SerialPort/Deadline" data-name="serialport::deadline">
+      <a href="SerialPort/Deadline.html">Deadline</a>
+      
+    </li>
+  
+  <li class=" " data-id="serialport/SerialPort/DeadlineExceededError" data-name="serialport::deadlineexceedederror">
+      <a href="SerialPort/DeadlineExceededError.html">DeadlineExceededError</a>
+      
+    </li>
+  
   <li class=" " data-id="serialport/SerialPort/DSR" data-name="serialport::dsr">
       <a href="SerialPort/DSR.html">DSR</a>
       
@@ -251,84 +261,98 @@
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport.cr#L5" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport.cr#L5" target="_blank">
         serialport.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/enums.cr#L1" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/deadline.cr#L1" target="_blank">
+        serialport/deadline.cr
+      </a>
+    
+    <br/>
+  
+    
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/enums.cr#L1" target="_blank">
         serialport/enums.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/error.cr#L1" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/error.cr#L1" target="_blank">
         serialport/error.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L3" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L3" target="_blank">
         serialport/port.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/config.cr#L3" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/config.cr#L3" target="_blank">
         serialport/port/config.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/config_keywords.cr#L1" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/config_keywords.cr#L1" target="_blank">
         serialport/port/config_keywords.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L3" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L3" target="_blank">
         serialport/port/configuration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L1" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L5" target="_blank">
         serialport/port/data.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L1" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L1" target="_blank">
         serialport/port/enumeration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L1" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L1" target="_blank">
         serialport/port/handling.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/signals.cr#L1" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L1" target="_blank">
         serialport/port/signals.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/version.cr#L1" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/timeout.cr#L1" target="_blank">
+        serialport/timeout.cr
+      </a>
+    
+    <br/>
+  
+    
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/version.cr#L1" target="_blank">
         serialport/version.cr
       </a>
     
@@ -352,6 +376,30 @@
       <dt class="entry-const" id="Log">
         <strong>Log</strong> = <code><span class="t">::</span><span class="t">Log</span>.<span class="k">for</span>(<span class="s">&quot;serialport&quot;</span>)</code>
       </dt>
+      
+    
+      <dt class="entry-const" id="MAX_READINESS_TIMEOUT">
+        <strong>MAX_READINESS_TIMEOUT</strong> = <code><span class="o">{%</span> <span class="k">if</span> flag?(<span class="n">:win32</span>) <span class="o">%}</span>
+                            <span class="t">MAX_TRANSFER_TIMEOUT</span> <span class="o">-</span> <span class="n">1</span>.millisecond
+                          <span class="o">{%</span> <span class="k">else</span> <span class="o">%}</span>
+                            <span class="t">MAX_TRANSFER_TIMEOUT</span>
+                          <span class="o">{%</span> <span class="k">end</span> <span class="o">%}</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>Largest finite timeout for event waits and <code><a href="SerialPort/Port.html#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">Port#read_some</a></code>.
+Windows reserves MAXDWORD for infinite waits and rejects it in the
+COMMTIMEOUTS mode used by blocking_read_next.</p>
+      </dd>
+      
+    
+      <dt class="entry-const" id="MAX_TRANSFER_TIMEOUT">
+        <strong>MAX_TRANSFER_TIMEOUT</strong> = <code><span class="t">UInt32</span><span class="t">::</span><span class="t">MAX</span>.milliseconds</code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>Largest finite timeout for reads and writes that wait for a byte count.</p>
+      </dd>
       
     
       <dt class="entry-const" id="VERSION">
@@ -424,7 +472,7 @@ The upstream 0.1.2 header still reports 0.1.1; do not use this for feature detec
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport.cr#L10" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport.cr#L10" target="_blank">View source</a>]
         
       </div>
     </div>

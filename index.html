@@ -82,6 +82,16 @@
       
     </li>
   
+  <li class=" " data-id="serialport/SerialPort/Deadline" data-name="serialport::deadline">
+      <a href="SerialPort/Deadline.html">Deadline</a>
+      
+    </li>
+  
+  <li class=" " data-id="serialport/SerialPort/DeadlineExceededError" data-name="serialport::deadlineexceedederror">
+      <a href="SerialPort/DeadlineExceededError.html">DeadlineExceededError</a>
+      
+    </li>
+  
   <li class=" " data-id="serialport/SerialPort/DSR" data-name="serialport::dsr">
       <a href="SerialPort/DSR.html">DSR</a>
       
@@ -266,7 +276,17 @@ use this string to select behavior.</p>
 </a>Usage</h2>
 <pre><code class="language-crystal"><span class="k">require</span> <span class="s">&quot;serialport&quot;</span>
 
-<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.each_name { <span class="o">|</span>name<span class="o">|</span> puts name }</code></pre>
+<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.each_name { <span class="o">|</span>name<span class="o">|</span> puts name }
+
+<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(<span class="s">&quot;/dev/ttyUSB0&quot;</span>, <span class="n">:read_write</span>) <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
+  port.configure(baud_rate: <span class="n">115200</span>, data_bits: <span class="n">8</span>, parity: <span class="n">:none</span>,
+    stop_bits: <span class="n">1</span>, flow_control: <span class="n">:none</span>)
+
+  buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
+  port.read_some(buffer, timeout: <span class="n">500</span>.milliseconds) <span class="k">do</span> <span class="o">|</span>bytes<span class="o">|</span>
+    <span class="t">STDOUT</span>.write(bytes)
+  <span class="k">end</span>
+<span class="k">end</span></code></pre>
 <h3><a id="choosing-an-operation" class="anchor" href="#choosing-an-operation">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -280,7 +300,11 @@ use this string to select behavior.</p>
 | Read or edit a snapshot | <code>read_config</code>, <code>configure</code> |
 | Temporarily change settings | <code>with_config { ... }</code> |
 | Apply independent changes or reusable settings | <code>update_config</code>, <code>apply_config</code> |
-| Verify requested settings | <code>Config#matches?</code> |</p>
+| Verify requested settings | <code>Config#matches?</code> |
+| Read immediately into a buffer or collect queued input | <code>read_nonblock</code>, <code>read_available</code> |
+| Wait for any input or collect up to a requested size | <code>read_some</code>, <code>read_up_to</code> |
+| Accept a partial write | <code>write_up_to</code>, <code>write_nonblock</code> |
+| Wait for transmission or discard queued bytes | <code>drain</code>, <code>discard</code> |</p>
 <h3><a id="opening-and-discovering-ports" class="anchor" href="#opening-and-discovering-ports">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -301,7 +325,7 @@ returns a closed port. Use <code>port.open?</code> to check its state. <code>por
 the current access mode, not readiness, and is <code>nil</code> when closed.</p>
 <p>With libserialport 0.1.2, POSIX opens request exclusive access where
 supported. Reuse an open connection rather than opening the same device
-twice. On unpatched 0.1.2, failed lock attempts can leak descriptors.
+twice. On 0.1.2, failed lock attempts can leak descriptors.
 The wrapper cannot safely close an unowned handle after a failed open.</p>
 <p>When the OS reports a baud rate of zero at open, 0.1.2 substitutes 9600.
 Set the baud rate explicitly if your protocol requires a particular speed.</p>
@@ -309,6 +333,12 @@ Set the baud rate explicitly if your protocol requires a particular speed.</p>
 when opening the port. Both return <code>false</code> when closed. They do not check
 whether the device is still connected, whether data or output space is
 available, or whether the OS will accept the next operation.</p>
+<p>For example, check the mode before attempting an immediate read. Even on
+a readable port, the block runs only if bytes were received:</p>
+<pre><code class="language-crystal"><span class="k">if</span> port.readable?
+  buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
+  port.read_nonblock(buffer) { <span class="o">|</span>bytes<span class="o">|</span> <span class="t">STDOUT</span>.write(bytes) }
+<span class="k">end</span></code></pre>
 <p><code>Port.each_name</code>, <code>Port.names</code>, <code>Port.size</code> and <code>Port.empty?</code> avoid copying
 native port descriptors. So do <code>Port.any?</code>, <code>Port.none?</code> and <code>Port.one?</code> without
 a block or pattern. Each call obtains a fresh list. If you need both
@@ -527,9 +557,13 @@ recover.</p>
 </a>Temporary settings</h3>
 <p>Use <code>with_config</code> to change settings for one operation. It accepts the same
 keywords as <code>configure</code>, yields the open port and returns the block result:</p>
-<pre><code class="language-crystal">rate <span class="o">=</span> port.with_config(baud_rate: <span class="n">9600</span>, parity: <span class="n">:even</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
-  connection.read_config.baud_rate
+<pre><code class="language-crystal">reply <span class="o">=</span> port.with_config(baud_rate: <span class="n">9600</span>, parity: <span class="n">:even</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
+  connection.read_some(<span class="n">1</span>, timeout: <span class="n">1</span>.second)
 <span class="k">end</span></code></pre>
+<p>You can also pass a reusable configuration. Only specified fields override
+the current settings, and the configuration itself stays unchanged:</p>
+<pre><code class="language-crystal">slow <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(baud_rate: <span class="n">9600</span>)
+port.with_config(slow, flow_control: <span class="n">:none</span>) { <span class="o">|</span>connection<span class="o">|</span> connection.write_up_to(<span class="t">Bytes</span>[<span class="n">0x55_u8</span>]) }</code></pre>
 <p>Each scope reads one snapshot. Nested scopes restore the enclosing settings.
 Without overrides, <code>with_config</code> skips the initial write but still reapplies
 a nonempty snapshot once on exit, even if the block made no changes. This
@@ -592,6 +626,137 @@ the current connection. It does not query the hardware.</p>
 <p>Do not nest scoped breaks or manually start or end one inside a scoped
 break. Serialize access to the port while the scope is active, including
 while the fiber sleeps.</p>
+<h3><a id="reading-and-writing" class="anchor" href="#reading-and-writing">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Reading and writing</h3>
+<p><code>port.read_available(max: 4096)</code> takes a snapshot of the input queue size,
+then reads at most that many bytes without waiting, capped at 4096 bytes.
+Omit <code>max</code> to use the full queue size. The result can be shorter, including
+an empty slice. A zero limit skips I/O; a negative limit is invalid.
+An empty queue skips the read, so <code>read_available</code> cannot reliably detect
+a disconnect. Use <code>read_nonblock</code> with a nonempty buffer.</p>
+<p>Buffer-oriented reads accept a byte count and return <code>Bytes</code>, or fill a
+writable <code>Bytes</code> buffer and return the number of bytes read.</p>
+<p>Use <code>port.read_available(buffer)</code> to cap the queue snapshot at the buffer's
+capacity without allocating a destination. Like <code>read_some</code>, <code>read_up_to</code>
+and <code>read_nonblock</code>, it accepts a block with a writable buffer:</p>
+<pre><code class="language-crystal">buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">4096</span>)
+count <span class="o">=</span> port.read_available(buffer) { <span class="o">|</span>bytes<span class="o">|</span> <span class="t">STDOUT</span>.write(bytes) }</code></pre>
+<p>These methods return the count and yield only when it is positive.
+The yielded bytes share the buffer. Use <code>bytes.dup</code> to keep them across reads.</p>
+<p>For a nonempty request with a finite timeout, choose by when the read should
+finish and what happens if only part of the input arrives:</p>
+<p>| Method | When it returns | No bytes by timeout | Partial input |
+| --- | --- | --- | --- |
+| <code>read_nonblock</code> | Immediately | No timeout | Returns available bytes or count |
+| <code>read_some</code> | First available data | Empty slice or zero | Returns bytes or count immediately |
+| <code>read_up_to</code> | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |</p>
+<p>An expired <code>deadline.remaining</code> raises
+<code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> before the read starts.</p>
+<p><code>write_up_to</code> waits for the OS to accept all bytes or a timeout.
+<code>write_nonblock</code> returns immediately. Both return the accepted byte count.
+A full output buffer returns zero from <code>write_nonblock</code>. Check for partial transfers. Use <code>bytes_available</code> and <code>bytes_to_write</code> to
+inspect the input and output queue sizes.</p>
+<p>Call <code>port.drain</code> to wait for physical transmission. It has no timeout and
+does not confirm receipt. <strong><code>discard</code> drops queued data.</strong> Explicitly select
+<code>port.discard(:input)</code>, <code>port.discard(:output)</code> or <code>port.discard(:both)</code>.</p>
+<p>Zero-length transfers have no data to move, so they skip I/O and do not
+require an open port. Explicit timeouts are still validated first.
+Configuration changes always check that the connection is open and permits
+configuration, even when there is nothing to write.</p>
+<p>| Request on a closed port | Result |
+| --- | --- |
+| <code>read_up_to(0)</code>, <code>read_available(max: 0)</code> | Empty slice |
+| <code>read_nonblock(Bytes.empty)</code>, <code>write_up_to(&quot;&quot;)</code> | <code>0</code> |
+| <code>apply_config(empty_config)</code>, <code>update_config</code>, <code>configure</code> | <code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> |</p>
+<p>Blocking reads and writes take a <code>Time::Span?</code> timeout. Omitting it or
+passing <code>nil</code> waits indefinitely.
+Positive durations round up to whole milliseconds. Nonpositive durations and
+values above the operation's limit raise <code>ArgumentError</code>. Reads and writes that
+wait for a byte count accept up to <code><a href="SerialPort.html#MAX_TRANSFER_TIMEOUT">SerialPort::MAX_TRANSFER_TIMEOUT</a></code>
+(<code>UInt32::MAX.milliseconds</code>). For <code>read_some</code>, use
+<code><a href="SerialPort.html#MAX_READINESS_TIMEOUT">SerialPort::MAX_READINESS_TIMEOUT</a></code>, which is one millisecond shorter on
+Windows and identical elsewhere. For example, cap a long wait with
+<code>deadline.remaining(max: <a href="SerialPort.html#MAX_READINESS_TIMEOUT">SerialPort::MAX_READINESS_TIMEOUT</a>)</code>.</p>
+<p>On POSIX, blocking reads and writes require a descriptor below
+<code>FD_SETSIZE</code> because the native library uses <code>select</code>. Higher descriptors
+raise <code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code>; use nonblocking I/O instead.</p>
+<p>Blocking calls occupy the calling thread. Use the nonblocking methods when
+other fibers need to run on that thread.</p>
+<p>Allocating reads accept any integer width for byte counts and for
+<code>read_available(max:)</code>. Values outside <code>0..Int32::MAX</code> raise <code>ArgumentError</code>.
+Use a smaller protocol-specific limit before allocating from a wire length.</p>
+<h3><a id="sharing-a-deadline" class="anchor" href="#sharing-a-deadline">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Sharing a deadline</h3>
+<p>Use <code>SerialPort::Deadline.new(1.second)</code> and pass <code>deadline.remaining</code> to each transfer for one monotonic budget. Never pass <code>remaining?</code> directly as a timeout because its expiration result, <code>nil</code>, requests an indefinite wait.</p>
+<h3><a id="ownership-and-concurrency" class="anchor" href="#ownership-and-concurrency">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Ownership and concurrency</h3>
+<p>Each port owns its native descriptor. <code>port.dup</code> creates an independent closed
+port for the same device. Use <code>SerialPort::Port.copy_from(ptr)</code> to copy a
+borrowed native descriptor without taking ownership of it. <code>config.dup</code>
+copies all settings.</p>
+<p><code>port.handle</code> borrows the open connection’s OS handle. Use <code>port.handle?</code> to
+get <code>nil</code> instead of raising when the port is closed or retired. Native
+errors still raise. Keep the owner alive while using a borrowed pointer from
+<code>to_unsafe</code> or a handle. Never close the borrowed handle or use it after the
+connection closes.</p>
+<p>Close ports explicitly or use block-scoped <code>Port.open</code>. If the operation and
+cleanup both fail, the library propagates the operation exception and tries
+to log the close failure. A failed close retires that port permanently because the OS may
+already have released its handle. <code>closed?</code> includes both reusable closed
+ports and retired ports. Use <code>reopenable?</code> to identify a reusable closed port.
+When <code>retired?</code> is true, construct a fresh port
+to reconnect.</p>
+<p>Separate ports may be used concurrently. On POSIX a shared port permits one reader and one
+writer at the same time. On Windows, serialize reads and
+writes because they update shared timeout settings without locking.
+The wrapper does no locking. Coordinate access across threads and fibers,
+including across yields in a block.</p>
+<ul>
+<li>Reads include input queue checks and input-only discards. Writes include
+output queue checks, drain and output-only discards.</li>
+<li>Serialize all other operations with respect to both sides, including open,
+close, configuration, signals and discarding both buffers.
+Wait for active I/O to finish before closing. Use finite timeouts if a
+worker needs to stop on request.</li>
+</ul>
+<p>For repeated reads, reuse a writable buffer. An allocating read returns a
+slice that can retain the entire requested allocation even after a short
+read. Copy just the received bytes if you need to keep them independently.</p>
+<h3><a id="errors" class="anchor" href="#errors">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Errors</h3>
+<p>Rescue <code><a href="SerialPort/Failure.html">SerialPort::Failure</a></code> to handle port errors and expired deadlines without catching unrelated I/O or argument errors.</p>
+<ul>
+<li>Rescue <code>::ArgumentError</code> for invalid wrapper inputs such as a nonpositive
+timeout, a read-only destination or an invalid buffer selection.</li>
+<li>Rescue <code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> (an <code>IO::TimeoutError</code>) when the
+shared budget expires before the next operation. Its <code>duration</code> and <code>elapsed</code>
+are fixed at the time expiration was detected. It carries no transfer progress.</li>
+<li>Rescue <code><a href="SerialPort/Error.html">SerialPort::Error</a></code> for port state and native errors, or a specific subclass:
+<ul>
+<li><code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code> for a scoped open on an open port or
+conflicting break operations. Its subclasses include <code>ClosedError</code> for
+unusable connections and <code>ConfigurationConflictError</code> for
+conflicting writes during snapshot editing.</li>
+<li><code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code> for operations the wrapper
+disallows, such as using a descriptor outside FD_SETSIZE for blocking I/O.</li>
+<li><code><a href="SerialPort/NativeError.html">SerialPort::NativeError</a></code> for libserialport failures, including
+<code><a href="SerialPort/InvalidArgumentError.html">SerialPort::InvalidArgumentError</a></code>. Inspect <code>return_code</code> for the native
+result and <code>os_error_code</code> on <code><a href="SerialPort/OSError.html">SerialPort::OSError</a></code> for the OS error.</li>
+</ul>
+</li>
+</ul>
 <h2><a id="development" class="anchor" href="#development">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>

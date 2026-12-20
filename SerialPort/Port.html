@@ -82,6 +82,16 @@
       
     </li>
   
+  <li class=" " data-id="serialport/SerialPort/Deadline" data-name="serialport::deadline">
+      <a href="../SerialPort/Deadline.html">Deadline</a>
+      
+    </li>
+  
+  <li class=" " data-id="serialport/SerialPort/DeadlineExceededError" data-name="serialport::deadlineexceedederror">
+      <a href="../SerialPort/DeadlineExceededError.html">DeadlineExceededError</a>
+      
+    </li>
+  
   <li class=" " data-id="serialport/SerialPort/DSR" data-name="serialport::dsr">
       <a href="../SerialPort/DSR.html">DSR</a>
       
@@ -292,56 +302,56 @@
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L5" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L5" target="_blank">
         serialport/port.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/config.cr#L4" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/config.cr#L4" target="_blank">
         serialport/port/config.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/config_keywords.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/config_keywords.cr#L2" target="_blank">
         serialport/port/config_keywords.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L4" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L4" target="_blank">
         serialport/port/configuration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L6" target="_blank">
         serialport/port/data.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L2" target="_blank">
         serialport/port/enumeration.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L2" target="_blank">
         serialport/port/handling.cr
       </a>
     
     <br/>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/signals.cr#L2" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L2" target="_blank">
         serialport/port/signals.cr
       </a>
     
@@ -492,21 +502,6 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#blocking_read%28count%3AInt32%2Ctimeout_ms%3AInt32%3D0%29%3ABytes-instance-method" class="signature"><strong>#blocking_read</strong>(count : Int32, timeout_ms : Int32 = <span class="n">0</span>) : Bytes</a>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#blocking_read_next%28count%3AInt32%2Ctimeout_ms%3AInt32%3D0%29%3ABytes-instance-method" class="signature"><strong>#blocking_read_next</strong>(count : Int32, timeout_ms : Int32 = <span class="n">0</span>) : Bytes</a>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#blocking_write%28data%3AString%7CBytes%2Ctimeout_ms%3AInt32%3D0%29%3AInt32-instance-method" class="signature"><strong>#blocking_write</strong>(data : String | Bytes, timeout_ms : Int32 = <span class="n">0</span>) : Int32</a>
-        
-      </li>
-    
-      <li class="entry-summary">
         <a href="#bluetooth_address%3AString%7CNil-instance-method" class="signature"><strong>#bluetooth_address</strong> : String | Nil</a>
         
           <div class="summary"><p>Bluetooth device address, if available.</p></div>
@@ -517,6 +512,20 @@
         <a href="#break_active%3F%3ABool-instance-method" class="signature"><strong>#break_active?</strong> : Bool</a>
         
           <div class="summary"><p>Whether a break is active on the current open connection according to the wrapper's tracked state, without querying the device.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#bytes_available%3AInt32-instance-method" class="signature"><strong>#bytes_available</strong> : Int32</a>
+        
+          <div class="summary"><p>Number of bytes queued for reading.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#bytes_to_write%3AInt32-instance-method" class="signature"><strong>#bytes_to_write</strong> : Int32</a>
+        
+          <div class="summary"><p>Number of bytes queued for transmission.</p></div>
         
       </li>
     
@@ -584,7 +593,16 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#discard%28buffers%3ABuffer%29%3ANil-instance-method" class="signature"><strong>#discard</strong>(buffers : Buffer) : Nil</a>
+        
+          <div class="summary"><p>Discards queued data in the selected buffers without transmitting it.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#drain%3ANil-instance-method" class="signature"><strong>#drain</strong> : Nil</a>
+        
+          <div class="summary"><p>Blocks until queued output has been transmitted, without a timeout.</p></div>
         
       </li>
     
@@ -624,11 +642,6 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#flush%28buffers%3ASymbol%3D%3ABOTH%29%3ANil-instance-method" class="signature"><strong>#flush</strong>(buffers : Symbol = <span class="n">:BOTH</span>) : Nil</a>
-        
-      </li>
-    
-      <li class="entry-summary">
         <a href="#handle%3AHandle-instance-method" class="signature"><strong>#handle</strong> : Handle</a>
         
           <div class="summary"><p>Borrows the open OS handle.</p></div>
@@ -639,11 +652,6 @@
         <a href="#handle%3F%3AHandle%7CNil-instance-method" class="signature"><strong>#handle?</strong> : Handle | Nil</a>
         
           <div class="summary"><p>Borrows the open OS handle, or returns nil when the port is closed or retired.</p></div>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#input_waiting%3AInt32-instance-method" class="signature"><strong>#input_waiting</strong> : Int32</a>
         
       </li>
     
@@ -669,16 +677,6 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#nonblocking_read%28count%3AInt32%29%3ABytes-instance-method" class="signature"><strong>#nonblocking_read</strong>(count : Int32) : Bytes</a>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#nonblocking_write%28data%3AString%7CBytes%29%3AInt32-instance-method" class="signature"><strong>#nonblocking_write</strong>(data : String | Bytes) : Int32</a>
-        
-      </li>
-    
-      <li class="entry-summary">
         <a href="#open%28mode%3AMode%3D%3Aread_write%29%3ABool-instance-method" class="signature"><strong>#open</strong>(mode : Mode = <span class="n">:read_write</span>) : Bool</a>
         
           <div class="summary"><p>Opens the device synchronously.</p></div>
@@ -700,11 +698,6 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#output_waiting%3AInt32-instance-method" class="signature"><strong>#output_waiting</strong> : Int32</a>
-        
-      </li>
-    
-      <li class="entry-summary">
         <a href="#parity%3D%28parity%3AParity%29%3ANil-instance-method" class="signature"><strong>#parity=</strong>(parity : Parity) : Nil</a>
         
           <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
@@ -712,9 +705,121 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#read_available%28buffer%3ABytes%2C%26%3ABytes-%3E%29%3AInt32-instance-method" class="signature"><strong>#read_available</strong>(buffer : Bytes, & : Bytes -> ) : Int32</a>
+        
+          <div class="summary"><p>Reads into <em>buffer</em> and yields the received prefix only when nonempty.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_available%28max%3AInt32%7CNil%3Dnil%29%3ABytes-instance-method" class="signature"><strong>#read_available</strong>(max : Int32 | Nil = <span class="n">nil</span>) : Bytes</a>
+        
+          <div class="summary"><p>Reads currently queued input without waiting for more bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_available%28max%3AInt%29%3ABytes-instance-method" class="signature"><strong>#read_available</strong>(max : Int) : Bytes</a>
+        
+          <div class="summary"><p>Like the Int32 overload, accepting any integer limit representable as a nonnegative Int32.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_available%28buffer%3ABytes%29%3AInt32-instance-method" class="signature"><strong>#read_available</strong>(buffer : Bytes) : Int32</a>
+        
+          <div class="summary"><p>Reads currently queued input into a writable <em>buffer</em> without waiting.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#read_config%3AConfig-instance-method" class="signature"><strong>#read_config</strong> : Config</a>
         
           <div class="summary"><p>A fresh snapshot.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_nonblock%28count%3AInt32%29%3ASlice%28UInt8%29-instance-method" class="signature"><strong>#read_nonblock</strong>(count : Int32) : Slice(UInt8)</a>
+        
+          <div class="summary"><p>Reads available bytes immediately, returning an empty slice or zero when nothing is ready.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_nonblock%28buffer%3ASlice%28UInt8%29%29%3AInt32-instance-method" class="signature"><strong>#read_nonblock</strong>(buffer : Slice(UInt8)) : Int32</a>
+        
+          <div class="summary"><p>Reads available bytes immediately, returning an empty slice or zero when nothing is ready.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_nonblock%28count%3AInt%29%3ABytes-instance-method" class="signature"><strong>#read_nonblock</strong>(count : Int) : Bytes</a>
+        
+          <div class="summary"><p>Like the Int32 overload, accepting any integer count representable as a nonnegative Int32.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_nonblock%28buffer%3ABytes%2C%26%3ABytes-%3E%29%3AInt32-instance-method" class="signature"><strong>#read_nonblock</strong>(buffer : Bytes, & : Bytes -> ) : Int32</a>
+        
+          <div class="summary"><p>Reads into <em>buffer</em> and yields the received prefix only when nonempty.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method" class="signature"><strong>#read_some</strong>(count : Int32, timeout : Time::Span | Nil = <span class="n">nil</span>) : Slice(UInt8)</a>
+        
+          <div class="summary"><p>Returns as soon as at least one byte is available, without waiting for the full request.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_some%28buffer%3ASlice%28UInt8%29%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method" class="signature"><strong>#read_some</strong>(buffer : Slice(UInt8), timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32</a>
+        
+          <div class="summary"><p>Returns as soon as at least one byte is available, without waiting for the full request.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_some%28count%3AInt%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method" class="signature"><strong>#read_some</strong>(count : Int, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes</a>
+        
+          <div class="summary"><p>Like the Int32 overload, accepting any integer count representable as a nonnegative Int32.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_some%28buffer%3ABytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%2C%26%3ABytes-%3E%29%3AInt32-instance-method" class="signature"><strong>#read_some</strong>(buffer : Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>, & : Bytes -> ) : Int32</a>
+        
+          <div class="summary"><p>Reads into <em>buffer</em> and yields the received prefix only when nonempty.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_up_to%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method" class="signature"><strong>#read_up_to</strong>(count : Int32, timeout : Time::Span | Nil = <span class="n">nil</span>) : Slice(UInt8)</a>
+        
+          <div class="summary"><p>Waits for the full request, unlike <code><a href="../SerialPort/Port.html#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">#read_some</a></code>.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_up_to%28buffer%3ASlice%28UInt8%29%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method" class="signature"><strong>#read_up_to</strong>(buffer : Slice(UInt8), timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32</a>
+        
+          <div class="summary"><p>Waits for the full request, unlike <code><a href="../SerialPort/Port.html#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">#read_some</a></code>.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_up_to%28count%3AInt%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method" class="signature"><strong>#read_up_to</strong>(count : Int, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes</a>
+        
+          <div class="summary"><p>Like the Int32 overload, accepting any integer count representable as a nonnegative Int32.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#read_up_to%28buffer%3ABytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%2C%26%3ABytes-%3E%29%3AInt32-instance-method" class="signature"><strong>#read_up_to</strong>(buffer : Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>, & : Bytes -> ) : Int32</a>
+        
+          <div class="summary"><p>Reads into <em>buffer</em> and yields the received prefix only when nonempty.</p></div>
         
       </li>
     
@@ -873,6 +978,20 @@
       </li>
     
       <li class="entry-summary">
+        <a href="#write_nonblock%28data%3AString%7CBytes%29%3AInt32-instance-method" class="signature"><strong>#write_nonblock</strong>(data : String | Bytes) : Int32</a>
+        
+          <div class="summary"><p>Returns the number of bytes accepted without waiting for space.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#write_up_to%28data%3AString%7CBytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method" class="signature"><strong>#write_up_to</strong>(data : String | Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32</a>
+        
+          <div class="summary"><p>Blocks until all bytes are accepted or the timeout expires.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#xon_xoff%3D%28xon_xoff%3AXonXoff%29%3ANil-instance-method" class="signature"><strong>#xon_xoff=</strong>(xon_xoff : XonXoff) : Nil</a>
         
           <div class="summary"><p>Applies this setting immediately to the open port.</p></div>
@@ -953,7 +1072,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -974,7 +1093,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L105" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -995,7 +1114,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L4" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1028,7 +1147,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L23" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1049,7 +1168,7 @@ The caller retains ownership of <em>port</em> and must keep it alive during the 
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L6" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1071,7 +1190,7 @@ descriptors. The strings remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L39" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1092,7 +1211,7 @@ descriptors. The strings remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L18" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1114,7 +1233,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1135,7 +1254,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L28" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1156,7 +1275,7 @@ their descriptors. The names remain valid after the native list is freed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L33" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1178,7 +1297,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L10" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L10" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1199,7 +1318,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L11" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1234,7 +1353,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L25" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L25" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1255,55 +1374,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="blocking_read(count:Int32,timeout_ms:Int32=0):Bytes-instance-method">
-      <div class="signature">
-        
-        def <strong>blocking_read</strong>(count : Int32, timeout_ms : Int32 = <span class="n">0</span>) : Bytes
-
-        <a class="method-permalink" href="#blocking_read%28count%3AInt32%2Ctimeout_ms%3AInt32%3D0%29%3ABytes-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L3" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="blocking_read_next(count:Int32,timeout_ms:Int32=0):Bytes-instance-method">
-      <div class="signature">
-        
-        def <strong>blocking_read_next</strong>(count : Int32, timeout_ms : Int32 = <span class="n">0</span>) : Bytes
-
-        <a class="method-permalink" href="#blocking_read_next%28count%3AInt32%2Ctimeout_ms%3AInt32%3D0%29%3ABytes-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L10" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="blocking_write(data:String|Bytes,timeout_ms:Int32=0):Int32-instance-method">
-      <div class="signature">
-        
-        def <strong>blocking_write</strong>(data : String | Bytes, timeout_ms : Int32 = <span class="n">0</span>) : Int32
-
-        <a class="method-permalink" href="#blocking_write%28data%3AString%7CBytes%2Ctimeout_ms%3AInt32%3D0%29%3AInt32-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L24" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1324,7 +1395,7 @@ block's result. Closes the original connection even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1346,7 +1417,49 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L20" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="bytes_available:Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>bytes_available</strong> : Int32
+
+        <a class="method-permalink" href="#bytes_available%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Number of bytes queued for reading.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L190" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="bytes_to_write:Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>bytes_to_write</strong> : Int32
+
+        <a class="method-permalink" href="#bytes_to_write%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Number of bytes queued for transmission.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L196" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1367,7 +1480,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L147" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L147" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1388,7 +1501,7 @@ the wrapper's tracked state, without querying the device.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1411,7 +1524,7 @@ requires the individual handshake settings to be unspecified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1433,7 +1546,7 @@ Applies the edited settings only if the block completes normally.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L40" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L40" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1456,7 +1569,7 @@ without a <em>flow_control</em> preset skips both the read and the write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L90" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L90" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1478,7 +1591,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L82" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L82" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1499,7 +1612,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1520,7 +1633,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1541,7 +1654,28 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L43" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L43" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="discard(buffers:Buffer):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>discard</strong>(buffers : <a href="../SerialPort/Buffer.html">Buffer</a>) : Nil
+
+        <a class="method-permalink" href="#discard%28buffers%3ABuffer%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Discards queued data in the selected buffers without transmitting it.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L202" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1554,10 +1688,15 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
         <a class="method-permalink" href="#drain%3ANil-instance-method">#</a>
       </div>
       
+        <div class="doc">
+          
+          <p>Blocks until queued output has been transmitted, without a timeout.</p>
+        </div>
+      
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L53" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L209" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1578,7 +1717,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1599,7 +1738,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1620,7 +1759,7 @@ be combined with individual handshake settings. Empty updates skip I/O.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/enumeration.cr#L88" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/enumeration.cr#L88" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1642,7 +1781,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1663,23 +1802,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L162" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="flush(buffers:Symbol=:BOTH):Nil-instance-method">
-      <div class="signature">
-        
-        def <strong>flush</strong>(buffers : Symbol = <span class="n">:BOTH</span>) : Nil
-
-        <a class="method-permalink" href="#flush%28buffers%3ASymbol%3D%3ABOTH%29%3ANil-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L162" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1700,7 +1823,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L105" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1722,23 +1845,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L119" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="input_waiting:Int32-instance-method">
-      <div class="signature">
-        
-        def <strong>input_waiting</strong> : Int32
-
-        <a class="method-permalink" href="#input_waiting%3AInt32-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L36" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L119" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1759,7 +1866,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L9" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L9" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1780,7 +1887,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L25" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L25" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1801,39 +1908,7 @@ Native errors still raise. Do not close the handle or use it after the port clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L34" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="nonblocking_read(count:Int32):Bytes-instance-method">
-      <div class="signature">
-        
-        def <strong>nonblocking_read</strong>(count : Int32) : Bytes
-
-        <a class="method-permalink" href="#nonblocking_read%28count%3AInt32%29%3ABytes-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L17" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="nonblocking_write(data:String|Bytes):Int32-instance-method">
-      <div class="signature">
-        
-        def <strong>nonblocking_write</strong>(data : String | Bytes) : Int32
-
-        <a class="method-permalink" href="#nonblocking_write%28data%3AString%7CBytes%29%3AInt32-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L30" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1855,7 +1930,7 @@ leaving the current mode unchanged even if <em>mode</em> differs.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1877,7 +1952,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L114" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L114" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1898,23 +1973,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L40" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="output_waiting:Int32-instance-method">
-      <div class="signature">
-        
-        def <strong>output_waiting</strong> : Int32
-
-        <a class="method-permalink" href="#output_waiting%3AInt32-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/data.cr#L42" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L40" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1935,7 +1994,98 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_available(buffer:Bytes,&amp;:Bytes-&gt;):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_available</strong>(buffer : Bytes, & : Bytes -> ) : Int32
+
+        <a class="method-permalink" href="#read_available%28buffer%3ABytes%2C%26%3ABytes-%3E%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads into <em>buffer</em> and yields the received prefix only when nonempty.
+The slice aliases the caller's buffer; duplicate it before reusing the
+buffer if the received bytes must be retained. Returns the byte count.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_available(max:Int32|Nil=nil):Bytes-instance-method">
+      <div class="signature">
+        
+        def <strong>read_available</strong>(max : Int32 | Nil = <span class="n">nil</span>) : Bytes
+
+        <a class="method-permalink" href="#read_available%28max%3AInt32%7CNil%3Dnil%29%3ABytes-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads currently queued input without waiting for more bytes. The queue
+size is a snapshot; the result may contain fewer bytes. Pass <em>max</em> to
+limit the allocation, or zero to return an empty slice without I/O.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L150" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_available(max:Int):Bytes-instance-method">
+      <div class="signature">
+        
+        def <strong>read_available</strong>(max : Int) : Bytes
+
+        <a class="method-permalink" href="#read_available%28max%3AInt%29%3ABytes-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Like the Int32 overload, accepting any integer limit representable as a
+nonnegative Int32.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L163" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_available(buffer:Bytes):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_available</strong>(buffer : Bytes) : Int32
+
+        <a class="method-permalink" href="#read_available%28buffer%3ABytes%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads currently queued input into a writable <em>buffer</em> without waiting.
+Reads at most the observed queue size or buffer capacity, whichever is
+smaller, and returns the actual number of bytes read. An empty buffer skips I/O.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L170" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1956,7 +2106,278 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L8" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L8" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_nonblock(count:Int32):Slice(UInt8)-instance-method">
+      <div class="signature">
+        
+        def <strong>read_nonblock</strong>(count : Int32) : Slice(UInt8)
+
+        <a class="method-permalink" href="#read_nonblock%28count%3AInt32%29%3ASlice%28UInt8%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads available bytes immediately, returning an empty slice or zero
+when nothing is ready. A writable buffer receives the bytes in place.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_nonblock(buffer:Slice(UInt8)):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_nonblock</strong>(buffer : Slice(UInt8)) : Int32
+
+        <a class="method-permalink" href="#read_nonblock%28buffer%3ASlice%28UInt8%29%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads available bytes immediately, returning an empty slice or zero
+when nothing is ready. A writable buffer receives the bytes in place.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_nonblock(count:Int):Bytes-instance-method">
+      <div class="signature">
+        
+        def <strong>read_nonblock</strong>(count : Int) : Bytes
+
+        <a class="method-permalink" href="#read_nonblock%28count%3AInt%29%3ABytes-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Like the Int32 overload, accepting any integer count representable as a
+nonnegative Int32.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L106" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_nonblock(buffer:Bytes,&amp;:Bytes-&gt;):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_nonblock</strong>(buffer : Bytes, & : Bytes -> ) : Int32
+
+        <a class="method-permalink" href="#read_nonblock%28buffer%3ABytes%2C%26%3ABytes-%3E%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads into <em>buffer</em> and yields the received prefix only when nonempty.
+The slice aliases the caller's buffer; duplicate it before reusing the
+buffer if the received bytes must be retained. Returns the byte count.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_some(count:Int32,timeout:Time::Span|Nil=nil):Slice(UInt8)-instance-method">
+      <div class="signature">
+        
+        def <strong>read_some</strong>(count : Int32, timeout : Time::Span | Nil = <span class="n">nil</span>) : Slice(UInt8)
+
+        <a class="method-permalink" href="#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns as soon as at least one byte is available, without waiting
+for the full request. On timeout returns an empty slice or zero.
+Returns the bytes read, or their count when given a writable buffer.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_some(buffer:Slice(UInt8),timeout:Time::Span|Nil=nil):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_some</strong>(buffer : Slice(UInt8), timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32
+
+        <a class="method-permalink" href="#read_some%28buffer%3ASlice%28UInt8%29%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns as soon as at least one byte is available, without waiting
+for the full request. On timeout returns an empty slice or zero.
+Returns the bytes read, or their count when given a writable buffer.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_some(count:Int,timeout:Time::Span|Nil=nil):Bytes-instance-method">
+      <div class="signature">
+        
+        def <strong>read_some</strong>(count : Int, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes
+
+        <a class="method-permalink" href="#read_some%28count%3AInt%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Like the Int32 overload, accepting any integer count representable as a
+nonnegative Int32.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L99" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_some(buffer:Bytes,timeout:Time::Span|Nil=nil,&amp;:Bytes-&gt;):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_some</strong>(buffer : Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>, & : Bytes -> ) : Int32
+
+        <a class="method-permalink" href="#read_some%28buffer%3ABytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%2C%26%3ABytes-%3E%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads into <em>buffer</em> and yields the received prefix only when nonempty.
+The slice aliases the caller's buffer; duplicate it before reusing the
+buffer if the received bytes must be retained. Returns the byte count.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_up_to(count:Int32,timeout:Time::Span|Nil=nil):Slice(UInt8)-instance-method">
+      <div class="signature">
+        
+        def <strong>read_up_to</strong>(count : Int32, timeout : Time::Span | Nil = <span class="n">nil</span>) : Slice(UInt8)
+
+        <a class="method-permalink" href="#read_up_to%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Waits for the full request, unlike <code><a href="../SerialPort/Port.html#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">#read_some</a></code>. On timeout returns
+the partial result.
+Returns the bytes read, or their count when given a writable buffer.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_up_to(buffer:Slice(UInt8),timeout:Time::Span|Nil=nil):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_up_to</strong>(buffer : Slice(UInt8), timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32
+
+        <a class="method-permalink" href="#read_up_to%28buffer%3ASlice%28UInt8%29%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Waits for the full request, unlike <code><a href="../SerialPort/Port.html#read_some%28count%3AInt32%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ASlice%28UInt8%29-instance-method">#read_some</a></code>. On timeout returns
+the partial result.
+Returns the bytes read, or their count when given a writable buffer.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L58" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_up_to(count:Int,timeout:Time::Span|Nil=nil):Bytes-instance-method">
+      <div class="signature">
+        
+        def <strong>read_up_to</strong>(count : Int, timeout : Time::Span | Nil = <span class="n">nil</span>) : Bytes
+
+        <a class="method-permalink" href="#read_up_to%28count%3AInt%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ABytes-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Like the Int32 overload, accepting any integer count representable as a
+nonnegative Int32. Invalid timeouts take precedence over invalid counts.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L92" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="read_up_to(buffer:Bytes,timeout:Time::Span|Nil=nil,&amp;:Bytes-&gt;):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>read_up_to</strong>(buffer : Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>, & : Bytes -> ) : Int32
+
+        <a class="method-permalink" href="#read_up_to%28buffer%3ABytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%2C%26%3ABytes-%3E%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reads into <em>buffer</em> and yields the received prefix only when nonempty.
+The slice aliases the caller's buffer; duplicate it before reusing the
+buffer if the received bytes must be retained. Returns the byte count.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L110" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1977,7 +2398,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L28" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L28" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1998,7 +2419,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2019,7 +2440,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L50" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L50" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2040,7 +2461,7 @@ An already-open port is rejected. Cleanup only closes this connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2062,7 +2483,7 @@ The caller must serialize access to the port while sleeping.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L61" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2083,7 +2504,7 @@ The caller must serialize access to the port while sleeping.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L12" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2105,7 +2526,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L26" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2126,7 +2547,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2147,7 +2568,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L17" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L17" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2168,7 +2589,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L22" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L22" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2189,7 +2610,7 @@ Cannot be used while a scoped break owns the connection.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2213,7 +2634,7 @@ on the existing RTS and DTR settings.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L72" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L72" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2235,7 +2656,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L134" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L134" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2256,7 +2677,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L73" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L73" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2277,7 +2698,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L53" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L53" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2298,7 +2719,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L85" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L85" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2319,7 +2740,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L90" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L90" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2340,7 +2761,7 @@ An empty or all-nil update checks the port but performs no native write.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port.cr#L95" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port.cr#L95" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2362,7 +2783,7 @@ Releases only the original connection's break, even if the block raises.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/signals.cr#L45" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2386,7 +2807,7 @@ handshake fields specified in <em>settings</em>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L113" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L113" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2410,7 +2831,7 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L104" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L104" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2431,7 +2852,49 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/handling.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/handling.cr#L33" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_nonblock(data:String|Bytes):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>write_nonblock</strong>(data : String | Bytes) : Int32
+
+        <a class="method-permalink" href="#write_nonblock%28data%3AString%7CBytes%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns the number of bytes accepted without waiting for space.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L132" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="write_up_to(data:String|Bytes,timeout:Time::Span|Nil=nil):Int32-instance-method">
+      <div class="signature">
+        
+        def <strong>write_up_to</strong>(data : String | Bytes, timeout : Time::Span | Nil = <span class="n">nil</span>) : Int32
+
+        <a class="method-permalink" href="#write_up_to%28data%3AString%7CBytes%2Ctimeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AInt32-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Blocks until all bytes are accepted or the timeout expires. Returns the accepted count.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/data.cr#L123" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2452,7 +2915,7 @@ Without overrides, skips the initial write but still restores on exit.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/b9c8655/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/4c1928b/src/serialport/port/configuration.cr#L152" target="_blank">View source</a>]
         
       </div>
     </div>
