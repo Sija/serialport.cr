@@ -1,0 +1,36 @@
+--- a/libserialport_internal.h
++++ b/libserialport_internal.h
+@@ -168,17 +168,30 @@
+ 
+ extern void (*sp_debug_handler)(const char *format, ...);
+ 
+-/* Debug output macros. */
++/* Debug output macros. Keep the system error available to the caller. */
++#ifdef _WIN32
++typedef DWORD sp_os_error;
++#define SP_GET_OS_ERROR() GetLastError()
++#define SP_SET_OS_ERROR(error) SetLastError(error)
++#else
++typedef int sp_os_error;
++#define SP_GET_OS_ERROR() errno
++#define SP_SET_OS_ERROR(error) (errno = (error))
++#endif
+ #define DEBUG_FMT(fmt, ...) do { \
++	sp_os_error debug_error = SP_GET_OS_ERROR(); \
+ 	if (sp_debug_handler) \
+ 		sp_debug_handler(fmt ".\n", __VA_ARGS__); \
++	SP_SET_OS_ERROR(debug_error); \
+ } while (0)
+ #define DEBUG(msg) DEBUG_FMT(msg, NULL)
+ #define DEBUG_ERROR(err, msg) DEBUG_FMT("%s returning " #err ": " msg, __func__)
+-#define DEBUG_FAIL(msg) do {               \
++#define DEBUG_FAIL(msg) do { \
++	sp_os_error failure_error = SP_GET_OS_ERROR(); \
+ 	char *errmsg = sp_last_error_message(); \
+-	DEBUG_FMT("%s returning SP_ERR_FAIL: " msg ": %s", __func__, errmsg); \
++	DEBUG_FMT("%s returning SP_ERR_FAIL: " msg ": %s", __func__, errmsg ? errmsg : "Unknown OS error"); \
+ 	sp_free_error_message(errmsg); \
++	SP_SET_OS_ERROR(failure_error); \
+ } while (0);
+ #define RETURN() do { \
+ 	DEBUG_FMT("%s returning", __func__); \
