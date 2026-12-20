@@ -34,6 +34,15 @@ require "./spec_helper"
       end
     end
 
+    it "reports POLLNVAL as a bad descriptor rather than normal readiness" do
+      port = PipeWaitPort.new(Int32::MAX)
+      port.open
+      error = expect_raises(SerialPort::OSError) { port.wait(:rx_ready, 1.second) }
+      error.os_error_code.should eq(Errno::EBADF.value)
+    ensure
+      port.try(&.close)
+    end
+
     it "polls the borrowed descriptor directly for indefinite waits" do
       IO.pipe do |reader, writer|
         port = PipeWaitPort.new(reader.fd)

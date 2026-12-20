@@ -22,9 +22,13 @@ module SerialPort
       delegate includes?, to: @events
     end
 
-    @ptr : LibSerialPort::EventSet*
+    {% if flag?(:unix) %}
+      @descriptors = [] of LibPoll::Descriptor
+      @closed = true
+    {% else %}
+      @ptr = Pointer(LibSerialPort::EventSet).null
+    {% end %}
     @registrations = [] of Registration
-    @wait_state = EventWait.new
 
     # Yields a new instance of the receiving class and returns the block's
     # result. Closes the set on normal return, early exit or exception.
@@ -48,8 +52,12 @@ module SerialPort
 
     # Creates an empty set. Add at least one registration before waiting.
     def initialize
-      SerialPort.check! LibSerialPort.new_event_set(out ptr)
-      @ptr = ptr
+      {% if flag?(:unix) %}
+        @closed = false
+      {% else %}
+        SerialPort.check! LibSerialPort.new_event_set(out ptr)
+        @ptr = ptr
+      {% end %}
     end
 
     # Event sets own native registrations and cannot be duplicated.
@@ -59,7 +67,11 @@ module SerialPort
 
     # Whether the set has released its native registrations.
     def closed? : Bool
-      @ptr.null?
+      {% if flag?(:unix) %}
+        @closed
+      {% else %}
+        @ptr.null?
+      {% end %}
     end
 
     # Number of registered ports. A closed set is empty. A stale registration
@@ -210,10 +222,14 @@ module SerialPort
     # Closing an already closed set has no effect.
     def close : Nil
       return if closed?
-      LibSerialPort.free_event_set(@ptr)
-      @ptr = Pointer(LibSerialPort::EventSet).null
-      @registrations.clear
-      @wait_state.invalidate
+      {% if flag?(:unix) %}
+        @descriptors = [] of LibPoll::Descriptor
+        @closed = true
+      {% else %}
+        LibSerialPort.free_event_set(@ptr)
+        @ptr = Pointer(LibSerialPort::EventSet).null
+      {% end %}
+      @registrations = [] of Registration
     end
 
     # Reports the registration count and closed state without accessing ports.
@@ -226,10 +242,12 @@ module SerialPort
       inspect(io)
     end
 
-    # :nodoc:
-    def finalize
-      close
-    end
+    {% unless flag?(:unix) %}
+      # :nodoc:
+      def finalize
+        close
+      end
+    {% end %}
 
     # Registers an open port for one or more events. Combine flags in one
     # registration per port. Events must match the port's access mode.
@@ -249,7 +267,6 @@ module SerialPort
       @registrations << Registration.new(port, port.open_generation, events)
       begin
         SerialPort.check! native_add(port, events)
-        @wait_state.invalidate
       rescue ex
         # A failed registration can leave a partially modified native set.
         close
@@ -265,18 +282,26 @@ module SerialPort
       validate_registrations!
       raise ::ArgumentError.new("Empty event set") if @registrations.empty?
       Timeout.validate!(timeout, readiness: true)
-      @wait_state.wait(@ptr, timeout)
+      {% if flag?(:unix) %}
+        EventWait.wait(@descriptors, timeout)
+      {% else %}
+        EventWait.wait(@ptr, timeout)
+      {% end %}
     end
 
     private def check_wait_handle_capacity!(events : Event) : Nil
       if limit = native_wait_handle_limit
-        # sp_add_port_events uses separate native handles for TX and RX/error.
-        added = events.tx_ready? ? 1_u32 : 0_u32
-        added += 1_u32 if events.rx_ready? || events.error?
-        if @ptr.value.count.to_u64 + added > limit
+        if native_wait_handle_count.to_u64 + wait_handle_count(events) > limit
           raise ::ArgumentError.new("Event set exceeds native wait handle limit")
         end
       end
+    end
+
+    # sp_add_port_events uses separate native handles for TX and RX/error.
+    private def wait_handle_count(events : Event) : UInt32
+      count = events.tx_ready? ? 1_u32 : 0_u32
+      count += 1_u32 if events.rx_ready? || events.error?
+      count
     end
 
     private def native_wait_handle_limit : UInt32?
@@ -286,8 +311,21 @@ module SerialPort
       {% end %}
     end
 
+    private def native_wait_handle_count : UInt32
+      {% if flag?(:unix) %}
+        0_u32
+      {% else %}
+        @ptr.value.count
+      {% end %}
+    end
+
     private def native_add(port, events)
-      LibSerialPort.add_port_events(@ptr, port, events)
+      {% if flag?(:unix) %}
+        @descriptors << EventWait.descriptor(port.handle, events)
+        ReturnCode::Ok
+      {% else %}
+        LibSerialPort.add_port_events(@ptr, port, events)
+      {% end %}
     end
 
     private def validate_registrations! : Nil
