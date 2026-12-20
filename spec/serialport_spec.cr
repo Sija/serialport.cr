@@ -691,6 +691,28 @@ describe SerialPort::Port::Config do
     SerialPort::Port::Config.new.xon_xoff.should be_nil
   end
 
+  it "checks configuration lifetime before validating field assignments" do
+    config = SerialPort::Port::Config.new
+    config.finalize
+    {% for field, definition in SerialPort::Port::Config::FIELDS %}
+      {% if definition[:type].id == "Int32" %}
+        values = {0, -1, nil}
+      {% else %}
+        values = {SerialPort::{{ definition[:type] }}.new(0), SerialPort::{{ definition[:type] }}::Invalid, nil}
+      {% end %}
+      values.each do |value|
+        expect_raises(SerialPort::ClosedError) { config.{{ field.id }} = value }
+      end
+    {% end %}
+  end
+
+  it "checks configuration lifetime before validating flow-control presets" do
+    config = SerialPort::Port::Config.new
+    config.finalize
+    expect_raises(SerialPort::ClosedError) { config.flow_control = :none }
+    expect_raises(SerialPort::ClosedError) { config.flow_control = SerialPort::FlowControl.new(99) }
+  end
+
   it "rejects negative values and native sentinels before modifying any setting" do
     config = SerialPort::Port::Config.new
     port = TestPort.new

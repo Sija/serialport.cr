@@ -348,16 +348,18 @@ module SerialPort
 
         # Pass nil to leave the setting unchanged when applying this configuration.
         def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
+          ptr = to_unsafe
           Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
-          SerialPort.check! LibSerialPort.set_config_{{ field.id }}(self, {{ field.id }} || {{ definition[:unset] }})
+          SerialPort.check! LibSerialPort.set_config_{{ field.id }}(ptr, {{ field.id }} || {{ definition[:unset] }})
         end
       {% end %}
 
       # Apply a preset using this configuration's current line settings.
       # Start with a port snapshot to disable a previous hardware handshake.
       def flow_control=(flow_control : FlowControl) : Nil
+        ptr = to_unsafe
         Config.validate!(:flow_control, flow_control)
-        SerialPort.check! LibSerialPort.set_config_flow_control(self, flow_control)
+        SerialPort.check! LibSerialPort.set_config_flow_control(ptr, flow_control)
       end
     end
   end
