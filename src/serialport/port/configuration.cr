@@ -34,10 +34,11 @@ module SerialPort
     end
 
     # Overlay the specified fields on a fresh snapshot before editing it.
-    # The supplied configuration is not modified.
-    def configure(settings : Config, & : Config ->) : Nil
+    # The supplied configuration is not modified. A *flow_control* preset
+    # requires the individual handshake settings to be unspecified.
+    def configure(settings : Config, *, flow_control : FlowControl? = nil, & : Config ->) : Nil
       check_config_write!
-      configure_snapshot(settings.to_named_tuple, nil) { |snapshot| yield snapshot }
+      configure_snapshot(settings.to_named_tuple, flow_control) { |snapshot| yield snapshot }
     end
 
     private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?, & : Config ->) : Nil
@@ -75,10 +76,11 @@ module SerialPort
     end
 
     # Overlay the specified fields on a fresh snapshot and apply it.
-    # Unlike `apply_config`, this reads the device first unless *settings* is empty.
-    def configure(settings : Config) : Nil
+    # Unlike `apply_config`, this reads the device first. An empty configuration
+    # without a *flow_control* preset skips both the read and the write.
+    def configure(settings : Config, *, flow_control : FlowControl? = nil) : Nil
       check_config_write!
-      configure_snapshot(settings.to_named_tuple, nil)
+      configure_snapshot(settings.to_named_tuple, flow_control)
     end
 
     private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?) : Nil
@@ -97,9 +99,11 @@ module SerialPort
 
     # Temporarily overlays the specified fields of *settings* without changing it.
     # Returns the block result and restores known settings on the original connection.
-    def with_config(settings : Config, &)
+    # As in `configure`, a *flow_control* preset cannot override individual
+    # handshake fields specified in *settings*.
+    def with_config(settings : Config, *, flow_control : FlowControl? = nil, &)
       check_config_write!
-      with_temporary_config(settings.to_named_tuple, nil) { yield self }
+      with_temporary_config(settings.to_named_tuple, flow_control) { yield self }
     end
 
     private def with_temporary_config(settings : NamedTuple, flow_control : FlowControl?, &)

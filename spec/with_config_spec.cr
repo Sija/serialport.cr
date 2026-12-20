@@ -68,6 +68,55 @@ describe SerialPort::Port, "#configure" do
     settings.to_named_tuple.should eq(before)
   end
 
+  it "applies a preset to the device snapshot without changing the reusable config" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.current.flow_control = :rts_cts
+    settings = SerialPort::Port::Config.new(baud_rate: 4800)
+    before = settings.to_named_tuple
+
+    port.configure(settings, flow_control: :none)
+    port.current.matches?(baud_rate: 4800, cts: :ignore).should be_true
+    port.configure(settings, flow_control: :rts_cts) do |snapshot|
+      snapshot.matches?(baud_rate: 4800, cts: :flow_control).should be_true
+      snapshot.stop_bits = 2
+    end
+    port.current.matches?(stop_bits: 2, cts: :flow_control).should be_true
+    settings.to_named_tuple.should eq(before)
+    port.reads.should eq(2)
+    port.writes.should eq(2)
+  end
+
+  it "treats a preset alone as an update even with an empty reusable config" do
+    port = TemporaryConfigPort.new
+    port.open
+    empty = SerialPort::Port::Config.new
+    port.configure(empty, flow_control: nil)
+    port.reads.should eq(0)
+    port.configure(empty, flow_control: :rts_cts)
+    port.current.cts.should eq(SerialPort::CTS::FlowControl)
+    empty.empty?.should be_true
+    port.reads.should eq(1)
+    port.writes.should eq(1)
+  end
+
+  it "rejects conflicting or invalid reusable presets before reading, writing or yielding" do
+    port = TemporaryConfigPort.new
+    port.open
+    {% for field, value in {rts: :off, cts: :ignore, dtr: :on, dsr: :ignore, xon_xoff: :disabled} %}
+      settings = SerialPort::Port::Config.new({{ field.id }}: {{ value }})
+      expect_raises(ArgumentError, "flow_control") { port.configure(settings, flow_control: :none) }
+      expect_raises(ArgumentError, "flow_control") { port.configure(settings, flow_control: :none) { fail "yielded" } }
+      expect_raises(ArgumentError, "flow_control") { port.with_config(settings, flow_control: :none) { fail "yielded" } }
+    {% end %}
+    empty = SerialPort::Port::Config.new
+    invalid = SerialPort::FlowControl.new(99)
+    expect_raises(ArgumentError, "Invalid flow_control") { port.configure(empty, flow_control: invalid) }
+    expect_raises(ArgumentError, "Invalid flow_control") { port.with_config(empty, flow_control: invalid) { fail "yielded" } }
+    port.reads.should eq(0)
+    port.writes.should eq(0)
+  end
+
   it "skips empty config overlays only without a block and honors cancellation" do
     port = TemporaryConfigPort.new
     port.open
@@ -153,6 +202,24 @@ describe SerialPort::Port, "#with_config" do
         rts: :off, cts: :ignore, dtr: :off, dsr: :ignore, xon_xoff: :disabled) { fail "yielded" }
     end
     port.writes.should eq(0)
+  end
+
+  it "temporarily applies a reusable config and preset, then restores the original handshake" do
+    port = TemporaryConfigPort.new
+    port.open
+    port.current.flow_control = :rts_cts
+    original = port.current.to_named_tuple
+    settings = SerialPort::Port::Config.new(baud_rate: 4800)
+    before = settings.to_named_tuple
+    result = port.with_config(settings, flow_control: :none) do |connection|
+      connection.current.matches?(baud_rate: 4800, cts: :ignore).should be_true
+      :done
+    end
+    result.should eq(:done)
+    port.current.to_named_tuple.should eq(original)
+    settings.to_named_tuple.should eq(before)
+    port.reads.should eq(1)
+    port.writes.should eq(2)
   end
 
   it "applies and restores the same settings through both overloads" do
