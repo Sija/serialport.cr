@@ -8,8 +8,7 @@ from native_probe import extract, read_source, run_probe
 
 source = read_source()
 functions = extract(source, "static enum sp_return set_io_timeouts(", "static enum sp_return await_write_completion(")
-if "static enum sp_return read_with_completion(" in source:
-    functions += extract(source, "static enum sp_return read_with_completion(", "#endif")
+functions += extract(source, "static enum sp_return read_with_completion(", "#endif")
 functions += extract(source, "SP_API enum sp_return sp_blocking_read(", "SP_API enum sp_return sp_input_waiting(")
 
 probe = r"""
