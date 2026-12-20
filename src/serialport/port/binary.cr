@@ -17,11 +17,17 @@ module SerialPort
       # Reads one fixed-width number, returning nil if a finite timeout expires
       # without data. Partial input raises a transfer failure with the received
       # prefix in `partial`. A short indefinite read raises `IncompleteTransferError`.
+      # Raises `ArgumentError` if a custom decoder returns a value of another
+      # type after the transfer succeeds.
       def read_bytes?(type : {{ type }}.class, format : IO::ByteFormat, timeout : Time::Span? = nil) : {{ type }}?
         raw = uninitialized UInt8[sizeof({{ type }})]
         buffer = raw.to_slice
         return unless read_exactly_into?(buffer, timeout) { |count| buffer[0, count] }
-        format.decode(type, buffer)
+        value = format.decode(type, buffer)
+        unless value.is_a?({{ type }})
+          raise ::ArgumentError.new("Decoder for #{type} returned #{value.class}; expected #{type}")
+        end
+        value
       end
 
       # Encodes one fixed-width number in the specified byte order and writes

@@ -63,6 +63,24 @@ private class CallbackByteFormat
   end
 end
 
+private class DecoderByteFormat < CallbackByteFormat
+  property result : (UInt16 | Int32)?
+  property error : Exception?
+  getter decode_calls = 0
+
+  def initialize
+    super { }
+  end
+
+  def decode(int : UInt16.class, bytes : Bytes)
+    @decode_calls += 1
+    if error = self.error
+      raise error
+    end
+    result
+  end
+end
+
 # Compare floating-point representations rather than numeric equality so
 # signed zero and NaN payloads are preserved.
 private def wire_bits(value : Float32) : UInt32
@@ -151,6 +169,56 @@ describe SerialPort::Port, "#read_bytes" do
 end
 
 describe SerialPort::Port, "#read_bytes?" do
+  it "rejects invalid custom decoder results after a complete transfer" do
+    port = BinaryPort.new
+    port.input = Bytes[0, 42]
+    format = DecoderByteFormat.new
+
+    {nil, 42_i32}.each do |result|
+      format.result = result
+      {1.second, nil}.each do |timeout|
+        message = "Decoder for UInt16 returned #{result.class}; expected UInt16"
+        expect_raises(ArgumentError, message) do
+          port.read_bytes?(UInt16, format, timeout)
+        end
+        expect_raises(ArgumentError, message) do
+          port.read_bytes(UInt16, format, timeout)
+        end
+      end
+    end
+    format.decode_calls.should eq(8)
+    port.read_requests.size.should eq(8)
+  end
+
+  it "does not call custom decoders for incomplete transfers" do
+    port = BinaryPort.new
+    format = DecoderByteFormat.new
+    format.error = Exception.new("Unexpected decode")
+    port.read_bytes?(UInt16, format, 1.second).should be_nil
+    expect_raises(SerialPort::TransferTimeoutError) { port.read_bytes(UInt16, format, 1.second) }
+    expect_raises(SerialPort::IncompleteTransferError) { port.read_bytes?(UInt16, format) }
+    port.input = Bytes[42]
+    expect_raises(SerialPort::TransferTimeoutError) { port.read_bytes?(UInt16, format, 1.second) }
+    expect_raises(SerialPort::IncompleteTransferError) { port.read_bytes(UInt16, format) }
+    format.decode_calls.should eq(0)
+  end
+
+  it "preserves custom decoder exceptions and successful values" do
+    port = BinaryPort.new
+    port.input = Bytes[0, 42]
+    format = DecoderByteFormat.new
+    error = Exception.new("Decoding failed")
+    format.error = error
+    expect_raises(Exception) { port.read_bytes(UInt16, format, 1.second) }.should be(error)
+    expect_raises(Exception) { port.read_bytes?(UInt16, format) }.should be(error)
+    format.error = nil
+    format.result = 0_u16
+    port.read_bytes(UInt16, format).should eq(0_u16)
+    port.read_bytes?(UInt16, format, 1.second).should eq(0_u16)
+    format.decode_calls.should eq(4)
+    port.read_requests.size.should eq(4)
+  end
+
   it "issues the same single read for either API at every supported width" do
     format = IO::ByteFormat::BigEndian
     timeout = 100.milliseconds
