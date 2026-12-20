@@ -15,6 +15,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         crystal: [latest, nightly]
+        include:
+          - os: ubuntu-latest
+            crystal: 1.19.0
+            libserialport: 0.1.2
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -23,7 +27,7 @@ jobs:
         run: sudo apt-get update -qq
 
       - name: Install APT packages
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && !matrix.libserialport
         run: sudo apt-get install libserialport-dev
 
       - name: Install homebrew packages
@@ -37,6 +41,28 @@ jobs:
 
       - name: Download source
         uses: actions/checkout@v7
+
+      - name: Download libserialport 0.1.2
+        if: matrix.libserialport == '0.1.2'
+        uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libserialport
+          ref: bc8f88ef3399b76da7992a99badebada419d0e19
+          path: .native/libserialport
+          persist-credentials: false
+
+      - name: Build libserialport 0.1.2
+        if: matrix.libserialport == '0.1.2'
+        working-directory: .native/libserialport
+        run: |
+          sudo apt-get install -y autoconf automake libtool pkg-config
+          prefix="$RUNNER_TEMP/libserialport"
+          ./autogen.sh
+          ./configure --prefix="$prefix"
+          make -j2
+          make install
+          echo "PKG_CONFIG_PATH=$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: shards install
