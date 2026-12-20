@@ -232,7 +232,8 @@ module SerialPort
     end
 
     # Registers an open port for one or more events. Combine flags in one
-    # registration per port. A native registration failure closes the set.
+    # registration per port. Events must match the port's access mode.
+    # A native registration failure closes the set.
     # On Windows, exceeding the native wait limit of 64 handles raises
     # `ArgumentError` without changing the set. TX consumes one handle and
     # RX/error share another handle per port.
@@ -242,7 +243,7 @@ module SerialPort
         raise ::ArgumentError.new("Combine event flags for the same port")
       end
       SerialPort.validate_flags!(events, "Invalid event selection")
-      port.check_open!
+      port.check_event_access!(events)
       check_wait_handle_capacity!(events)
 
       @registrations << Registration.new(port, port.open_generation, events)

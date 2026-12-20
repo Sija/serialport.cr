@@ -121,3 +121,60 @@ describe SerialPort::Port, "native transfer boundary" do
     port.calls.size.should eq(5)
   end
 end
+
+describe SerialPort::Port, "access modes" do
+  it "rejects input operations on a write-only port before native calls" do
+    port = BoundaryPort.new
+    port.open(:write)
+    {% for method in [:read_up_to, :read_some, :read_nonblock, :read_fully, :read_fully?, :read_available] %}
+      expect_raises(SerialPort::InvalidStateError, "not readable") { port.{{ method.id }}(4) }
+      expect_raises(SerialPort::InvalidStateError, "not readable") { port.{{ method.id }}(Bytes.new(4)) }
+    {% end %}
+    expect_raises(SerialPort::InvalidStateError, "not readable") { port.bytes_available }
+    expect_raises(SerialPort::InvalidStateError, "not readable") { port.discard(:input) }
+    expect_raises(SerialPort::InvalidStateError, "not readable") { port.discard(:both) }
+    expect_raises(SerialPort::InvalidStateError, "not readable") { port.wait(:rx_ready, 1.millisecond) }
+    port.calls.should be_empty
+    port.handle_queries.should eq(0)
+  end
+
+  it "rejects output operations on a read-only port before native calls" do
+    port = BoundaryPort.new
+    port.open(:read)
+    {% for method in [:write_up_to, :write_nonblock, :write_fully, :write_fully?] %}
+      expect_raises(SerialPort::InvalidStateError, "not writable") { port.{{ method.id }}("abc") }
+      expect_raises(SerialPort::InvalidStateError, "not writable") { port.{{ method.id }}(Bytes[42]) }
+    {% end %}
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.bytes_to_write }
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.discard(:output) }
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.discard(:both) }
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.drain }
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.wait(:tx_ready, 1.millisecond) }
+    port.calls.should be_empty
+    port.handle_queries.should eq(0)
+  end
+
+  it "preserves argument validation and empty transfers with incompatible access modes" do
+    port = BoundaryPort.new
+    port.open(:write)
+    port.read_up_to(0).should be_empty
+    port.read_some(Bytes.empty).should eq(0)
+    port.read_nonblock(0).should be_empty
+    port.read_available(0).should be_empty
+    port.read_available(Bytes.empty).should eq(0)
+    expect_raises(ArgumentError, "Negative byte count") { port.read_up_to(-1) }
+    expect_raises(ArgumentError, "Zero timeout") { port.read_up_to(-1, Time::Span::ZERO) }
+    expect_raises(ArgumentError, "Read-only buffer") { port.read_nonblock("a".to_slice) }
+    expect_raises(ArgumentError, "Read-only buffer") { port.read_available("a".to_slice) }
+    expect_raises(ArgumentError, "Invalid event selection") { port.wait(:none) }
+    expect_raises(ArgumentError, "Zero timeout") { port.wait(:rx_ready, Time::Span::ZERO) }
+    expect_raises(ArgumentError, "Invalid buffer selection") { port.discard(:none) }
+    port.close
+    port.open(:read)
+    port.write_up_to("").should eq(0)
+    port.write_nonblock(Bytes.empty).should eq(0)
+    expect_raises(ArgumentError, "Zero timeout") { port.write_up_to("", Time::Span::ZERO) }
+    port.calls.should be_empty
+    port.handle_queries.should eq(0)
+  end
+end

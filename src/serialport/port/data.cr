@@ -7,7 +7,7 @@ module SerialPort
     private def perform_read(count : Int32, *, blocking : Bool, & : Bytes -> Int32) : Bytes
       raise ::ArgumentError.new("Negative byte count") if count.negative?
       return Bytes.empty if count.zero?
-      check_open!
+      check_readable!
       check_selectable_handle! if blocking
       buffer = Bytes.new(count)
       received = SerialPort.check!(yield buffer)
@@ -18,7 +18,7 @@ module SerialPort
     private def perform_read(buffer : Bytes, *, blocking : Bool, & : Bytes -> Int32) : Int32
       return 0 if buffer.empty?
       check_writable_buffer!(buffer)
-      check_open!
+      check_readable!
       check_selectable_handle! if blocking
       SerialPort.check!(yield buffer)
     end
@@ -53,7 +53,7 @@ module SerialPort
 
     private def perform_write(data : String | Bytes, & : UInt8*, LibC::SizeT -> Int32) : Int32
       return 0 if data.empty?
-      check_open!
+      check_writable!
       SerialPort.check!(yield data.to_unsafe, LibC::SizeT.new(data.bytesize))
     end
 
@@ -167,7 +167,7 @@ module SerialPort
     def wait(events : Event, timeout : Time::Span? = nil) : Nil
       SerialPort.validate_flags!(events, "Invalid event selection")
       Timeout.validate!(timeout, readiness: true)
-      check_open!
+      check_event_access!(events)
       {% if flag?(:unix) %}
         EventWait.new.wait(open_handle, events, timeout)
       {% else %}
@@ -225,26 +225,26 @@ module SerialPort
 
     # Number of bytes queued for reading.
     def bytes_available : Int32
-      check_open!
+      check_readable!
       SerialPort.check! LibSerialPort.input_waiting(self)
     end
 
     # Number of bytes queued for transmission.
     def bytes_to_write : Int32
-      check_open!
+      check_writable!
       SerialPort.check! LibSerialPort.output_waiting(self)
     end
 
     # Discards queued data in the selected buffers without transmitting it.
     def discard(buffers : Buffer) : Nil
       SerialPort.validate_flags!(buffers, "Invalid buffer selection")
-      check_open!
+      check_access!(read: buffers.input?, write: buffers.output?)
       SerialPort.check! LibSerialPort.flush(self, buffers)
     end
 
     # Blocks until queued output has been transmitted, without a timeout.
     def drain : Nil
-      check_open!
+      check_writable!
       SerialPort.check! LibSerialPort.drain(self)
     end
   end

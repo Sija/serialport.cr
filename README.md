@@ -113,6 +113,12 @@ when opening the port. Both return `false` when closed. They do not check
 whether the device is still connected, whether data or output space is
 available, or whether the OS will accept the next operation.
 
+Nonempty reads, input queue operations and RX waits require read access.
+Nonempty writes, output queue operations (including `drain`) and TX waits
+require write access. This also applies to `EventSet#add`. Selecting both
+directions requires `:read_write`; an error-only wait works in either mode.
+An incompatible operation raises `SerialPort::InvalidStateError` before I/O.
+
 For example, check the mode before attempting an immediate read. Even on
 a readable port, the block runs only if bytes were received:
 
@@ -959,8 +965,9 @@ and expired deadlines without catching unrelated I/O or argument errors.
   - `SerialPort::IncompleteTransferError` (an `IO::Error`) for an unexpected
     short count without a timeout.
 - Rescue `SerialPort::Error` for port state and native errors, or a specific subclass:
-  - `SerialPort::InvalidStateError` for a scoped open on an open port or
-    conflicting break operations. Its subclasses include `ClosedError` for
+  - `SerialPort::InvalidStateError` for incompatible access modes, a scoped
+    open on an open port or conflicting break operations. Its subclasses
+    include `ClosedError` for
     unusable connections or event sets and `ConfigurationConflictError` for
     conflicting writes during snapshot editing.
   - `SerialPort::UnsupportedOperationError` for operations the wrapper

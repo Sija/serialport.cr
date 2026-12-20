@@ -140,6 +140,26 @@ describe SerialPort::EventSet do
     ports.try(&.each(&.close))
   end
 
+  it "rejects incompatible events without changing registrations or closing the set" do
+    first, second = TestPort.new, TestPort.new
+    first.open(:read)
+    second.open(:write)
+    RegistrationSet.open do |set|
+      expect_raises(SerialPort::InvalidStateError) { set.add(first, :tx_ready) }
+      expect_raises(SerialPort::InvalidStateError) { set.add(first, SerialPort::Event.flags(RxReady, TxReady)) }
+      set.add(first, :rx_ready)
+      expect_raises(SerialPort::InvalidStateError) { set.add(second, :rx_ready) }
+      set.closed?.should be_false
+      set.size.should eq(1)
+      set.events_for(second).should be_nil
+      set.add(second, :error)
+      set.size.should eq(2)
+    end
+  ensure
+    first.try(&.close)
+    second.try(&.close)
+  end
+
   it "exposes registered ports and event masks and supports chained additions" do
     first, second, missing = TestPort.new, TestPort.new, TestPort.new
     first.open

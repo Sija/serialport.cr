@@ -56,6 +56,24 @@ module SerialPort
       raise ClosedError.new("Port is closed") if closed?
     end
 
+    private def check_readable! : Nil
+      check_access!(read: true)
+    end
+
+    private def check_writable! : Nil
+      check_access!(write: true)
+    end
+
+    protected def check_event_access!(events : Event) : Nil
+      check_access!(read: events.rx_ready?, write: events.tx_ready?)
+    end
+
+    private def check_access!(*, read : Bool = false, write : Bool = false) : Nil
+      check_open!
+      raise InvalidStateError.new("Port is not readable") if read && !readable?
+      raise InvalidStateError.new("Port is not writable") if write && !writable?
+    end
+
     protected def same_connection?(generation : UInt64) : Bool
       open? && open_generation == generation
     end
