@@ -404,6 +404,8 @@ describe SerialPort::Port do
     port.writable?.should be_false
     port.close.should be_false
     expect_raises(SerialPort::ClosedError) { port.open(:read_write) }
+    expect_raises(SerialPort::ClosedError) { port.read_nonblock(1) }
+    expect_raises(SerialPort::ClosedError) { port.write_up_to("hello") }
     expect_raises(SerialPort::ClosedError) { port.to_unsafe }
     expect_raises(SerialPort::ClosedError) { port.name }
     expect_raises(SerialPort::ClosedError) { port.handle }
@@ -420,6 +422,18 @@ describe SerialPort::Port do
     port.finalize
     port.retired?.should be_true
     port.closed?.should be_true
+  end
+
+  it "rejects allocating reads on closed and retired ports before allocation" do
+    port = TestPort.new
+    {% for method in %w[read_up_to read_some read_nonblock] %}
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(1) }
+    {% end %}
+    port.finalize
+    {% for method in %w[read_up_to read_some read_nonblock] %}
+      expect_raises(SerialPort::ClosedError) { port.{{ method.id }}(1) }
+      port.{{ method.id }}(0).should be_empty
+    {% end %}
   end
 
   it "reports a close failure after a successful operation" do

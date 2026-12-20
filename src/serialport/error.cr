@@ -7,6 +7,22 @@ module SerialPort
     include Failure
   end
 
+  # A shared deadline expired before another operation could begin.
+  class DeadlineExceededError < IO::TimeoutError
+    include Failure
+
+    # The original time budget.
+    getter duration : Time::Span
+    # Elapsed time at the moment expiration was detected.
+    getter elapsed : Time::Span
+
+    def initialize(@duration : Time::Span, @elapsed : Time::Span)
+      raise ::ArgumentError.new("Deadline duration must be positive") unless duration.positive?
+      raise ::ArgumentError.new("Elapsed time must meet or exceed deadline duration") if elapsed < duration
+      super("Deadline exceeded")
+    end
+  end
+
   # An operation incompatible with the current port, configuration or event set state.
   class InvalidStateError < Error; end
 
