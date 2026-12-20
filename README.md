@@ -914,10 +914,11 @@ closes the set. Sets cannot be duplicated.
 ### Ownership and concurrency
 
 Each port owns its native descriptor. `port.dup` creates an independent closed
-port for the same device. It returns a base `Port` without subclass-specific state.
-Use `SerialPort::Port.copy_from(ptr)` to copy a
+port for the same device. Use `SerialPort::Port.copy_from(ptr)` to copy a
 borrowed native descriptor without taking ownership of it. `config.dup`
-copies all settings.
+copies all settings. These copies represent the device or its settings,
+not subclass-specific state: `dup` returns a base `Port` or `Port::Config`.
+The same applies to the new configurations returned by `with` and `merge`.
 
 `port.handle` borrows the open connection’s OS handle. Use `port.handle?` to
 get `nil` instead of raising when the port is closed or retired. Native

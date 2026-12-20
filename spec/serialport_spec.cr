@@ -766,7 +766,7 @@ describe SerialPort::Port::Config do
       {% if definition[:type].id == "Int32" %}
         values = {0, -1, nil}
       {% else %}
-        values = {SerialPort::{{ definition[:type] }}.new(0), SerialPort::{{ definition[:type] }}::Invalid, nil}
+        values = { {{ definition[:type] }}.new(0), {{ definition[:type] }}::Invalid, nil}
       {% end %}
       values.each do |value|
         expect_raises(SerialPort::ClosedError) { config.{{ field.id }} = value }
@@ -789,7 +789,7 @@ describe SerialPort::Port::Config do
       {% if definition[:type].id == "Int32" %}
         invalid_values = {-1, -2}
       {% else %}
-        invalid_values = {SerialPort::{{ definition[:type] }}::Invalid, SerialPort::{{ definition[:type] }}.new(99)}
+        invalid_values = { {{ definition[:type] }}::Invalid, {{ definition[:type] }}.new(99)}
       {% end %}
       invalid_values.each do |invalid|
         expect_raises(ArgumentError, {{ field.stringify }}) { config.{{ field.id }} = invalid }

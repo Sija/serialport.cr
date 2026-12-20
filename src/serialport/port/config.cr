@@ -14,13 +14,13 @@ module SerialPort
       FIELDS = {
         baud_rate: {type: Int32, unset: -1},
         data_bits: {type: Int32, unset: -1},
-        parity:    {type: Parity, unset: Parity::Invalid},
+        parity:    {type: SerialPort::Parity, unset: SerialPort::Parity::Invalid},
         stop_bits: {type: Int32, unset: -1},
-        rts:       {type: RTS, unset: RTS::Invalid, handshake: true},
-        cts:       {type: CTS, unset: CTS::Invalid, handshake: true},
-        dtr:       {type: DTR, unset: DTR::Invalid, handshake: true},
-        dsr:       {type: DSR, unset: DSR::Invalid, handshake: true},
-        xon_xoff:  {type: XonXoff, unset: XonXoff::Invalid, handshake: true},
+        rts:       {type: SerialPort::RTS, unset: SerialPort::RTS::Invalid, handshake: true},
+        cts:       {type: SerialPort::CTS, unset: SerialPort::CTS::Invalid, handshake: true},
+        dtr:       {type: SerialPort::DTR, unset: SerialPort::DTR::Invalid, handshake: true},
+        dsr:       {type: SerialPort::DSR, unset: SerialPort::DSR::Invalid, handshake: true},
+        xon_xoff:  {type: SerialPort::XonXoff, unset: SerialPort::XonXoff::Invalid, handshake: true},
       }
 
       private def allocate_config : LibSerialPort::PortConfig*
@@ -171,43 +171,44 @@ module SerialPort
       end
 
       # Copies all settings into an independent native allocation.
-      def dup : self
-        self.class.new(**to_named_tuple)
+      # Returns a base Config even when called on a subclass.
+      def dup : Config
+        Config.new(**to_named_tuple)
       end
 
       # Returns an independent copy. Omitted fields keep their current values;
-      # passing nil explicitly clears a setting in the copy.
-      def_config_keywords :with, self, preserve_omitted: true do |settings|
+      # passing nil explicitly clears a setting in the copy. The result is a base Config.
+      def_config_keywords :with, Config, preserve_omitted: true do |settings|
         check_usable!
-        self.class.new(**settings)
+        Config.new(**settings)
       end
 
-      # Applies keyword overrides first, then yields and returns the independent copy.
-      def_config_keywords :with, self, preserve_omitted: true, accepts_block: true do |settings|
+      # Applies keyword overrides first, then yields and returns the independent base Config.
+      def_config_keywords :with, Config, preserve_omitted: true, accepts_block: true do |settings|
         self.with(**settings).tap { |copy| yield copy }
       end
 
-      # Returns an independent copy with specified settings from *other* taking precedence.
-      def merge(other : Config) : self
+      # Returns an independent base Config with specified settings from *other* taking precedence.
+      def merge(other : Config) : Config
         check_usable!
         return dup if same?(other)
         merge_settings(other.to_named_tuple)
       end
 
-      # Returns an independent copy. Unlike `with`, nil overrides are ignored.
-      def_config_keywords :merge, self do |settings|
+      # Returns an independent base Config. Unlike `with`, nil overrides are ignored.
+      def_config_keywords :merge, Config do |settings|
         check_usable!
         merge_settings(settings)
       end
 
-      private def merge_settings(settings : NamedTuple) : self
+      private def merge_settings(settings : NamedTuple) : Config
         Config.validate_settings!(settings)
         merged_copy(settings)
       end
 
       # The port validated the overrides before reading this snapshot. It must
       # still be usable for restoration even when every field is overridden.
-      protected def temporary_copy?(settings : NamedTuple, flow_control : FlowControl?) : self?
+      protected def temporary_copy?(settings : NamedTuple, flow_control : FlowControl?) : Config?
         check_usable!
         return if Config.empty_update?(settings, flow_control)
         copy = merged_copy(settings)
@@ -215,9 +216,9 @@ module SerialPort
         copy
       end
 
-      private def merged_copy(settings : NamedTuple) : self
+      private def merged_copy(settings : NamedTuple) : Config
         {% begin %}
-          self.class.new(
+          Config.new(
             {% for field in FIELDS.keys %}
               {{ field.id }}: settings[:{{ field.id }}] || self.{{ field.id }},
             {% end %}
@@ -226,27 +227,27 @@ module SerialPort
       end
 
       # Yields the field name and both values when both inputs specify a field.
-      # Return a value of that field's type or nil to clear it in the new copy.
-      def merge(other : Config, &) : self
+      # Return a value of that field's type or nil to clear it in the new base Config.
+      def merge(other : Config, &) : Config
         check_usable!
         incoming = other.to_named_tuple
         current = incoming if same?(other)
         resolved_copy(incoming, current: current) { |field, left, right| yield field, left, right }
       end
 
-      # Resolves conflicts with non-nil keyword settings in an independent copy.
+      # Resolves conflicts with non-nil keyword settings in an independent base Config.
       # Return nil to clear a conflicting field.
-      def_config_keywords :merge, self, accepts_block: true do |settings|
+      def_config_keywords :merge, Config, accepts_block: true do |settings|
         check_usable!
         Config.validate_settings!(settings)
         resolved_copy(settings) { |field, left, right| yield field, left, right }
       end
 
-      private def resolved_copy(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : self
+      private def resolved_copy(incoming : NamedTuple, *, current : NamedTuple? = nil, &) : Config
         current ||= to_named_tuple
-        return self.class.new(**current) if Config.empty_update?(incoming)
+        return Config.new(**current) if Config.empty_update?(incoming)
         resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
-        self.class.new(**resolved)
+        Config.new(**resolved)
       end
 
       # Resolve from stable inputs and validate each result before any writes.
@@ -371,7 +372,7 @@ module SerialPort
         # the configuration then leaves this device setting unchanged.
         def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}?) : Nil
           ptr = to_unsafe
-          Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
+          ::SerialPort::Port::Config.validate!(:{{ field.id }}, {{ field.id }}) if {{ field.id }}
           SerialPort.check! LibSerialPort.set_config_{{ field.id }}(ptr, {{ field.id }} || {{ definition[:unset] }})
         end
       {% end %}
