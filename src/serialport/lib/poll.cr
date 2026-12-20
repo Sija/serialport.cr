@@ -18,6 +18,7 @@
       POLLIN  = 0x01_i16
       POLLOUT = 0x04_i16
       POLLERR  = 0x08_i16
+      POLLHUP  = 0x10_i16
       POLLNVAL = 0x20_i16
 
       fun poll(fds : Descriptor*, count : Count, timeout : LibC::Int) : LibC::Int

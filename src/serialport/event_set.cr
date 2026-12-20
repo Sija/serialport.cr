@@ -279,14 +279,42 @@ module SerialPort
     # Both return normally. Follow with nonblocking I/O.
     # A stale registration closes the set and raises `ClosedError`.
     def wait(timeout : Time::Span? = nil) : Nil
-      validate_registrations!
-      raise ::ArgumentError.new("Empty event set") if @registrations.empty?
-      Timeout.validate!(timeout, readiness: true)
+      validate_wait!(timeout)
       {% if flag?(:unix) %}
         EventWait.wait(@descriptors, timeout)
       {% else %}
         EventWait.wait(@ptr, timeout)
       {% end %}
+    end
+
+    # Blocks until an observed event or timeout. Returns an independent,
+    # insertion-ordered identity-keyed hash of ports with observed events.
+    # An empty hash means timeout. See `WaitStatus` for the event flags.
+    # Hangup and error events can accompany readiness and occur even when
+    # not requested. No data is transferred.
+    #
+    # Supported on POSIX. Other platforms raise `UnsupportedOperationError`
+    # without waiting; use `wait` for portable notification without status.
+    def wait_result(timeout : Time::Span? = nil) : Hash(Port, WaitStatus)
+      validate_wait!(timeout)
+      {% if flag?(:unix) %}
+        result = Hash(Port, WaitStatus).new.compare_by_identity
+        if EventWait.ready?(@descriptors, timeout)
+          @descriptors.each_with_index do |entry, index|
+            status = EventWait.status(entry)
+            result[@registrations[index].port] = status unless status.none?
+          end
+        end
+        result
+      {% else %}
+        raise UnsupportedOperationError.new("Wait status is unavailable on this platform")
+      {% end %}
+    end
+
+    private def validate_wait!(timeout : Time::Span?) : Nil
+      validate_registrations!
+      raise ::ArgumentError.new("Empty event set") if @registrations.empty?
+      Timeout.validate!(timeout, readiness: true)
     end
 
     private def check_wait_handle_capacity!(events : Event) : Nil
