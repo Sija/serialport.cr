@@ -84,19 +84,20 @@ module SerialPort
       LibSerialPort.get_port_name(port)
     end
 
-    # Copy the port identity, never the open handle.
-    def dup : self
-      self.class.copy_from(to_unsafe)
+    # Copies the device identity into a closed Port, without the open handle
+    # or subclass-specific state.
+    def dup : Port
+      Port.copy_from(to_unsafe)
     end
 
-    # Returns an independent, closed copy of a borrowed native descriptor.
+    # Copies a borrowed native descriptor into an independent, closed base Port.
     # The caller retains ownership of *port* and must keep it alive during the copy.
-    def self.copy_from(port : LibSerialPort::Port*) : self
+    def self.copy_from(port : LibSerialPort::Port*) : Port
       raise ::ArgumentError.new("Null port descriptor") if port.null?
-      new(port)
+      Port.new(port)
     end
 
-    private def initialize(port : LibSerialPort::Port*)
+    protected def initialize(port : LibSerialPort::Port*)
       SerialPort.check! LibSerialPort.copy_port(port, out ptr)
       @ptr = ptr
     end

@@ -1,9 +1,7 @@
 require "../spec_helper"
 
-# Track getter and setter invocations for an individual configuration. Reopen the
-# class rather than subclassing it: both supported Crystal versions hit a
-# virtual-type compiler error when a subclass and scoped port configuration
-# are compiled into the same spec binary.
+# Track getter and setter invocations on the base configuration as well as on
+# subclasses, including copies constructed internally by scoped port operations.
 class SerialPort::Port::Config
   property read_trace : Array(Symbol)?
   property write_trace : Array(Symbol)?

@@ -5,16 +5,25 @@ module SerialPort
     @editing_generation : UInt64?
 
     # A fresh snapshot. Changes take effect only when explicitly applied.
+    # Raises `UnsupportedOperationError` if a known setting is outside the
+    # wrapper's supported range.
     def read_config : Config
       check_open!
       config = Config.new
       begin
         SerialPort.check! native_read_config(config)
+        validate_snapshot!(config)
       rescue ex
         config.release_config
         raise ex
       end
       config
+    end
+
+    private def validate_snapshot!(config : Config) : Nil
+      Config.validate_settings!(config.to_named_tuple)
+    rescue error : ::ArgumentError
+      raise UnsupportedOperationError.new("Unsupported device configuration: #{error.message}", cause: error)
     end
 
     private def native_read_config(config : Config)
@@ -119,11 +128,19 @@ module SerialPort
       Config.validate_update!(settings, flow_control)
       generation = open_generation
       original = read_config
+      check_connection!(generation, "editing configuration")
       temporary = original.temporary_copy?(settings, flow_control)
 
       # Applying can fail after modifying the device, so include it in the scope.
       with_connection_cleanup(generation, "restore configuration on", -> { apply_config(original) }) do
-        apply_edited_config(temporary, generation) if temporary
+        if temporary
+          begin
+            apply_edited_config(temporary, generation)
+          ensure
+            # The temporary copy never escapes to the application block.
+            temporary.release_config
+          end
+        end
         check_connection!(generation, "editing configuration")
         yield
       end
@@ -134,7 +151,12 @@ module SerialPort
     def_config_keywords :update_config, Nil do |settings|
       check_config_write!
       return if Config.empty_update?(settings)
-      write_config(Config.new(**settings))
+      changes = Config.new(**settings)
+      begin
+        write_config(changes)
+      ensure
+        changes.release_config
+      end
     end
 
     private def apply_edited_config(settings : Config, generation : UInt64) : Nil

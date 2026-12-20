@@ -31,6 +31,10 @@ private class EnumerationPort < TestPort
   class_getter name_reads = 0
   getter name : String
 
+  def self.copy_from(port : LibSerialPort::Port*) : SerialPort::Port
+    new(port)
+  end
+
   def initialize(port : LibSerialPort::Port*)
     super()
     @name = String.new(port.as(UInt8*))
@@ -92,6 +96,14 @@ private def first_enumerated_name : String
 end
 
 describe SerialPort::Port do
+  it "does not require a pointer constructor on subclasses for discovery or copying" do
+    classes = [EmptyEnumerationPort] of SerialPort::Port.class
+    classes.first.to_a.should be_empty
+    expect_raises(ArgumentError, "Null port descriptor") do
+      NamedTestPort.copy_from(Pointer(LibSerialPort::Port).null)
+    end
+  end
+
   it "rejects invalid opening modes before looking up the device" do
     before = LookupPort.lookups
     {SerialPort::Mode::None, SerialPort::Mode.new(8)}.each do |mode|

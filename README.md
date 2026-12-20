@@ -188,6 +188,11 @@ Use `data_bits` from 5 through 8 and `stop_bits` of 1 or 2. Other counts
 raise `ArgumentError` before reaching the driver. A device may impose
 further restrictions on combinations of settings.
 
+`read_config` preserves unspecified fields as `nil`. If a device reports
+a value the shard cannot represent, it raises `SerialPort::UnsupportedOperationError`
+with the field name rather than returning a snapshot that cannot be copied.
+This also applies to `configure` and `with_config` when they read a snapshot.
+
 Passing a reusable `Config` as `settings` never modifies it. The block forms
 differ in what they yield and whether they restore the previous settings.
 
@@ -915,8 +920,13 @@ closes the set. Sets cannot be duplicated.
 
 Each port owns its native descriptor. `port.dup` creates an independent closed
 port for the same device. Use `SerialPort::Port.copy_from(ptr)` to copy a
-borrowed native descriptor without taking ownership of it. `config.dup`
-copies all settings.
+borrowed native descriptor without taking ownership of it. Discovery and
+`copy_from` return base ports by default, even on a subclass. Override
+`copy_from` to customize how a subclass constructs discovered ports.
+`config.dup`
+copies all settings. These copies represent the device or its settings,
+not subclass-specific state: `dup` returns a base `Port` or `Port::Config`.
+The same applies to the new configurations returned by `with` and `merge`.
 
 `port.handle` borrows the open connection’s OS handle. Use `port.handle?` to
 get `nil` instead of raising when the port is closed or retired. Native
