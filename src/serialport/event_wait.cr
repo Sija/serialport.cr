@@ -46,8 +46,7 @@ module SerialPort
         Timeout.transfer_ms(Math.min(remaining, Int32::MAX.milliseconds)).to_i
       end
 
-      def self.poll_until_ready(timeout : Time::Span, & : Int32 -> Int32) : Nil
-        deadline = Deadline.new(timeout)
+      def self.poll_until_ready(timeout : Time::Span, *, deadline = Deadline.new(timeout), & : Int32 -> Int32) : Nil
         remaining = timeout
         loop do
           result = yield poll_ms(remaining)
