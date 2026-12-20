@@ -188,6 +188,11 @@ Use `data_bits` from 5 through 8 and `stop_bits` of 1 or 2. Other counts
 raise `ArgumentError` before reaching the driver. A device may impose
 further restrictions on combinations of settings.
 
+`read_config` preserves unspecified fields as `nil`. If a device reports
+a value the shard cannot represent, it raises `SerialPort::UnsupportedOperationError`
+with the field name rather than returning a snapshot that cannot be copied.
+This also applies to `configure` and `with_config` when they read a snapshot.
+
 Passing a reusable `Config` as `settings` never modifies it. The block forms
 differ in what they yield and whether they restore the previous settings.
 

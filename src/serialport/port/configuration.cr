@@ -5,16 +5,25 @@ module SerialPort
     @editing_generation : UInt64?
 
     # A fresh snapshot. Changes take effect only when explicitly applied.
+    # Raises `UnsupportedOperationError` if a known setting is outside the
+    # wrapper's supported range.
     def read_config : Config
       check_open!
       config = Config.new
       begin
         SerialPort.check! native_read_config(config)
+        validate_snapshot!(config)
       rescue ex
         config.release_config
         raise ex
       end
       config
+    end
+
+    private def validate_snapshot!(config : Config) : Nil
+      Config.validate_settings!(config.to_named_tuple)
+    rescue error : ::ArgumentError
+      raise UnsupportedOperationError.new("Unsupported device configuration: #{error.message}", cause: error)
     end
 
     private def native_read_config(config : Config)

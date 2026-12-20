@@ -3,9 +3,13 @@ require "./support/config_trace"
 private class SnapshotReadPort < TestPort
   getter snapshot : SerialPort::Port::Config?
   property result = SerialPort::ReturnCode::Ok
+  property data_bits : Int32?
 
   private def native_read_config(config : SerialPort::Port::Config)
     @snapshot = config
+    if bits = data_bits
+      SerialPort.check! LibSerialPort.set_config_data_bits(config, bits)
+    end
     result
   end
 end
@@ -24,6 +28,25 @@ describe SerialPort::Port, "#read_config" do
     snapshot.should be(port.snapshot)
     snapshot.to_unsafe.null?.should be_false
     port.close
+  end
+
+  it "rejects a snapshot containing settings outside the shard's supported range" do
+    port = SnapshotReadPort.new
+    port.open
+    port.data_bits = 9
+    expect_raises(SerialPort::UnsupportedOperationError, "Invalid data_bits: 9") { port.read_config }
+    failed = port.snapshot.should_not(be_nil)
+    expect_raises(SerialPort::ClosedError) { failed.to_unsafe }
+  end
+
+  it "accepts valid settings and preserves unspecified fields in a native snapshot" do
+    port = SnapshotReadPort.new
+    port.open
+    port.data_bits = 8
+    snapshot = port.read_config
+    snapshot.data_bits.should eq(8)
+    snapshot.parity.should be_nil
+    snapshot.dup.same_settings?(snapshot).should be_true
   end
 end
 
