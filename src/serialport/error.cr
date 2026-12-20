@@ -7,6 +7,61 @@ module SerialPort
     include Failure
   end
 
+  # Shared progress for short exact transfers. Counts are in bytes, even for strings.
+  module TransferFailure
+    include Failure
+
+    enum Operation
+      Read
+      Write
+    end
+
+    # Whether the incomplete transfer was a read or a write.
+    getter operation : Operation
+
+    # Bytes received or accepted before failure. Acceptance does not imply transmission.
+    getter transferred : Int32
+
+    # Original number of bytes requested, even when writing a string.
+    getter expected : Int32
+
+    # An independent copy of the received prefix in wire order for allocating
+    # and typed reads. An empty slice means no bytes arrived. For writes and
+    # reads into caller-provided buffers this is `nil`.
+    getter partial : Bytes?
+
+    delegate read?, write?, to: @operation
+
+    # Whether any bytes were transferred, even when no partial slice is available.
+    def progress? : Bool
+      transferred.positive?
+    end
+
+    # Number of bytes not transferred.
+    def remaining : Int32
+      expected - transferred
+    end
+
+    def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, partial : Bytes? = nil)
+      validate_progress!(partial)
+      # A received prefix can alias a much larger or reusable buffer.
+      @partial = partial.try(&.dup)
+      super("#{failure_prefix} #{operation.to_s.downcase}: transferred #{transferred} of #{expected} bytes")
+    end
+
+    private def validate_progress!(partial : Bytes?) : Nil
+      raise ::ArgumentError.new("Invalid transfer operation") unless Operation.valid?(operation)
+      raise ::ArgumentError.new("Expected byte count must be positive") unless expected.positive?
+      if transferred.negative? || transferred >= expected
+        raise ::ArgumentError.new("Transferred byte count must be nonnegative and less than expected")
+      end
+      if partial
+        raise ::ArgumentError.new("Write failures cannot include partial read data") if operation.write?
+        raise ::ArgumentError.new("Partial byte count must match transferred count") unless partial.size == transferred
+      end
+    end
+  end
+
   # A shared deadline expired before another operation could begin.
   class DeadlineExceededError < IO::TimeoutError
     include Failure
@@ -20,6 +75,24 @@ module SerialPort
       raise ::ArgumentError.new("Deadline duration must be positive") unless duration.positive?
       raise ::ArgumentError.new("Elapsed time must meet or exceed deadline duration") if elapsed < duration
       super("Deadline exceeded")
+    end
+  end
+
+  # An exact transfer timed out.
+  class TransferTimeoutError < IO::TimeoutError
+    include TransferFailure
+
+    private def failure_prefix
+      "Timed out during"
+    end
+  end
+
+  # An indefinite exact transfer returned fewer bytes than requested.
+  class IncompleteTransferError < IO::Error
+    include TransferFailure
+
+    private def failure_prefix
+      "Incomplete"
     end
   end
 

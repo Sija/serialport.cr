@@ -24,11 +24,12 @@ require "./spec_helper"
 
       {-1, limit, Int32::MAX}.each do |fd|
         port.fd = fd
-        {% for method in [:read_up_to, :read_some] %}
+        {% for method in [:read_up_to, :read_some, :read_fully] %}
           expect_raises(SerialPort::UnsupportedOperationError, "FD_SETSIZE") { port.{{ method.id }}(1, 1.millisecond) }
           expect_raises(SerialPort::UnsupportedOperationError, "FD_SETSIZE") { port.{{ method.id }}(Bytes.new(1), 1.millisecond) }
         {% end %}
         expect_raises(SerialPort::UnsupportedOperationError, "FD_SETSIZE") { port.write_up_to("a") }
+        expect_raises(SerialPort::UnsupportedOperationError, "FD_SETSIZE") { port.write_fully(Bytes[42]) }
       end
       port.close
     end
@@ -39,20 +40,20 @@ require "./spec_helper"
       port.open
       count = 8 * 1024 * 1024
 
-      {% for method in [:read_up_to, :read_some] %}
+      {% for method in [:read_up_to, :read_some, :read_fully] %}
         before = GC.stats.total_bytes
         expect_raises(SerialPort::UnsupportedOperationError, "FD_SETSIZE") { port.{{ method.id }}(count, 1.millisecond) }
         # The exception can allocate, but the rejected multi-megabyte buffer must not.
         (GC.stats.total_bytes - before).should be < count
       {% end %}
-      port.handle_queries.should eq(2)
+      port.handle_queries.should eq(3)
       port.close
     end
 
     it "keeps count, timeout, buffer and connection validation ahead of the descriptor check" do
       port = SelectDescriptorPort.new
       port.fd = sizeof(LibC::FdSet) * 8
-      {% for method in [:read_up_to, :read_some] %}
+      {% for method in [:read_up_to, :read_some, :read_fully] %}
         expect_raises(ArgumentError, "Zero timeout") { port.{{ method.id }}(-1, Time::Span::ZERO) }
         expect_raises(ArgumentError, "Negative byte count") { port.{{ method.id }}(-1) }
         expect_raises(ArgumentError, "Read-only buffer") { port.{{ method.id }}("X".to_slice) }

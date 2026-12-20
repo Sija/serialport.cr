@@ -59,7 +59,7 @@ module SerialPort
       {% result = type == Int32 ? Bytes : Int32 %}
 
       # Waits for the full request, unlike `read_some`. On timeout returns
-      # the partial result.
+      # the partial result rather than raising like `read_fully`.
       # Returns the bytes read, or their count when given a writable buffer.
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.transfer_ms(timeout)

@@ -19,11 +19,11 @@ describe SerialPort::Timeout do
   it "validates timeouts before skipping empty transfers on a closed port" do
     port = TestPort.new
     {Time::Span::ZERO, -1.nanosecond, UInt32::MAX.milliseconds + 1.nanosecond}.each do |timeout|
-      {% for method in %w[read_up_to read_some] %}
+      {% for method in %w[read_up_to read_some read_fully] %}
         expect_raises(ArgumentError) { port.{{ method.id }}(0, timeout) }
         expect_raises(ArgumentError) { port.{{ method.id }}(Bytes.empty, timeout) }
       {% end %}
-      {% for method in %w[write_up_to] %}
+      {% for method in %w[write_up_to write_fully] %}
         expect_raises(ArgumentError) { port.{{ method.id }}("", timeout) }
         expect_raises(ArgumentError) { port.{{ method.id }}(Bytes.empty, timeout) }
       {% end %}
@@ -219,11 +219,11 @@ describe SerialPort::Port do
 
   it "skips empty transfers but still checks configuration access on a closed port" do
     port = TestPort.new
-    {% for method in %w[read_up_to read_nonblock read_available] %}
+    {% for method in %w[read_fully read_nonblock read_available] %}
       port.{{ method.id }}(0).should be_empty
       port.{{ method.id }}(Bytes.empty).should eq(0)
     {% end %}
-    port.write_up_to("").should eq(0)
+    port.write_fully("").should eq(0)
     expect_raises(SerialPort::ClosedError) { port.apply_config(SerialPort::Port::Config.new) }
     expect_raises(SerialPort::ClosedError) { port.update_config }
     expect_raises(SerialPort::ClosedError) { port.configure }

@@ -164,6 +164,7 @@ describe SerialPort::Deadline do
     deadline.remaining?.should be_nil
     error = expect_raises(SerialPort::DeadlineExceededError, "Deadline exceeded") { deadline.remaining }
     error.should be_a(IO::TimeoutError)
+    error.should_not be_a(SerialPort::TransferFailure)
     caught = begin
       deadline.remaining
     rescue ex : SerialPort::Failure
@@ -181,7 +182,7 @@ describe SerialPort::Deadline do
       deadline.remaining(max: Time::Span::ZERO)
     end
     expect_raises(IO::TimeoutError) do
-      TestPort.new.read_up_to(0, timeout: deadline.remaining)
+      TestPort.new.read_fully(0, timeout: deadline.remaining)
     end
   end
 end

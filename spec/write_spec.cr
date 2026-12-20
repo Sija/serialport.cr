@@ -21,6 +21,7 @@ describe SerialPort::Port, "write transfers" do
       {0, SerialPort::ReturnCode::ErrFail.value}.each do |result|
         port.result = result
         port.write_nonblock("packet").should eq(0)
+        port.write_byte_nonblock(42_u8).should be_false
       end
       port.result = 2
       port.write_nonblock("packet").should eq(2)
