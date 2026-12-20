@@ -65,6 +65,44 @@ static void start_pending_receive(struct sp_port *port)
     port->wait_running = TRUE;
 }
 
+static DWORD WINAPI delayed_peer_write(LPVOID context)
+{
+    HANDLE peer = *(HANDLE *)context;
+    OVERLAPPED peer_write = {0};
+    DWORD transferred;
+    peer_write.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+    CHECK(peer_write.hEvent != NULL);
+
+    Sleep(250);
+    const char byte = 'a';
+    if (!WriteFile(peer, &byte, 1, NULL, &peer_write)) {
+        CHECK(GetLastError() == ERROR_IO_PENDING);
+        CHECK(WaitForSingleObject(peer_write.hEvent, 5000) == WAIT_OBJECT_0);
+    }
+    CHECK(GetOverlappedResult(peer, &peer_write, &transferred, FALSE));
+    CHECK(transferred == 1);
+    CHECK(CloseHandle(peer_write.hEvent));
+    return 0;
+}
+
+static void check_registered_events(struct sp_event_set *set, struct sp_port *port)
+{
+    CHECK(set->count == 2);
+    unsigned int read_handles = 0, write_handles = 0;
+    for (unsigned int i = 0; i < set->count; ++i) {
+        HANDLE handle = ((HANDLE *)set->handles)[i];
+        if (handle == port->wait_ovl.hEvent) {
+            CHECK(set->masks[i] == (SP_EVENT_RX_READY | SP_EVENT_ERROR));
+            ++read_handles;
+        } else {
+            CHECK(handle == port->write_ovl.hEvent);
+            CHECK(set->masks[i] == SP_EVENT_TX_READY);
+            ++write_handles;
+        }
+    }
+    CHECK(read_handles == 1 && write_handles == 1);
+}
+
 static void check_close(void)
 {
     struct sp_port port;
@@ -74,23 +112,33 @@ static void check_close(void)
 
     struct sp_event_set *set;
     CHECK(sp_new_event_set(&set) == SP_OK);
-    CHECK(sp_add_port_events(set, &port, SP_EVENT_RX_READY | SP_EVENT_TX_READY) == SP_OK);
-    CHECK(set->count == 2);
-    CHECK(sp_wait(set, 10) == SP_OK);
+    CHECK(sp_add_port_events(set, &port, SP_EVENT_RX_READY | SP_EVENT_TX_READY | SP_EVENT_ERROR) == SP_OK);
+    check_registered_events(set, &port);
 
-    OVERLAPPED peer_write = {0};
+    /* SP_OK alone cannot distinguish timeout, readiness, or a no-op wait.
+     * With both requests pending, the first wait must spend its budget. */
+    ULONGLONG start = GetTickCount64();
+    CHECK(sp_wait(set, 100) == SP_OK);
+    CHECK(GetTickCount64() - start >= 50);
+    CHECK(!HasOverlappedIoCompleted(&port.wait_ovl));
+    CHECK(!HasOverlappedIoCompleted(&port.write_ovl));
+
+    /* Wake a second wait with a delayed byte, well before its deadline.
+     * Check completion before joining the producer: joining could hide an
+     * sp_wait that incorrectly returned before the byte arrived. */
+    start = GetTickCount64();
+    HANDLE producer = CreateThread(NULL, 0, delayed_peer_write, &peer, 0, NULL);
+    CHECK(producer != NULL);
+    CHECK(sp_wait(set, 10000) == SP_OK);
+    ULONGLONG elapsed = GetTickCount64() - start;
+    CHECK(elapsed >= 100 && elapsed < 9000);
     DWORD transferred;
-    peer_write.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
-    CHECK(peer_write.hEvent != NULL);
-    const char byte = 'a';
-    if (!WriteFile(peer, &byte, 1, NULL, &peer_write))
-        CHECK(GetLastError() == ERROR_IO_PENDING);
-    CHECK(GetOverlappedResult(peer, &peer_write, &transferred, TRUE));
-    CHECK(transferred == 1);
-    CHECK(CloseHandle(peer_write.hEvent));
-    CHECK(sp_wait(set, 2000) == SP_OK);
     CHECK(GetOverlappedResult(port.hdl, &port.wait_ovl, &transferred, FALSE));
     CHECK(transferred == 1);
+    CHECK(((unsigned char *)&port.events)[0] == 'a');
+    CHECK(!HasOverlappedIoCompleted(&port.write_ovl));
+    CHECK(WaitForSingleObject(producer, 5000) == WAIT_OBJECT_0);
+    CHECK(CloseHandle(producer));
     port.wait_running = FALSE;
     start_pending_receive(&port);
     sp_free_event_set(set);
