@@ -248,10 +248,35 @@ static void check_write_reuse(void)
     CHECK(CloseHandle(peer));
 }
 
+static void check_failed_submission(void)
+{
+    struct sp_port port;
+    HANDLE peer = open_pipe(&port);
+    port.write_buf_size = 1;
+    port.write_buf = malloc(port.write_buf_size);
+    CHECK(port.write_buf);
+    CHECK(CloseHandle(peer));
+
+    /* Broken-pipe writes cannot leave a pending request, so TX must
+     * remain signaled for a future wait even when submission fails. */
+    for (int blocking = 0; blocking <= 1; ++blocking) {
+        enum sp_return result = blocking ? sp_blocking_write(&port, "a", 1, 0)
+                                        : sp_nonblocking_write(&port, "a", 1);
+        CHECK(result == SP_ERR_FAIL);
+        DWORD error = sp_last_error_code();
+        CHECK(error == ERROR_NO_DATA || error == ERROR_BROKEN_PIPE ||
+              error == ERROR_PIPE_NOT_CONNECTED);
+        CHECK(!port.writing);
+        CHECK(WaitForSingleObject(port.write_ovl.hEvent, 0) == WAIT_OBJECT_0);
+    }
+    CHECK(sp_close(&port) == SP_OK);
+}
+
 int main(void)
 {
     check_close();
     check_write_failure();
     check_write_reuse();
+    check_failed_submission();
     return 0;
 }
