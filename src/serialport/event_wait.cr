@@ -1,44 +1,13 @@
 module SerialPort
   # :nodoc:
-  struct EventWait
-    # Discard cached descriptors when the owning event set changes or closes.
-    def invalidate : Nil
-      {% if flag?(:unix) %}
-        @descriptors = nil
-      {% end %}
-    end
-
-    def wait(set : LibSerialPort::EventSet*, timeout : Time::Span?) : Nil
-      {% if flag?(:unix) %}
-        # In 0.1.2 sp_wait truncates a sub-millisecond remainder after EINTR
-        # to zero, then passes -1 (infinite) to poll. Use the same public
-        # registrations but control the timeout ourselves.
-        wait(set.value, timeout)
-      {% else %}
-        SerialPort.check! LibSerialPort.wait(set, Timeout.to_ms(timeout))
-      {% end %}
-    end
-
+  module EventWait
     {% if flag?(:unix) %}
-      @descriptors : Slice(LibPoll::Descriptor)?
-
-      def wait(fd : LibC::Int, mask : Event, timeout : Time::Span?) : Nil
+      def self.wait(fd : LibC::Int, mask : Event, timeout : Time::Span?) : Nil
         single = StaticArray[descriptor(fd, mask)]
-        poll(single.to_slice, timeout)
+        wait(single.to_slice, timeout)
       end
 
-      private def wait(set : LibSerialPort::EventSet, timeout : Time::Span?) : Nil
-        handles = set.handles.as(LibC::Int*)
-        return wait(handles[0], set.masks[0], timeout) if set.count == 1
-
-        # poll overwrites revents on every call; fd and events are inputs.
-        descriptors = @descriptors ||= Slice(LibPoll::Descriptor).new(set.count.to_i) do |i|
-          descriptor(handles[i], set.masks[i])
-        end
-        poll(descriptors, timeout)
-      end
-
-      private def descriptor(fd : LibC::Int, mask : Event) : LibPoll::Descriptor
+      def self.descriptor(fd : LibC::Int, mask : Event) : LibPoll::Descriptor
         events = 0_i16
         events |= LibPoll::POLLIN if mask.rx_ready?
         events |= LibPoll::POLLOUT if mask.tx_ready?
@@ -46,7 +15,10 @@ module SerialPort
         LibPoll::Descriptor.new(fd: fd, events: events)
       end
 
-      private def poll(descriptors : Slice(LibPoll::Descriptor), timeout : Time::Span?) : Nil
+      # In 0.1.2 sp_wait truncates a sub-millisecond remainder after EINTR
+      # to zero, then passes -1 (infinite) to poll. Control that timeout here.
+      # poll overwrites revents on every call; fd and events are inputs.
+      def self.wait(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), timeout : Time::Span?) : Nil
         count = LibPoll::Count.new(descriptors.size)
         # A fresh sub-millisecond wait gets one poll tick, even if its
         # original duration is shorter than a clock query.
@@ -76,6 +48,10 @@ module SerialPort
             raise OSError.new(error.message, error.value) unless error == Errno::EINTR
           end
         end
+      end
+    {% else %}
+      def self.wait(set : LibSerialPort::EventSet*, timeout : Time::Span?) : Nil
+        SerialPort.check! LibSerialPort.wait(set, Timeout.to_ms(timeout))
       end
     {% end %}
   end

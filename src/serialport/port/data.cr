@@ -178,12 +178,12 @@ module SerialPort
       Timeout.validate!(timeout, readiness: true)
       check_event_access!(events)
       {% if flag?(:unix) %}
-        EventWait.new.wait(open_handle, events, timeout)
+        EventWait.wait(open_handle, events, timeout)
       {% else %}
         SerialPort.check! LibSerialPort.new_event_set(out set)
         begin
           SerialPort.check! LibSerialPort.add_port_events(set, self, events)
-          EventWait.new.wait(set, timeout)
+          EventWait.wait(set, timeout)
         ensure
           LibSerialPort.free_event_set(set)
         end

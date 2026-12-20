@@ -18,6 +18,11 @@ end
 # Exercise Windows' weighted handle capacity without Windows or serial hardware.
 private class LimitedRegistrationSet < RegistrationSet
   getter native_adds = 0
+  @handle_count = 0_u32
+
+  private def native_wait_handle_count : UInt32
+    @handle_count
+  end
 
   private def native_wait_handle_limit : UInt32?
     64_u32
@@ -26,8 +31,8 @@ private class LimitedRegistrationSet < RegistrationSet
   private def native_add(port, events)
     @native_adds += 1
     # Match libserialport's two independent handles: TX and RX/error.
-    @ptr.value.count = @ptr.value.count + 1_u32 if events.tx_ready?
-    @ptr.value.count = @ptr.value.count + 1_u32 if events.rx_ready? || events.error?
+    @handle_count += 1_u32 if events.tx_ready?
+    @handle_count += 1_u32 if events.rx_ready? || events.error?
     super
   end
 end
@@ -965,20 +970,17 @@ describe SerialPort::EventSet do
 end
 
 {% if flag?(:unix) %}
-  # Supply pipe descriptors through libserialport's public event-set layout.
-  # The polling path and native teardown run unchanged, without modem control.
-  private class PipeEventSet < SerialPort::EventSet
-    def initialize(@fds : Array(Int32))
+  # Supply pipe descriptors through the same borrowed-handle path as real ports.
+  private class PipeEventPort < TestPort
+    getter handle_queries = 0
+
+    def initialize(@fd : Int32)
       super()
-      @ptr.value.handles = LibC.malloc(@fds.size * sizeof(Int32))
-      @ptr.value.masks = LibC.malloc(@fds.size * sizeof(SerialPort::Event)).as(SerialPort::Event*)
     end
 
-    private def native_add(port, events)
-      index = @ptr.value.count
-      @ptr.value.handles.as(Int32*)[index] = @fds[index]
-      @ptr.value.masks[index] = events
-      @ptr.value.count = index + 1_u32
+    private def native_get_handle(result : Handle*) : SerialPort::ReturnCode
+      @handle_queries += 1
+      result.value = @fd
       SerialPort::ReturnCode::Ok
     end
   end
@@ -986,9 +988,9 @@ end
   describe SerialPort::EventSet do
     it "wakes for a writable descriptor before the timeout" do
       IO.pipe do |_, writer|
-        port = TestPort.new
-        port.open
-        set = PipeEventSet.new([writer.fd])
+        port = PipeEventPort.new(writer.fd)
+        port.open(:write)
+        set = SerialPort::EventSet.new
         begin
           set.add(port, :tx_ready)
           before = SerialPort::Timeout.conversions
@@ -1005,22 +1007,25 @@ end
       IO.pipe do |first, first_writer|
         IO.pipe do |second, _|
           IO.pipe do |third, third_writer|
-            set = PipeEventSet.new([first.fd, second.fd, third.fd])
+            ports = [first, second, third].map { |io| PipeEventPort.new(io.fd).tap(&.open(:read)) }
+            set = SerialPort::EventSet.new
             begin
-              2.times { set.add(TestPort.new.tap(&.open), :rx_ready) }
+              set.add(ports[0], :rx_ready).add(ports[1], :rx_ready)
               first_writer.write_byte(1_u8)
               first_writer.flush
               set.wait
               set.wait(1.second)
               first.read_byte.should eq(1_u8)
 
-              set.add(TestPort.new.tap(&.open), :rx_ready)
+              set.add(ports[2], :rx_ready)
               third_writer.write_byte(2_u8)
               third_writer.flush
               Time.measure { set.wait(2.seconds) }.should be < 1.second
               third.read_byte.should eq(2_u8)
+              ports.map(&.handle_queries).should eq([1, 1, 1])
             ensure
               set.close
+              ports.each(&.close)
             end
           end
         end
@@ -1030,13 +1035,10 @@ end
     it "wakes for either of two registered input descriptors" do
       IO.pipe do |first, first_writer|
         IO.pipe do |second, second_writer|
-          set = PipeEventSet.new([first.fd, second.fd])
+          ports = [first, second].map { |io| PipeEventPort.new(io.fd).tap(&.open(:read)) }
+          set = SerialPort::EventSet.new
           begin
-            2.times do
-              port = TestPort.new
-              port.open(:read_write)
-              set.add(port, :rx_ready)
-            end
+            ports.each { |port| set.add(port, :rx_ready) }
             [{second, second_writer}, {first, first_writer}].each do |reader, writer|
               writer.write_byte(42_u8)
               writer.flush
@@ -1047,8 +1049,10 @@ end
               reader.read_byte.should eq(42_u8)
             end
             Time.measure { set.wait(20.milliseconds) }.should be >= 15.milliseconds
+            ports.map(&.handle_queries).should eq([1, 1])
           ensure
             set.close
+            ports.each(&.close)
           end
         end
       end
@@ -1056,9 +1060,9 @@ end
 
     it "waits for timeout and readiness and rejects a reopened port" do
       IO.pipe do |reader, writer|
-        port = TestPort.new
+        port = PipeEventPort.new(reader.fd)
         port.open(:read_write)
-        set = PipeEventSet.new([reader.fd])
+        set = SerialPort::EventSet.new
         begin
           set.add(port, :rx_ready)
           expect_raises(ArgumentError) { set.add(port, :tx_ready) }
