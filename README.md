@@ -14,6 +14,13 @@ are supported. `SerialPort.lib_version` returns the native library's own
 version string. The 0.1.2 release header still reports `0.1.1`, so don't
 use this string to select behavior.
 
+The shard does not modify your system library. To build the patched 0.1.2
+release, run `git apply /path/to/serialport.cr/patches/*.patch` in a clean
+[0.1.2 checkout](https://github.com/sigrokproject/libserialport/tree/bc8f88ef3399b76da7992a99badebada419d0e19)
+before building it. The patches cover POSIX hardware flow control, failed
+opens, and Windows write-buffer allocation. For 0.1.1, apply only
+`termiox-handshake.patch`.
+
 To install the latest libserialport, you can use `homebrew` or `apt-get`, depending on the platform:
 
 #### macOS
@@ -392,12 +399,11 @@ Both configuration and direct setters reject negative
 values, undefined enum members and explicit `Invalid` sentinels. Device-specific
 constraints are checked when the settings are applied.
 
-On Linux builds with `termiox` enabled, a partial update of RTS/CTS or
-DTR/DSR can disable flow control on the omitted line. Use `port.configure`
-to start from the device's current settings, or specify both lines. If you
-build libserialport with `termiox`, the [handshake patch](patches/termiox-handshake.patch)
-preserves unspecified flags on both 0.1.1 and 0.1.2. Standard builds
-without `termiox` do not need this patch.
+For POSIX RTS/CTS, apply the [handshake patch](patches/termiox-handshake.patch)
+to libserialport 0.1.1 or 0.1.2. Both versions can otherwise report success
+without changing the terminal's hardware flow control. The patch also preserves
+omitted RTS/CTS and DTR/DSR settings on Linux builds with `termiox`. Without
+`termiox`, enable or disable RTS and CTS flow control together.
 
 For a flow-control preset, use `port.flow_control = :none` or
 `port.configure { |config| config.flow_control = :none }`. Switching away
