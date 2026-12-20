@@ -28,8 +28,9 @@ The patched Windows library targets **Windows 8 or later**. It passes
 and [`WriteFile`](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-writefile)
 calls, which Windows 7 does not support.
 
-For 0.1.1, apply only `posix-disconnected-read.patch` and
-`termiox-handshake.patch`.
+For 0.1.1, apply `posix-disconnected-read.patch` and
+`termiox-handshake.patch`, followed by `patches/0.1.1/*.patch`. The
+version-specific patches preserve OS errors across native debug callbacks.
 
 To install the latest libserialport, you can use `homebrew` or `apt-get`, depending on the platform:
 

@@ -18,6 +18,7 @@ static void check_disconnected(int fd)
     unsigned char buffer[4];
 
     CHECK(sp_nonblocking_read(&port, buffer, sizeof(buffer)) == SP_ERR_FAIL);
+    CHECK(errno == EIO);
     CHECK(sp_last_error_code() == EIO);
     CHECK(sp_nonblocking_read(&port, buffer, 0) == 0);
 
@@ -39,6 +40,23 @@ static void check_pipe(void)
     CHECK(close(fds[1]) == 0);
     check_disconnected(fds[0]);
     CHECK(close(fds[0]) == 0);
+}
+
+static unsigned int debug_calls;
+
+static void clobber_errno(const char *format, ...)
+{
+    (void)format;
+    ++debug_calls;
+    errno = ENOENT;
+}
+
+static void check_debug_error(void)
+{
+    sp_set_debug_handler(clobber_errno);
+    check_pipe();
+    CHECK(debug_calls > 0);
+    sp_set_debug_handler(NULL);
 }
 
 static void check_partial(void)
@@ -109,6 +127,7 @@ int main(void)
     signal(SIGALRM, SIG_DFL);
     alarm(3);
     check_pipe();
+    check_debug_error();
     check_partial();
     check_nonblocking_partial();
     check_pty();
