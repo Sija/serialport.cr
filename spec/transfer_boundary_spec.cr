@@ -19,7 +19,9 @@ private class BoundaryPort < TestPort
 
   private def transfer_read(operation : Symbol, ptr : UInt8*, size : LibC::SizeT, timeout_ms : UInt32?) : Int32
     @calls << Call.new(operation, size.to_i, timeout_ms)
-    if result.positive?
+    # An impossible native count can be injected without writing past either
+    # buffer: the wrapper should reject the returned count independently.
+    if result.positive? && result <= size && result <= received.size
       ptr.copy_from(received.to_unsafe, result)
     end
     result
@@ -119,6 +121,37 @@ describe SerialPort::Port, "native transfer boundary" do
     expect_raises(SerialPort::NotSupportedError) { port.write_up_to("abc") }
     expect_raises(SerialPort::NotSupportedError) { port.write_nonblock("abc") }
     port.calls.size.should eq(5)
+  end
+
+  it "rejects oversized successful native counts for reads before returning or yielding" do
+    port = BoundaryPort.new
+    port.open(:read)
+    port.result = 5
+    buffer = Bytes.new(4, 255_u8)
+    message = "Transfer returned 5 bytes for a 4-byte request"
+
+    {% for method in [:read_up_to, :read_some, :read_nonblock] %}
+      expect_raises(SerialPort::Error, message) { port.{{ method.id }}(4) }
+      expect_raises(SerialPort::Error, message) { port.{{ method.id }}(buffer) }
+      expect_raises(SerialPort::Error, message) do
+        port.{{ method.id }}(buffer) { fail "Unexpected prefix" }
+      end
+    {% end %}
+    expect_raises(SerialPort::Error, message) { port.read_fully(buffer, 1.second) }
+    expect_raises(SerialPort::Error, message) { port.read_fully?(4) }
+    buffer.should eq(Bytes[255, 255, 255, 255])
+  end
+
+  it "rejects oversized native write counts, comparing lengths in bytes" do
+    port = BoundaryPort.new
+    port.open(:write)
+    port.result = 5
+    message = "Transfer returned 5 bytes for a 4-byte request"
+    {"éé", Bytes[1, 2, 3, 4]}.each do |data|
+      {% for method in [:write_up_to, :write_nonblock, :write_fully, :write_fully?] %}
+        expect_raises(SerialPort::Error, message) { port.{{ method.id }}(data) }
+      {% end %}
+    end
   end
 end
 

@@ -10,7 +10,7 @@ module SerialPort
       check_readable!
       check_selectable_handle! if blocking
       buffer = Bytes.new(count)
-      received = SerialPort.check!(yield buffer)
+      received = checked_transfer_count(yield(buffer), buffer.size)
       return Bytes.empty if received.zero?
       buffer[0, received]
     end
@@ -20,7 +20,16 @@ module SerialPort
       check_writable_buffer!(buffer)
       check_readable!
       check_selectable_handle! if blocking
-      SerialPort.check!(yield buffer)
+      checked_transfer_count(yield(buffer), buffer.size)
+    end
+
+    # Native errors take precedence over checking successful byte counts.
+    private def checked_transfer_count(result : Int32, requested : Int32) : Int32
+      count = SerialPort.check!(result)
+      if count > requested
+        raise Error.new("Transfer returned #{count} bytes for a #{requested}-byte request")
+      end
+      count
     end
 
     # libserialport's POSIX blocking transfers use FD_SET without checking
@@ -54,7 +63,7 @@ module SerialPort
     private def perform_write(data : String | Bytes, & : UInt8*, LibC::SizeT -> Int32) : Int32
       return 0 if data.empty?
       check_writable!
-      SerialPort.check!(yield data.to_unsafe, LibC::SizeT.new(data.bytesize))
+      checked_transfer_count(yield(data.to_unsafe, LibC::SizeT.new(data.bytesize)), data.bytesize)
     end
 
     {% for arg, type in {count: Int32, buffer: Bytes} %}
