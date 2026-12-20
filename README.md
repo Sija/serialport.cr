@@ -196,6 +196,12 @@ This also applies to `configure` and `with_config` when they read a snapshot.
 Passing a reusable `Config` as `settings` never modifies it. The block forms
 differ in what they yield and whether they restore the previous settings.
 
+If you subclass `Port::Config`, keep getters consistent with the native
+settings. `apply_config` submits the native configuration directly, while
+`configure` and `with_config` read the override values through getters.
+Set defaults in the constructor or use `with` or `merge` instead of
+returning computed defaults from getters.
+
 | Operation | Snapshot reads | Writes | Block receives | On scope exit |
 | --- | ---: | --- | --- | --- |
 | `read_config` | 1 | None | — | — |
@@ -1002,6 +1008,11 @@ including across yields in a block.
   close, configuration, signals, combined waits and discarding both buffers.
   Wait for active I/O to finish before closing. Use finite timeouts if a
   worker needs to stop on request.
+
+Coordinate buffer access separately, even across different ports. Until a
+transfer finishes, keep its storage alive, give a read exclusive access to
+its destination, and do not modify a write's source. These rules also apply
+to overlapping slices of the same storage.
 
 For repeated reads, reuse a writable buffer. An allocating read that receives
 no bytes returns `Bytes.empty`. A nonempty short read can retain the entire
