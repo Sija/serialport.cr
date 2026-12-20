@@ -38,7 +38,7 @@ module SerialPort
           # libserialport 0.1.1 leaves XON/XOFF uninitialized on allocation.
           self.xon_xoff = nil if settings[:xon_xoff].nil?
         rescue ex
-          finalize
+          release_config
           raise ex
         end
       end
@@ -340,6 +340,10 @@ module SerialPort
 
       # :nodoc:
       def finalize
+        release_config
+      end
+
+      private def release_config : Nil
         return if @ptr.null?
         LibSerialPort.free_config(@ptr)
         @ptr = Pointer(LibSerialPort::PortConfig).null
