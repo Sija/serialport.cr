@@ -35,9 +35,7 @@ module SerialPort
       check_open!
       check_break_scope!
 
-      generation = open_generation
-      SerialPort.check! native_end_break
-      check_connection!(generation, "ending break")
+      on_same_connection("ending break") { SerialPort.check! native_end_break }
 
       @break_state = BreakState::Inactive
     end

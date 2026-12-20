@@ -95,6 +95,15 @@ module SerialPort
       end
     end
 
+    # The caller has checked access. Discard a callback's result if it closed
+    # or replaced the connection, but preserve exceptions from the callback.
+    private def on_same_connection(operation : String, &)
+      generation = open_generation
+      result = yield
+      check_connection!(generation, operation)
+      result
+    end
+
     private def check_usable!
       raise ClosedError.new("Port has been finalized") if @state.finalized?
       raise ClosedError.new("Close failed, create a new port") if @state.close_failed?

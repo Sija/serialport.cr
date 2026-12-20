@@ -260,7 +260,7 @@ module SerialPort
     end
 
     private def available_read_size(max : Int32?) : Int32
-      available = bytes_available
+      available = on_same_connection("checking queued input") { bytes_available }
       max ? Math.min(available, max) : available
     end
 
