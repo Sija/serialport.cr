@@ -3,18 +3,13 @@
 The fake handles and API calls test cleanup on every initialization failure.
 This runs on any C99 host; it is not a Windows driver integration test.
 """
-import os
-from pathlib import Path
-import subprocess
-import sys
-import tempfile
+from native_probe import extract, read_source, run_probe
 
-root = Path(sys.argv[1])
-source = (root / "serialport.c").read_text()
-header = (root / "libserialport_internal.h").read_text()
-functions = source[source.index("SP_API enum sp_return sp_open("):source.index("SP_API enum sp_return sp_flush(")]
-checks = source[source.index("#define CHECK_PORT()"):source.index("#ifdef WIN32\n/** To be called")]
-macros = header[header.index("/* Debug output macros."):header.index("SP_PRIV struct sp_port **list_append(")]
+source = read_source()
+header = read_source("libserialport_internal.h")
+functions = extract(source, "SP_API enum sp_return sp_open(", "SP_API enum sp_return sp_flush(")
+checks = extract(source, "#define CHECK_PORT()", "#ifdef WIN32\n/** To be called")
+macros = extract(header, "/* Debug output macros.", "SP_PRIV struct sp_port **list_append(")
 
 probe = r"""
 #include <stdint.h>
@@ -154,8 +149,4 @@ int main(void) {
 }
 """
 
-with tempfile.TemporaryDirectory() as directory:
-    binary = Path(directory) / "probe"
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c99", "-x", "c", "-", "-o", str(binary)],
-                   input=probe, text=True, check=True)
-    subprocess.run([str(binary)], check=True)
+run_probe(probe)

@@ -4,15 +4,10 @@ The actual sp_nonblocking_read body is compiled with a mock Windows API.
 A pending operation retains the destination until completion, mirroring
 the overlapped ReadFile ownership contract.
 """
-import os
-from pathlib import Path
-import subprocess
-import sys
-import tempfile
+from native_probe import extract, read_source, run_probe
 
-source = (Path(sys.argv[1]) / "serialport.c").read_text()
-function = source[source.index("SP_API enum sp_return sp_nonblocking_read("):
-                  source.index("SP_API enum sp_return sp_input_waiting(")]
+source = read_source()
+function = extract(source, "SP_API enum sp_return sp_nonblocking_read(", "SP_API enum sp_return sp_input_waiting(")
 
 probe = r"""
 #include <stdint.h>
@@ -145,8 +140,4 @@ int main(void) {
 }
 """
 
-with tempfile.TemporaryDirectory() as directory:
-    binary = Path(directory) / "probe"
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c99", "-x", "c", "-", "-o", str(binary)],
-                   input=probe, text=True, check=True)
-    subprocess.run([str(binary)], check=True)
+run_probe(probe)

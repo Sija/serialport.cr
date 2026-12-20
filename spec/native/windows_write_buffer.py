@@ -4,15 +4,10 @@ Compile the block from the supplied libserialport source against a tiny
 stand-in for its enclosing function, without requiring Windows or serial
 hardware. This checks ownership bookkeeping, not Windows driver behavior.
 """
-import os
-from pathlib import Path
-import subprocess
-import sys
-import tempfile
+from native_probe import extract, read_source, run_probe
 
-source = (Path(sys.argv[1]) / "serialport.c").read_text()
-allocation = source.split("/* Allocate write buffer for 50ms of data at baud rate. */", 1)[1]
-allocation = allocation.split("\n\t}\n\n\tif (config->bits", 1)[0]
+source = read_source()
+allocation = extract(source, "/* Allocate write buffer for 50ms of data at baud rate. */", "\n\t}\n\n\tif (config->bits")
 
 probe = r"""
 #include <stdint.h>
@@ -62,8 +57,4 @@ int main(void) {
 }
 """
 
-with tempfile.TemporaryDirectory() as directory:
-    binary = Path(directory) / "probe"
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c99", "-x", "c", "-", "-o", str(binary)],
-                   input=probe, text=True, check=True)
-    subprocess.run([str(binary)], check=True)
+run_probe(probe)

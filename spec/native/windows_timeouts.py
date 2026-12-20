@@ -3,13 +3,9 @@
 A fake driver tracks applied state separately from libserialport's cache.
 The C harness exercises both read and write settings without Windows.
 """
-import os
-from pathlib import Path
-import subprocess
-import sys
-import tempfile
+from native_probe import extract, read_source, run_probe
 
-source = (Path(sys.argv[1]) / "serialport.c").read_text()
+source = read_source()
 cases = (
     ("blocking_write", "remaining_ms", "WriteTotalTimeoutConstant", "set_write_timeout"),
     ("nonblocking_write", "unused", "WriteTotalTimeoutConstant", "set_write_timeout"),
@@ -21,16 +17,13 @@ cases = (
 # Compile the actual call sites and any shared native helper, but not unrelated IO.
 functions = ""
 if "static enum sp_return set_io_timeouts(" in source:
-    functions = source[source.index("static enum sp_return set_io_timeouts("):
-                       source.index("static enum sp_return await_write_completion(")]
+    functions = extract(source, "static enum sp_return set_io_timeouts(", "static enum sp_return await_write_completion(")
 for name, argument, field, helper in cases:
-    start = source.index(f"SP_API enum sp_return sp_{name}(")
-    next_function = source.find("SP_API enum sp_return ", start + 1)
-    body = source[start:next_function]
+    body = extract(source, f"SP_API enum sp_return sp_{name}(", "SP_API enum sp_return ")
     if f"TRY({helper}(" in body:
-        block = body[body.index(f"TRY({helper}("):].split(";", 1)[0] + ";"
+        block = extract(body, f"TRY({helper}(", ";") + ";"
     else:
-        block = body[body.index(f"if (port->timeouts.{field} !="):].split("}", 1)[0] + "}"
+        block = extract(body, f"if (port->timeouts.{field} !=", "}") + "}"
     functions += f"\nstatic enum sp_return {name}(struct sp_port *port, DWORD {argument}) {{\n{block}\nreturn SP_OK;\n}}\n"
 
 probe = r"""
@@ -114,8 +107,4 @@ int main(void) {
 }
 """
 
-with tempfile.TemporaryDirectory() as directory:
-    binary = Path(directory) / "probe"
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c99", "-x", "c", "-", "-o", str(binary)],
-                   input=probe, text=True, check=True)
-    subprocess.run([str(binary)], check=True)
+run_probe(probe)

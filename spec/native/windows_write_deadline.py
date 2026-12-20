@@ -4,20 +4,14 @@ Compile the upstream write implementation and timing functions with mocked
 Windows wait and completion calls. No serial hardware or actual days-long
 waits are necessary.
 """
-import os
-from pathlib import Path
-import subprocess
-import sys
-import tempfile
+from native_probe import extract, read_source, run_probe
 
-root = Path(sys.argv[1])
-source = (root / "serialport.c").read_text()
-timing = (root / "timing.c").read_text()
-header = (root / "libserialport_internal.h").read_text()
-functions = "#ifdef _WIN32\n" + source[source.index("static enum sp_return await_write_completion("):
-                   source.index("SP_API enum sp_return sp_nonblocking_write(")]
-clock = timing[timing.index("SP_PRIV void time_get("):]
-definitions = header[header.index("struct time {"):header.index("SP_PRIV void time_get(")]
+source = read_source()
+functions = "#ifdef _WIN32\n" + extract(
+    source, "static enum sp_return await_write_completion(", "SP_API enum sp_return sp_nonblocking_write("
+)
+clock = extract(read_source("timing.c"), "SP_PRIV void time_get(")
+definitions = extract(read_source("libserialport_internal.h"), "struct time {", "SP_PRIV void time_get(")
 
 probe = r"""
 #include <stdint.h>
@@ -180,8 +174,4 @@ int main(void) {
 }
 """
 
-with tempfile.TemporaryDirectory() as directory:
-    binary = Path(directory) / "probe"
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c99", "-x", "c", "-", "-o", str(binary)],
-                   input=probe, text=True, check=True)
-    subprocess.run([str(binary)], check=True)
+run_probe(probe)
