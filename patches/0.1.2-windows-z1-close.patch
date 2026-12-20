@@ -1,0 +1,98 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -531,6 +531,9 @@
+ 	port->read_ovl.hEvent = INVALID_HANDLE_VALUE;
+ 	port->write_ovl.hEvent = INVALID_HANDLE_VALUE;
+ 	port->wait_ovl.hEvent = INVALID_HANDLE_VALUE;
++	port->writing = FALSE;
++	port->wait_running = FALSE;
++	port->last_wait_thread_exited = FALSE;
+ 
+ 	/* All timeouts initially disabled. */
+ 	COMMTIMEOUTS timeouts = {0};
+@@ -561,10 +564,6 @@
+ 		RETURN_FAIL("SetCommMask() failed");
+ 	}
+ 
+-	port->writing = FALSE;
+-	port->wait_running = FALSE;
+-	port->last_wait_thread_exited = FALSE;
+-
+ 	ret = restart_wait(port);
+ 
+ 	if (ret < 0) {
+@@ -711,6 +710,33 @@
+ 	RETURN_OK();
+ }
+ 
++#ifdef _WIN32
++/* Cancelling an operation does not wait for the driver to stop using its
++ * buffer and OVERLAPPED storage. Even cancellation races must be settled. */
++static enum sp_return cancel_pending_io(struct sp_port *port, OVERLAPPED *ovl)
++{
++	DWORD error = ERROR_SUCCESS;
++	DWORD transferred;
++
++	if (!CancelIoEx(port->hdl, ovl)) {
++		error = GetLastError();
++		if (error == ERROR_NOT_FOUND)
++			error = ERROR_SUCCESS;
++	}
++
++	/* An operation being discarded may complete, fail or be cancelled.
++	 * Only cancellation itself can fail; all terminal I/O results are safe
++	 * to discard because the caller is explicitly closing or flushing. */
++	GetOverlappedResult(port->hdl, ovl, &transferred, TRUE);
++
++	if (error != ERROR_SUCCESS) {
++		SetLastError(error);
++		RETURN_FAIL("CancelIoEx() failed");
++	}
++	RETURN_OK();
++}
++#endif
++
+ SP_API enum sp_return sp_close(struct sp_port *port)
+ {
+ 	TRACE("%p", port);
+@@ -720,13 +746,29 @@
+ 	DEBUG_FMT("Closing port %s", port->name);
+ 
+ #ifdef _WIN32
++	/* The caller has stopped active transfers, but library-owned requests
++	 * can still be pending. Settle them before releasing their storage. */
++	DWORD close_error = ERROR_SUCCESS;
++	if (port->writing) {
++		if (cancel_pending_io(port, &port->write_ovl) < 0)
++			close_error = GetLastError();
++		port->writing = FALSE;
++	}
++	if (port->wait_running) {
++		if (cancel_pending_io(port, &port->wait_ovl) < 0 && close_error == ERROR_SUCCESS)
++			close_error = GetLastError();
++		port->wait_running = FALSE;
++	}
++
+ 	/* Returns non-zero upon success, 0 upon failure. */
+-	if (CloseHandle(port->hdl) == 0)
++	if (CloseHandle(port->hdl) == 0) {
++		if (close_error != ERROR_SUCCESS)
++			SetLastError(close_error);
+ 		RETURN_FAIL("Port CloseHandle() failed");
++	}
+ 	port->hdl = INVALID_HANDLE_VALUE;
+ 
+ 	/* Close event handles for overlapped structures. */
+-	DWORD close_error = ERROR_SUCCESS;
+ #define CLOSE_OVERLAPPED(ovl) do { \
+ 	if (port->ovl.hEvent != INVALID_HANDLE_VALUE) { \
+ 		if (CloseHandle(port->ovl.hEvent) == 0) { \
+@@ -747,7 +789,7 @@
+ 	port->write_buf_size = 0;
+ 	if (close_error != ERROR_SUCCESS) {
+ 		SetLastError(close_error);
+-		RETURN_FAIL("Event CloseHandle() failed");
++		RETURN_FAIL("Port cleanup failed");
+ 	}
+ #else
+ #ifdef TIOCNXCL

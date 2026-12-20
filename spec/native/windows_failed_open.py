@@ -7,7 +7,7 @@ from native_probe import extract, read_source, run_probe
 
 source = read_source()
 header = read_source("libserialport_internal.h")
-functions = extract(source, "SP_API enum sp_return sp_open(", "SP_API enum sp_return sp_flush(")
+functions = extract(source, "SP_API enum sp_return sp_open(", "SP_API enum sp_return sp_drain(")
 checks = extract(source, "#define CHECK_PORT()", "#ifdef WIN32\n/** To be called")
 macros = extract(header, "/* Debug output macros.", "SP_PRIV struct sp_port **list_append(")
 
@@ -29,6 +29,11 @@ probe = r"""
 #define EV_RXCHAR 1
 #define EV_ERR 2
 #define ERROR_SUCCESS 0
+#define ERROR_OPERATION_ABORTED 995
+#define ERROR_NOT_FOUND 1168
+#define ERROR_ACCESS_DENIED 5
+#define PURGE_RXCLEAR 8
+#define PURGE_TXCLEAR 4
 typedef uint32_t DWORD;
 typedef int BOOL;
 typedef intptr_t HANDLE;
@@ -36,6 +41,7 @@ typedef unsigned char BYTE;
 #define INVALID_HANDLE_VALUE ((HANDLE)-1)
 
 enum sp_return { SP_OK = 0, SP_ERR_ARG = -1, SP_ERR_FAIL = -2, SP_ERR_MEM = -3, SP_ERR_SUPP = -4 };
+enum sp_buffer { SP_BUF_INPUT = 1, SP_BUF_OUTPUT = 2, SP_BUF_BOTH = 3 };
 enum sp_mode { SP_MODE_READ = 1, SP_MODE_WRITE = 2, SP_MODE_READ_WRITE = 3 };
 typedef struct { DWORD ReadIntervalTimeout, ReadTotalTimeoutMultiplier, ReadTotalTimeoutConstant;
                  DWORD WriteTotalTimeoutMultiplier, WriteTotalTimeoutConstant; } COMMTIMEOUTS;
@@ -65,6 +71,43 @@ static void sp_free_error_message(char *message) { (void)message; SetLastError(9
 
 static int fail_step, steps, handles, bad_closes;
 static HANDLE fail_close;
+static int pending, canceled, completions, purged, bad_io;
+static DWORD cancel_error;
+static BOOL CancelIoEx(HANDLE h, OVERLAPPED *ovl) {
+    if (h != 1 || (ovl->hEvent != 3 && ovl->hEvent != 4) ||
+            !(pending & (1 << ovl->hEvent))) {
+        ++bad_io;
+        SetLastError(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+    canceled |= 1 << ovl->hEvent;
+    if (cancel_error) {
+        SetLastError(cancel_error);
+        return FALSE;
+    }
+    return TRUE;
+}
+static BOOL GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *size, BOOL wait) {
+    if (h != 1 || !wait || !(pending & (1 << ovl->hEvent)) ||
+            !(canceled & (1 << ovl->hEvent))) {
+        ++bad_io;
+        return FALSE;
+    }
+    pending &= ~(1 << ovl->hEvent);
+    ++completions;
+    *size = 0;
+    if (cancel_error == ERROR_NOT_FOUND) return TRUE;
+    SetLastError(ERROR_OPERATION_ABORTED);
+    return FALSE;
+}
+static BOOL PurgeComm(HANDLE h, DWORD flags) {
+    if (h != 1 || ((flags & PURGE_TXCLEAR) && (pending & (1 << 3)))) {
+        ++bad_io;
+        return FALSE;
+    }
+    purged |= flags;
+    return TRUE;
+}
 static int api_step(void) { ++steps; SetLastError(100 + steps); return steps != fail_step; }
 static HANDLE CreateFileA(const char *name, DWORD access, DWORD share, void *security,
                           DWORD creation, DWORD flags, HANDLE template) {
@@ -87,12 +130,18 @@ static BOOL CloseHandle(HANDLE h) {
         ++bad_closes;
         return FALSE;
     }
+    if ((h == 1 && pending) || (pending & (1 << h))) ++bad_io;
     if (h == fail_close) return FALSE;
     handles &= ~(1 << (h - 1));
     return TRUE;
 }
 static BOOL SetCommMask(HANDLE h, DWORD mask) { (void)h; (void)mask; return api_step(); }
-static enum sp_return restart_wait(struct sp_port *p) { (void)p; return api_step() ? SP_OK : SP_ERR_FAIL; }
+static enum sp_return restart_wait(struct sp_port *p) {
+    if (!api_step()) return SP_ERR_FAIL;
+    p->wait_running = TRUE;
+    pending |= 1 << p->wait_ovl.hEvent;
+    return SP_OK;
+}
 static enum sp_return get_config(struct sp_port *p, struct port_data *d, struct sp_port_config *c) {
     (void)p; memset(d, 0, sizeof(*d)); c->baudrate = 9600;
     return api_step() ? SP_OK : SP_ERR_FAIL;
@@ -113,11 +162,13 @@ int main(void) {
         struct sp_port p = { .name = "COM1", .hdl = INVALID_HANDLE_VALUE };
         /* Poison the event handles so touching them before initialization fails. */
         p.read_ovl.hEvent = p.write_ovl.hEvent = p.wait_ovl.hEvent = 77;
-        steps = handles = bad_closes = 0;
+        p.wait_running = p.writing = TRUE;
+        steps = handles = bad_closes = bad_io = pending = canceled = completions = 0;
         CHECK(sp_open(&p, SP_MODE_READ_WRITE) == SP_ERR_FAIL);
         CHECK(GetLastError() == (DWORD)(100 + fail_step));
         CHECK(handles == 0);
         CHECK(bad_closes == 0);
+        CHECK(!pending && !bad_io);
         CHECK(p.hdl == INVALID_HANDLE_VALUE);
 
         /* The same port must also be reusable after failed initialization. */
@@ -128,8 +179,38 @@ int main(void) {
         CHECK(sp_close(&p) == SP_OK);
         CHECK(handles == 0);
         CHECK(bad_closes == 0);
+        CHECK(!pending && !bad_io);
         fail_step = original_failure;
     }
+
+    /* A prior async write and the receive wait must be settled before close.
+       A cancellation racing with eventual completion is not an error. */
+    for (int race = 0; race < 2; ++race) {
+        struct sp_port p = { .name = "COM1", .hdl = INVALID_HANDLE_VALUE };
+        fail_step = steps = completions = canceled = 0;
+        CHECK(sp_open(&p, SP_MODE_READ_WRITE) == SP_OK);
+        p.writing = TRUE;
+        pending |= 1 << p.write_ovl.hEvent;
+        cancel_error = race ? ERROR_NOT_FOUND : ERROR_SUCCESS;
+        CHECK(sp_close(&p) == SP_OK);
+        CHECK(!pending && !handles && !bad_io && !p.writing && !p.wait_running);
+        CHECK(completions == 2);
+    }
+
+    /* Even an unexpected cancellation error must not permit early free. */
+    {
+        struct sp_port p = { .name = "COM1", .hdl = INVALID_HANDLE_VALUE };
+        fail_step = steps = completions = canceled = 0;
+        CHECK(sp_open(&p, SP_MODE_READ_WRITE) == SP_OK);
+        p.writing = TRUE;
+        pending |= 1 << p.write_ovl.hEvent;
+        cancel_error = ERROR_ACCESS_DENIED;
+        CHECK(sp_close(&p) == SP_ERR_FAIL);
+        CHECK(GetLastError() == ERROR_ACCESS_DENIED);
+        CHECK(!pending && !handles && !bad_io && !p.writing && !p.wait_running);
+        CHECK(completions == 2);
+    }
+    cancel_error = ERROR_SUCCESS;
 
     /* If closing one event fails, still clean up all other event handles
        and the buffer, and report the original error. */
