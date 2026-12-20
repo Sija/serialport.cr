@@ -1,0 +1,288 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -425,47 +425,27 @@
+ 
+ 	if (port->wait_running) {
+-		/* Check status of running wait operation. */
+-		if (GetOverlappedResult(port->hdl, &port->wait_ovl,
+-				&wait_result, FALSE)) {
+-			DEBUG("Previous wait completed");
+-			port->last_wait_thread_exited = FALSE;
+-			port->wait_running = FALSE;
+-		} else if (GetLastError() == ERROR_OPERATION_ABORTED) {
+-			/* This error is returned if the last thread that called
+-			 * restart_wait() has exited while WaitCommEvent() was
+-			 * still active. In that case we don't consider that to
+-			 * be an error. Just restart the wait procedure instead.
+-			 */
+-			DEBUG("Previous wait ended due to previous thread exiting");
+-			/* We need to record that the wait thread exited before
+-			 * we called WaitCommEvent(). This is because the exit of
+-			 * the previous thread always generates a spurious wakeup,
+-			 * and if no data has been received in the mean time, the
+-			 * WaitCommEvent() wouldn't be restarted a second time by
+-			 * restart_wait_if_needed() after a read call after the
+-			 * spurious wakeup.
+-			 */
+-			port->last_wait_thread_exited = TRUE;
+-			port->wait_running = FALSE;
+-		} else if (GetLastError() == ERROR_IO_INCOMPLETE) {
+-			DEBUG("Previous wait still running");
+-			port->last_wait_thread_exited = FALSE;
++		DWORD error = ERROR_SUCCESS;
++		if (!GetOverlappedResult(port->hdl, &port->wait_ovl,
++				&wait_result, FALSE))
++			error = GetLastError();
++		if (error == ERROR_IO_INCOMPLETE)
+ 			RETURN_OK();
+-		} else {
++
++		/* Thread exit can abort the wait. Retire any terminal
++		 * result, but only report unexpected failures. */
++		port->wait_running = FALSE;
++		if (error != ERROR_SUCCESS && error != ERROR_OPERATION_ABORTED)
+ 			RETURN_FAIL("GetOverlappedResult() failed");
+-		}
+-	}
+-
+-	if (!port->wait_running) {
+-		/* Start new wait operation. */
+-		if (WaitCommEvent(port->hdl, &port->events,
+-				&port->wait_ovl)) {
+-			DEBUG("New wait returned, events already pending");
+-		} else if (GetLastError() == ERROR_IO_PENDING) {
+-			DEBUG("New wait running in background");
+-			port->wait_running = TRUE;
+-		} else {
++	}
++
++	if (!WaitCommEvent(port->hdl, &port->events, &port->wait_ovl)) {
++		DWORD error = GetLastError();
++		if (error != ERROR_IO_PENDING) {
++			/* No request remains to wake a waiter for the read error. */
++			SetEvent(port->wait_ovl.hEvent);
++			SetLastError(error);
+ 			RETURN_FAIL("WaitCommEvent() failed");
+ 		}
++		port->wait_running = TRUE;
+ 	}
+ 
+@@ -534,5 +514,5 @@
+ 	port->writing = FALSE;
+ 	port->wait_running = FALSE;
+-	port->last_wait_thread_exited = FALSE;
++	port->deferred_read_error = ERROR_SUCCESS;
+ 
+ 	/* All timeouts initially disabled. */
+@@ -806,4 +786,24 @@
+ }
+ 
++#ifdef _WIN32
++/* Report a post-transfer failure once, before consuming more input. */
++static enum sp_return check_read_error(struct sp_port *port)
++{
++	DWORD error = port->deferred_read_error;
++	if (error != ERROR_SUCCESS) {
++		port->deferred_read_error = ERROR_SUCCESS;
++		SetLastError(error);
++		RETURN_FAIL("Previous receive wait maintenance failed");
++	}
++	RETURN_OK();
++}
++
++/* A completed or aborted receive wait must be rearmed once no input remains. */
++static bool wait_needs_restart(struct sp_port *port)
++{
++	return !port->wait_running || HasOverlappedIoCompleted(&port->wait_ovl);
++}
++#endif
++
+ SP_API enum sp_return sp_flush(struct sp_port *port, enum sp_buffer buffers)
+ {
+@@ -822,6 +822,8 @@
+ #ifdef _WIN32
+ 	DWORD flags = 0;
+-	if (buffers & SP_BUF_INPUT)
++	if (buffers & SP_BUF_INPUT) {
++		TRY(check_read_error(port));
+ 		flags |= PURGE_RXCLEAR;
++	}
+ 	if (buffers & SP_BUF_OUTPUT) {
+ 		/* Do not leave an async write that can refill the purged queue. */
+@@ -834,9 +836,10 @@
+ 	}
+ 
+-	/* Returns non-zero upon success, 0 upon failure. */
++	/* Preserve any receive event that completes during the purge. */
++	bool needs_restart = (buffers & SP_BUF_INPUT) && wait_needs_restart(port);
+ 	if (PurgeComm(port->hdl, flags) == 0)
+ 		RETURN_FAIL("PurgeComm() failed");
+ 
+-	if (buffers & SP_BUF_INPUT)
++	if (needs_restart)
+ 		TRY(restart_wait(port));
+ #else
+@@ -1169,14 +1172,11 @@
+ #ifdef _WIN32
+ /* Restart wait operation if buffer was emptied. */
+-static enum sp_return restart_wait_if_needed(struct sp_port *port, unsigned int bytes_read)
++static enum sp_return restart_wait_if_needed(struct sp_port *port)
+ {
+ 	DWORD errors;
+ 	COMSTAT comstat;
+-
+-	/* Only skip restarting the wait operation if we didn't have a
+-	 * wakeup immediately following the exit of the last thread that
+-	 * re-initiated the wait loop.
+-	 */
+-	if (!port->last_wait_thread_exited && bytes_read == 0)
++	/* A pending wait needs no maintenance, even after a positive read.
++	 * Never defer a queue query error behind an unsignaled wait. */
++	if (!wait_needs_restart(port))
+ 		RETURN_OK();
+ 
+@@ -1186,4 +1186,31 @@
+ 	if (comstat.cbInQue == 0)
+ 		TRY(restart_wait(port));
++
++	RETURN_OK();
++}
++
++/* A maintenance failure must not hide bytes already consumed. */
++static enum sp_return finish_read(struct sp_port *port, DWORD bytes_read)
++{
++	enum sp_return result = restart_wait_if_needed(port);
++	if (result == SP_OK || !bytes_read)
++		return result;
++
++	port->deferred_read_error = GetLastError();
++	RETURN_OK();
++}
++
++/* Always retrieve the transferred byte count, even for an immediate
++ * completion. A serial timeout can complete successfully with a short
++ * transfer. Wait for any pending read before returning the caller's buffer. */
++static enum sp_return read_with_completion(struct sp_port *port, void *buf,
++                                           DWORD count, DWORD *bytes_read)
++{
++	if (!ReadFile(port->hdl, buf, count, NULL, &port->read_ovl) &&
++			GetLastError() != ERROR_IO_PENDING)
++		RETURN_FAIL("ReadFile() failed");
++
++	if (!GetOverlappedResult(port->hdl, &port->read_ovl, bytes_read, TRUE))
++		RETURN_FAIL("GetOverlappedResult() failed");
+ 
+ 	RETURN_OK();
+@@ -1214,21 +1241,10 @@
+ 	DWORD bytes_read;
+ 
+-	/* Set timeout. */
++	TRY(check_read_error(port));
+ 	TRY(set_read_timeouts(port, 0, 0, timeout_ms));
+ 
+-	/* Start read. */
+-	if (ReadFile(port->hdl, buf, (DWORD) count, NULL, &port->read_ovl)) {
+-		DEBUG("Read completed immediately");
+-		bytes_read = (DWORD) count;
+-	} else if (GetLastError() == ERROR_IO_PENDING) {
+-		DEBUG("Waiting for read to complete");
+-		if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, TRUE) == 0)
+-			RETURN_FAIL("GetOverlappedResult() failed");
+-		DEBUG_FMT("Read completed, %d/%d bytes read", bytes_read, count);
+-	} else {
+-		RETURN_FAIL("ReadFile() failed");
+-	}
+-
+-	TRY(restart_wait_if_needed(port, bytes_read));
++	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
++
++	TRY(finish_read(port, bytes_read));
+ 
+ 	RETURN_INT((int) bytes_read);
+@@ -1321,30 +1337,15 @@
+ 	DWORD timeout_val = (timeout_ms == 0 ? MAXDWORD - 1 : timeout_ms);
+ 
+-	/* Set timeout. */
++	TRY(check_read_error(port));
+ 	TRY(set_read_timeouts(port, MAXDWORD, MAXDWORD, timeout_val));
+ 
+-	/* Loop until we have at least one byte, or timeout is reached. */
+-	while (bytes_read == 0) {
+-		/* Start read. */
+-		if (ReadFile(port->hdl, buf, (DWORD) count, &bytes_read, &port->read_ovl)) {
+-			DEBUG("Read completed immediately");
+-		} else if (GetLastError() == ERROR_IO_PENDING) {
+-			DEBUG("Waiting for read to complete");
+-			if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, TRUE) == 0)
+-				RETURN_FAIL("GetOverlappedResult() failed");
+-			if (bytes_read > 0) {
+-				DEBUG("Read completed");
+-			} else if (timeout_ms > 0) {
+-				DEBUG("Read timed out");
+-				break;
+-			} else {
+-				DEBUG("Restarting read");
+-			}
+-		} else {
+-			RETURN_FAIL("ReadFile() failed");
+-		}
+-	}
+-
+-	TRY(restart_wait_if_needed(port, bytes_read));
++	/* A finite, successful zero-byte completion means a timeout.
++	 * Retry only in the indefinite mode, for which the driver timeout
++	 * is MAXDWORD - 1. */
++	do {
++		TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
++	} while (timeout_ms == 0 && bytes_read == 0);
++
++	TRY(finish_read(port, bytes_read));
+ 
+ 	RETURN_INT(bytes_read);
+@@ -1421,17 +1422,12 @@
+ 	DWORD bytes_read;
+ 
+-	/* Set timeout. */
++	TRY(check_read_error(port));
+ 	TRY(set_read_timeouts(port, MAXDWORD, 0, 0));
+ 
+-	/* Do read. */
+-	if (ReadFile(port->hdl, buf, (DWORD) count, NULL, &port->read_ovl) == 0)
+-		if (GetLastError() != ERROR_IO_PENDING)
+-			RETURN_FAIL("ReadFile() failed");
+-
+-	/* Get number of bytes read. */
+-	if (GetOverlappedResult(port->hdl, &port->read_ovl, &bytes_read, FALSE) == 0)
+-		RETURN_FAIL("GetOverlappedResult() failed");
+-
+-	TRY(restart_wait_if_needed(port, bytes_read));
++	/* Immediate timeout mode does not wait for input, but the
++	 * driver can still complete ReadFile asynchronously. */
++	TRY(read_with_completion(port, buf, (DWORD) count, &bytes_read));
++
++	TRY(finish_read(port, bytes_read));
+ 
+ 	RETURN_INT(bytes_read);
+@@ -1463,7 +1459,13 @@
+ 	DWORD errors;
+ 	COMSTAT comstat;
++	TRY(check_read_error(port));
++	bool needs_restart = wait_needs_restart(port);
+ 
+ 	if (ClearCommError(port->hdl, &errors, &comstat) == 0)
+ 		RETURN_FAIL("ClearCommError() failed");
++	/* A wait completed after the snapshot may signal fresh input. */
++	if (needs_restart && comstat.cbInQue == 0)
++		TRY(restart_wait(port));
++
+ 	RETURN_INT(comstat.cbInQue);
+ #else
+--- a/libserialport_internal.h
++++ b/libserialport_internal.h
+@@ -160,5 +160,5 @@
+ 	BOOL writing;
+ 	BOOL wait_running;
+-	BOOL last_wait_thread_exited;
++	DWORD deferred_read_error;
+ #else
+ 	int fd;
