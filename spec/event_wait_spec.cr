@@ -34,13 +34,17 @@ require "./spec_helper"
       end
     end
 
-    it "keeps indefinite waits on the native registration path" do
-      port = PipeWaitPort.new(-1)
-      port.open
-      # TestPort's null native port is rejected before the indefinite wait.
-      expect_raises(SerialPort::InvalidArgumentError) { port.wait(:rx_ready) }
-      port.handle_queries.should eq(0)
-      port.close
+    it "polls the borrowed descriptor directly for indefinite waits" do
+      IO.pipe do |reader, writer|
+        port = PipeWaitPort.new(reader.fd)
+        port.open
+        writer.write_byte(42_u8)
+        writer.flush
+        port.wait(:rx_ready)
+        port.handle_queries.should eq(1)
+        reader.read_byte.should eq(42_u8)
+        port.close
+      end
     end
   end
 
@@ -127,14 +131,31 @@ require "./spec_helper"
       intervals.should eq([Int32::MAX, Int32::MAX, 1])
     end
 
-    it "propagates poll failures other than interruption" do
-      error = expect_raises(SerialPort::OSError) do
-        SerialPort::EventWait.poll_until_ready(SerialPort::Deadline.new(1.second)) do
-          Errno.value = Errno::EIO
+    it "retries indefinite waits with the same infinite interval" do
+      intervals = [] of Int32
+      SerialPort::EventWait.poll_until_ready(nil) do |ms|
+        intervals << ms
+        fail "indefinite wait did not return on readiness" if intervals.size > 3
+        if intervals.size < 3
+          Errno.value = Errno::EINTR
           -1
+        else
+          1
         end
       end
-      error.os_error_code.should eq(Errno::EIO.value)
+      intervals.should eq([-1, -1, -1])
+    end
+
+    it "propagates poll failures other than interruption" do
+      {SerialPort::Deadline.new(1.second), nil}.each do |deadline|
+        error = expect_raises(SerialPort::OSError) do
+          SerialPort::EventWait.poll_until_ready(deadline) do
+            Errno.value = Errno::EIO
+            -1
+          end
+        end
+        error.os_error_code.should eq(Errno::EIO.value)
+      end
     end
   end
 {% end %}

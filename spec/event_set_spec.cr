@@ -946,7 +946,7 @@ end
 
 {% if flag?(:unix) %}
   # Supply pipe descriptors through libserialport's public event-set layout.
-  # Native wait and teardown run unchanged, without requiring modem control.
+  # The polling path and native teardown run unchanged, without modem control.
   private class PipeEventSet < SerialPort::EventSet
     def initialize(@fds : Array(Int32))
       super()
@@ -990,7 +990,8 @@ end
               2.times { set.add(TestPort.new.tap(&.open), :rx_ready) }
               first_writer.write_byte(1_u8)
               first_writer.flush
-              2.times { set.wait(1.second) }
+              set.wait
+              set.wait(1.second)
               first.read_byte.should eq(1_u8)
 
               set.add(TestPort.new.tap(&.open), :rx_ready)
@@ -1019,6 +1020,9 @@ end
             [{second, second_writer}, {first, first_writer}].each do |reader, writer|
               writer.write_byte(42_u8)
               writer.flush
+              before = SerialPort::Timeout.conversions
+              Time.measure { set.wait }.should be < 1.second
+              SerialPort::Timeout.conversions.should eq(before)
               Time.measure { set.wait(2.seconds) }.should be < 1.second
               reader.read_byte.should eq(42_u8)
             end

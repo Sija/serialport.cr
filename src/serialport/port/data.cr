@@ -151,15 +151,16 @@ module SerialPort
       Timeout.validate!(timeout, readiness: true)
       check_open!
       {% if flag?(:unix) %}
-        return EventWait.new.wait(open_handle, events, timeout) if timeout
+        EventWait.new.wait(open_handle, events, timeout)
+      {% else %}
+        SerialPort.check! LibSerialPort.new_event_set(out set)
+        begin
+          SerialPort.check! LibSerialPort.add_port_events(set, self, events)
+          EventWait.new.wait(set, timeout)
+        ensure
+          LibSerialPort.free_event_set(set)
+        end
       {% end %}
-      SerialPort.check! LibSerialPort.new_event_set(out set)
-      begin
-        SerialPort.check! LibSerialPort.add_port_events(set, self, events)
-        EventWait.new.wait(set, timeout)
-      ensure
-        LibSerialPort.free_event_set(set)
-      end
     end
 
     # Reads currently queued input without waiting for more bytes. The queue

@@ -12,21 +12,22 @@ module SerialPort
       {% if flag?(:unix) %}
         # In 0.1.2 sp_wait truncates a sub-millisecond remainder after EINTR
         # to zero, then passes -1 (infinite) to poll. Use the same public
-        # registrations but control the finite timeout ourselves.
-        return wait_finite(set.value, timeout) if timeout
+        # registrations but control the timeout ourselves.
+        wait(set.value, timeout)
+      {% else %}
+        SerialPort.check! LibSerialPort.wait(set, Timeout.to_ms(timeout))
       {% end %}
-      SerialPort.check! LibSerialPort.wait(set, Timeout.to_ms(timeout))
     end
 
     {% if flag?(:unix) %}
       @descriptors : Slice(LibPoll::Descriptor)?
 
-      def wait(fd : LibC::Int, mask : Event, timeout : Time::Span) : Nil
+      def wait(fd : LibC::Int, mask : Event, timeout : Time::Span?) : Nil
         single = StaticArray[descriptor(fd, mask)]
         poll(single.to_slice, timeout)
       end
 
-      private def wait_finite(set : LibSerialPort::EventSet, timeout : Time::Span) : Nil
+      private def wait(set : LibSerialPort::EventSet, timeout : Time::Span?) : Nil
         handles = set.handles.as(LibC::Int*)
         return wait(handles[0], set.masks[0], timeout) if set.count == 1
 
@@ -45,11 +46,11 @@ module SerialPort
         LibPoll::Descriptor.new(fd: fd, events: events)
       end
 
-      private def poll(descriptors : Slice(LibPoll::Descriptor), timeout : Time::Span) : Nil
+      private def poll(descriptors : Slice(LibPoll::Descriptor), timeout : Time::Span?) : Nil
         count = LibPoll::Count.new(descriptors.size)
         # A fresh sub-millisecond wait gets one poll tick, even if its
         # original duration is shorter than a clock query.
-        deadline = Deadline.new(Math.max(timeout, 1.millisecond))
+        deadline = Deadline.new(Math.max(timeout, 1.millisecond)) if timeout
         EventWait.poll_until_ready(deadline) do |ms|
           LibPoll.poll(descriptors, count, ms)
         end
@@ -61,8 +62,14 @@ module SerialPort
       end
 
       def self.poll_until_ready(deadline, & : Int32 -> Int32) : Nil
-        while remaining = deadline.remaining?
-          result = yield poll_ms(remaining)
+        loop do
+          if deadline
+            return unless remaining = deadline.remaining?
+            ms = poll_ms(remaining)
+          else
+            ms = -1
+          end
+          result = yield ms
           return if result.positive?
           if result.negative?
             error = Errno.value
