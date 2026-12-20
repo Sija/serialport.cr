@@ -848,10 +848,10 @@ per set. Each port uses one handle for receive and/or error and another
 for transmit if requested. Exceeding the limit raises `ArgumentError`
 without changing the set.
 
-On POSIX, finite `port.wait` and `events.wait` calls use `poll` with a
-monotonic deadline. An interrupted wait retries with the remaining budget,
-rounding a positive fraction of a millisecond up rather than waiting
-indefinitely. These calls still block the calling thread.
+On POSIX, `port.wait` and `events.wait` use `poll` and retry after signal
+interruptions. Indefinite waits keep waiting for an event. Finite waits
+use a monotonic deadline and round the remaining time up to the next
+millisecond. Both forms block the calling thread.
 
 For repeated waits, register one or more open ports once. The set retains
 each port until the set closes. Combine flags in one registration per port.
@@ -950,8 +950,8 @@ including across yields in a block.
 - Register events with exclusive access. Only a pre-registered
   `EventSet#wait` using RX-only or TX-only events qualifies as a read or
   write respectively. Serialize `Port#wait` with other operations for
-  portability. Finite POSIX waits poll the borrowed descriptor directly;
-  indefinite waits and Windows waits register events on each call.
+  portability. On POSIX, `Port#wait` polls the borrowed descriptor directly.
+  On Windows, it registers events on each call.
 - Serialize all other operations with respect to both sides, including open,
   close, configuration, signals, combined waits and discarding both buffers.
   Wait for active I/O to finish before closing. Use finite timeouts if a
