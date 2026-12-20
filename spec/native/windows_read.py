@@ -114,9 +114,9 @@ static int GetOverlappedResult(HANDLE h, OVERLAPPED *ovl, DWORD *bytes, int wait
     *bytes = received;
     return TRUE;
 }
-static enum sp_return restart_wait_if_needed(struct sp_port *port, unsigned int bytes_read) {
+static enum sp_return restart_wait_if_needed(struct sp_port *port) {
     (void)port;
-    CHECK(!destination && bytes_read == received);
+    CHECK(!destination);
     ++restarted;
     if (maintenance_error) {
         SetLastError(ERROR_ACCESS_DENIED);

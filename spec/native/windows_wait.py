@@ -172,14 +172,14 @@ int main(void) {
 
     /* Truly pending wait: empty read leaves it pending without querying. */
     reset(1, 0);
-    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
     CHECK(!queries && !harvested && !rearms && port.wait_running);
 
     /* Completed wait with no queued bytes (e.g. EV_ERR): rearm once. */
     reset(1, 1);
-    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
     CHECK(queries == 1 && harvested == 1 && rearms == 1 && !port.wait_ovl.completed);
-    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
     CHECK(queries == 1 && rearms == 1);
 
     /* WaitCommEvent itself may have completed immediately. */
@@ -187,30 +187,30 @@ int main(void) {
     immediate = 1;
     CHECK(restart_wait(&port) == SP_OK);
     CHECK(!port.wait_running && port.wait_ovl.completed && rearms == 1);
-    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
     CHECK(queries == 1 && !harvested && rearms == 2);
     CHECK(port.wait_running && !port.wait_ovl.completed);
 
     /* An aborted wait is harvested by restart_wait, then rearmed. */
     reset(1, 1);
     completion_error = ERROR_OPERATION_ABORTED;
-    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
     CHECK(port.last_wait_thread_exited && port.wait_running && rearms == 1);
-    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
     CHECK(!port.last_wait_thread_exited && rearms == 1);
 
     /* Keep a completed wakeup signaled while unread input remains. */
     reset(1, 1);
     queued = 1;
-    CHECK(restart_wait_if_needed(&port, 1) == SP_OK);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
     CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
     queued = 0;
-    CHECK(restart_wait_if_needed(&port, 1) == SP_OK);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
     CHECK(queries == 2 && rearms == 1);
 
     reset(1, 1);
     clear_fails = 1;
-    CHECK(restart_wait_if_needed(&port, 0) == SP_ERR_FAIL);
+    CHECK(restart_wait_if_needed(&port) == SP_ERR_FAIL);
     CHECK(GetLastError() == ERROR_ACCESS_DENIED && !rearms);
 
     /* An empty queue snapshot must also rearm a completed wait, without
@@ -237,19 +237,17 @@ int main(void) {
     CHECK(sp_input_waiting(&port) == 1);
     CHECK(queries == 2 && !harvested && !rearms && port.wait_ovl.completed);
 
-    /* The same race can occur after reading positive bytes, or after
-       recovering from a previously aborted wait. */
+    /* A pending wait cannot be rearmed. Querying the driver here could
+       defer a failure without a signaled event to wake the next waiter. */
     reset(1, 0);
-    arrival = 1;
-    CHECK(restart_wait_if_needed(&port, 1) == SP_OK);
-    CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
-
-    reset(1, 0);
-    port.last_wait_thread_exited = 1;
-    arrival = 1;
-    CHECK(restart_wait_if_needed(&port, 0) == SP_OK);
-    CHECK(queries == 1 && !harvested && !rearms && port.wait_ovl.completed);
-    CHECK(!port.last_wait_thread_exited);
+    clear_fails = 1;
+    CHECK(finish_read(&port, 1) == SP_OK);
+    CHECK(!queries && !harvested && !rearms && !signals);
+    CHECK(!port.deferred_read_error && port.wait_running && !port.wait_ovl.completed);
+    clear_fails = 0;
+    port.wait_ovl.completed = 1;
+    queued = 1;
+    CHECK(sp_input_waiting(&port) == 1 && !harvested);
 
     for (int mask = SP_BUF_INPUT; mask <= SP_BUF_BOTH; mask += 2) {
         reset(1, 0);

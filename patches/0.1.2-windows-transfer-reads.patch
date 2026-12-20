@@ -89,7 +89,12 @@
 +		TRY(restart_empty_wait(port, 0, needs_restart));
  #else
  	int flags = 0;
-@@ -1173,10 +1221,10 @@
+@@ -1169,15 +1217,14 @@
+ #ifdef _WIN32
+ /* Restart wait operation if buffer was emptied. */
+-static enum sp_return restart_wait_if_needed(struct sp_port *port, unsigned int bytes_read)
++static enum sp_return restart_wait_if_needed(struct sp_port *port)
+ {
  	DWORD errors;
  	COMSTAT comstat;
 -
@@ -98,20 +103,17 @@
 -	 * re-initiated the wait loop.
 -	 */
 -	if (!port->last_wait_thread_exited && bytes_read == 0)
-+	bool needs_restart = wait_needs_restart(port);
-+
-+	/* An empty read can follow a completed error event or an aborted
-+	 * wait. Keep a genuinely pending wait, but harvest and rearm a
-+	 * completed one once the receive queue is empty. */
-+	if (bytes_read == 0 && !port->last_wait_thread_exited && !needs_restart)
++	/* A pending wait needs no maintenance, even after a positive read.
++	 * Never defer a queue query error behind an unsignaled wait. */
++	if (!wait_needs_restart(port)) {
++		port->last_wait_thread_exited = FALSE;
  		RETURN_OK();
++	}
  
-@@ -1184,6 +1232,32 @@
- 		RETURN_FAIL("ClearCommError() failed");
- 
--	if (comstat.cbInQue == 0)
--		TRY(restart_wait(port));
-+	TRY(restart_empty_wait(port, comstat.cbInQue, needs_restart));
+ 	if (ClearCommError(port->hdl, &errors, &comstat) == 0)
+@@ -1186,4 +1233,31 @@
+ 	if (comstat.cbInQue == 0)
+ 		TRY(restart_wait(port));
 +
 +	RETURN_OK();
 +}
@@ -119,7 +121,7 @@
 +/* A maintenance failure must not hide bytes already consumed. */
 +static enum sp_return finish_read(struct sp_port *port, DWORD bytes_read)
 +{
-+	enum sp_return result = restart_wait_if_needed(port, bytes_read);
++	enum sp_return result = restart_wait_if_needed(port);
 +	if (result == SP_OK || !bytes_read)
 +		return result;
 +
