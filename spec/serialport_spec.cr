@@ -674,6 +674,42 @@ describe SerialPort::Port::Config do
     SerialPort::Port::Config.allocations.should eq(before)
   end
 
+  it "rejects invalid framing counts before allocation or native writes" do
+    config = SerialPort::Port::Config.new(data_bits: 8, stop_bits: 1)
+    port = TestPort.new
+    port.open
+    before = SerialPort::Port::Config.allocations
+    {% for field, counts in {data_bits: {0, 4, 9, 264, Int32::MAX}, stop_bits: {0, 3, Int32::MAX}} %}
+      {{ counts }}.each do |count|
+        expect_raises(ArgumentError, {{ field.stringify }}) { SerialPort::Port::Config.new({{ field.id }}: count) }
+        expect_raises(ArgumentError, {{ field.stringify }}) { config.{{ field.id }} = count }
+        expect_raises(ArgumentError, {{ field.stringify }}) { port.{{ field.id }} = count }
+        expect_raises(ArgumentError, {{ field.stringify }}) { config.merge!({{ field.id }}: count) }
+        expect_raises(ArgumentError, {{ field.stringify }}) { config.merge!({{ field.id }}: config.{{ field.id }}) { count } }
+      end
+    {% end %}
+    config.data_bits.should eq(8)
+    config.stop_bits.should eq(1)
+    SerialPort::Port::Config.allocations.should eq(before)
+    port.close
+  end
+
+  it "accepts portable framing counts and permits clearing either setting" do
+    config = SerialPort::Port::Config.new
+    (5..8).each do |count|
+      config.data_bits = count
+      config.data_bits.should eq(count)
+    end
+    (1..2).each do |count|
+      config.stop_bits = count
+      config.stop_bits.should eq(count)
+    end
+    config.data_bits = nil
+    config.stop_bits = nil
+    config.data_bits.should be_nil
+    config.stop_bits.should be_nil
+  end
+
   it "constructs an independent partial configuration from typed keywords" do
     config = SerialPort::Port::Config.new(
       baud_rate: 115200, data_bits: 8, stop_bits: 1, parity: :none,

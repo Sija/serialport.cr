@@ -45,6 +45,13 @@ module SerialPort
 
       protected def self.validate!(field : Symbol, value : Int32) : Nil
         raise ::ArgumentError.new("Negative #{field}: #{value}") if value.negative?
+
+        case field
+        when :data_bits
+          raise ::ArgumentError.new("Invalid data_bits: #{value} (expected 5..8)") unless (5..8).includes?(value)
+        when :stop_bits
+          raise ::ArgumentError.new("Invalid stop_bits: #{value} (expected 1..2)") unless (1..2).includes?(value)
+        end
       end
 
       protected def self.validate!(field : Symbol, value : Enum) : Nil
