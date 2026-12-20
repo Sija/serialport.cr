@@ -1,6 +1,13 @@
 module SerialPort
   # :nodoc:
   struct EventWait
+    # Discard cached descriptors when the owning event set changes or closes.
+    def invalidate : Nil
+      {% if flag?(:unix) %}
+        @descriptors = nil
+      {% end %}
+    end
+
     def wait(set : LibSerialPort::EventSet*, timeout : Time::Span?) : Nil
       {% if flag?(:unix) %}
         # In 0.1.2 sp_wait truncates a sub-millisecond remainder after EINTR

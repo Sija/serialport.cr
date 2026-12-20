@@ -213,7 +213,7 @@ module SerialPort
       LibSerialPort.free_event_set(@ptr)
       @ptr = Pointer(LibSerialPort::EventSet).null
       @registrations.clear
-      @wait_state = EventWait.new
+      @wait_state.invalidate
     end
 
     # Reports the registration count and closed state without accessing ports.
@@ -248,7 +248,7 @@ module SerialPort
       @registrations << Registration.new(port, port.open_generation, events)
       begin
         SerialPort.check! native_add(port, events)
-        @wait_state = EventWait.new
+        @wait_state.invalidate
       rescue ex
         # A failed registration can leave a partially modified native set.
         close
