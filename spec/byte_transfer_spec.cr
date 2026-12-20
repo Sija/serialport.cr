@@ -220,4 +220,18 @@ describe SerialPort::Port, "single-byte transfers" do
     port.accepts_write = false
     expect_raises(IO::Error, "0 of 1 bytes") { port.write_byte(1_u8) }.should_not be_a(IO::TimeoutError)
   end
+
+  it "validates byte writes before dispatching to an overridden raw transfer" do
+    port = ByteTransferPort.new
+    port.close
+    port.open(:read)
+
+    expect_raises(ArgumentError, "Zero timeout") { port.write_byte?(1_u8, Time::Span::ZERO) }
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.write_byte(1_u8) }
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.write_byte?(1_u8) }
+    port.close
+    expect_raises(SerialPort::ClosedError) { port.write_byte?(1_u8) }
+    port.write_timeouts.should be_empty
+    port.written.should be_empty
+  end
 end

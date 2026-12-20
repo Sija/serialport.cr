@@ -56,13 +56,17 @@ module SerialPort
 
     # Reads one byte, raising `TransferTimeoutError` on timeout.
     def read_byte(timeout : Time::Span? = nil) : UInt8
-      read_bytes(UInt8, IO::ByteFormat::SystemEndian, timeout)
+      read_byte?(timeout) ||
+        raise_transfer_failure(:read, 0, 1, timeout, Bytes.empty)
     end
 
     # Reads one byte, returning nil if a finite timeout expires without data.
     # An unexpected short indefinite read raises `IncompleteTransferError`.
     def read_byte?(timeout : Time::Span? = nil) : UInt8?
-      read_bytes?(UInt8, IO::ByteFormat::SystemEndian, timeout)
+      raw = StaticArray[0_u8]
+      buffer = raw.to_slice
+      return unless read_exactly_into?(buffer, timeout) { |count| buffer[0, count] }
+      raw[0]
     end
 
     # Reads one byte immediately, or returns nil when none is available.
@@ -74,14 +78,20 @@ module SerialPort
     # Writes one byte, raising `TransferTimeoutError` on timeout.
     # Use `drain` to wait for transmission.
     def write_byte(byte : UInt8, timeout : Time::Span? = nil) : Nil
-      write_bytes(byte, IO::ByteFormat::SystemEndian, timeout)
+      unless write_byte?(byte, timeout)
+        raise_transfer_failure(:write, 0, 1, timeout)
+      end
     end
 
     # Writes one byte, returning false if a finite timeout expires without
     # accepting it. A short indefinite write raises `IncompleteTransferError`.
     # Use `drain` to wait for transmission.
     def write_byte?(byte : UInt8, timeout : Time::Span? = nil) : Bool
-      write_bytes?(byte, IO::ByteFormat::SystemEndian, timeout)
+      # Preserve validation before dispatching to an overridable raw transfer.
+      Timeout.validate!(timeout)
+      check_writable!
+      buffer = StaticArray[byte]
+      write_fully?(buffer.to_slice, timeout)
     end
 
     # Attempts to write one byte immediately. Returns true if it was accepted,
