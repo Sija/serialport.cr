@@ -17,8 +17,13 @@ use this string to select behavior.
 The shard does not modify your system library. To build the patched 0.1.2
 release, run `git apply /path/to/serialport.cr/patches/*.patch` in a clean
 [0.1.2 checkout](https://github.com/sigrokproject/libserialport/tree/bc8f88ef3399b76da7992a99badebada419d0e19)
-before building it. The patches cover POSIX hardware flow control, failed
-opens, and Windows write-buffer allocation. For 0.1.1, apply only
+before building it. Apply the patches in filename order. They address POSIX
+hardware flow control and disconnected reads, failed opens, and Windows
+buffer lifetimes, allocation and timeouts. The Windows timeout patch uses
+a per-port lock (Windows Vista or later) and updates cached settings only
+after the driver accepts them.
+
+For 0.1.1, apply only `posix-disconnected-read.patch` and
 `termiox-handshake.patch`.
 
 To install the latest libserialport, you can use `homebrew` or `apt-get`, depending on the platform:
@@ -535,6 +540,13 @@ timeout these methods wait indefinitely and raise
 `SerialPort::IncompleteTransferError` on a short transfer. Native errors
 always propagate. A successful write means acceptance, not transmission.
 
+On POSIX, stock libserialport can spin after a disconnect. With the
+disconnected-read patch, a zero-byte blocking read with a confirmed
+hangup raises `SerialPort::OSError` (`EIO`) if no bytes were read. Otherwise
+the native call returns the bytes already read. It doesn't report why it
+stopped, so a short exact read still raises `TransferTimeoutError` with a
+timeout or `IncompleteTransferError` without one.
+
 ```crystal
 format = IO::ByteFormat::LittleEndian
 unless port.write_bytes?(42_u16, format, timeout: 100.milliseconds)
@@ -546,6 +558,11 @@ end
 then reads at most that many bytes without waiting, capped at 4096 bytes.
 Omit `max` to use the full queue size. The result can be shorter, including
 an empty slice. A zero limit skips I/O; a negative limit is invalid.
+
+On Windows, use patched 0.1.2 for nonblocking reads. Stock versions can
+return while the driver still has access to the destination buffer.
+The patch requests only immediately available data and waits for the
+driver to finish using the buffer before returning.
 
 Buffer-oriented reads accept a byte count and return `Bytes`, or fill a
 writable `Bytes` buffer and return the number of bytes read.
@@ -591,12 +608,15 @@ end
 
 `write_up_to` waits for the OS to accept all bytes or a timeout.
 `write_nonblock` returns immediately. Both return the accepted byte count.
-On Windows with libserialport 0.1.2, a blocking write can wait for an earlier
-asynchronous write to finish even if the new write has a finite timeout.
 A full output buffer returns `0` from `write_nonblock` (`false` from
 `write_byte_nonblock`), including on POSIX with libserialport 0.1.1.
 Check for partial transfers. Use `bytes_available` and `bytes_to_write` to
 inspect the input and output queue sizes.
+
+On Windows, stock libserialport 0.1.2 can wait indefinitely for an earlier
+asynchronous write even when the new write has a timeout. Patched 0.1.2
+counts that wait against the new write's timeout without cancelling the
+earlier write. Driver latency can still delay completion of a new write.
 
 For exact transfers, `port.read_fully(16)` returns 16 bytes, while
 `port.read_fully(buffer)` and `port.write_fully(data)` return the full byte
