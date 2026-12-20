@@ -1,4 +1,4 @@
-require "./spec_helper"
+require "./support/timeout_trace"
 
 private class RegistrationSet < SerialPort::EventSet
   private def native_add(port, events)
@@ -971,7 +971,9 @@ end
         set = PipeEventSet.new([writer.fd])
         begin
           set.add(port, :tx_ready)
+          before = SerialPort::Timeout.conversions
           Time.measure { set.wait(2.seconds) }.should be < 1.second
+          SerialPort::Timeout.conversions.should eq(before + 1)
         ensure
           set.close
           port.close

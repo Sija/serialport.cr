@@ -1,14 +1,14 @@
 module SerialPort
   # :nodoc:
   module EventWait
-    def self.wait(set : LibSerialPort::EventSet*, ms : UInt32) : Nil
+    def self.wait(set : LibSerialPort::EventSet*, timeout : Time::Span?) : Nil
       {% if flag?(:unix) %}
         # In 0.1.2 sp_wait truncates a sub-millisecond remainder after EINTR
         # to zero, then passes -1 (infinite) to poll. Use the same public
         # registrations but control the finite timeout ourselves.
-        return wait_finite(set.value, ms.milliseconds) unless ms.zero?
+        return wait_finite(set.value, timeout) if timeout
       {% end %}
-      SerialPort.check! LibSerialPort.wait(set, ms)
+      SerialPort.check! LibSerialPort.wait(set, Timeout.to_ms(timeout))
     end
 
     {% if flag?(:unix) %}

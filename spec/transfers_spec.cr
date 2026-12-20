@@ -242,14 +242,14 @@ describe SerialPort::Port, "allocating read counts" do
       end
     end
 
-    it "checks the timeout before a wide count in {{ method.id }}" do
+    it "validates without converting the timeout before a wide count in {{ method.id }}" do
       port = TestPort.new
       before = SerialPort::Timeout.conversions
       expect_raises(ArgumentError, "Zero timeout") { port.{{ method.id }}(UInt128::MAX, Time::Span::ZERO) }
       expect_raises(ArgumentError, "Negative timeout") { port.{{ method.id }}(-1_i64, -1.nanosecond) }
       expect_raises(ArgumentError, "Byte count exceeds Int32") { port.{{ method.id }}(UInt128::MAX, 1.second) }
       expect_raises(ArgumentError, "Negative byte count") { port.{{ method.id }}(-1_i64, nil) }
-      SerialPort::Timeout.conversions.should eq(before + 4)
+      SerialPort::Timeout.conversions.should eq(before)
     end
   {% end %}
 

@@ -260,7 +260,8 @@ module SerialPort
     def wait(timeout : Time::Span? = nil) : Nil
       validate_registrations!
       raise ::ArgumentError.new("Empty event set") if @registrations.empty?
-      EventWait.wait(@ptr, Timeout.readiness_ms(timeout))
+      Timeout.validate!(timeout, readiness: true)
+      EventWait.wait(@ptr, timeout)
     end
 
     private def check_wait_handle_capacity!(events : Event) : Nil

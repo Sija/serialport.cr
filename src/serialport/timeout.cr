@@ -13,26 +13,31 @@ module SerialPort
 
   # :nodoc:
   module Timeout
-    # For event waits and read_some, which waits for input rather than a full buffer.
-    def self.readiness_ms(timeout : Time::Span?) : UInt32
-      ms = transfer_ms(timeout)
+    def self.validate!(timeout : Time::Span?, *, readiness : Bool = false) : Nil
+      return unless timeout
+      raise ::ArgumentError.new("Zero timeout") if timeout.zero?
+      raise ::ArgumentError.new("Negative timeout") if timeout.negative?
+      raise ::ArgumentError.new("Timeout exceeds UInt32 milliseconds") if timeout > MAX_TRANSFER_TIMEOUT
       {% if flag?(:win32) %}
-        if timeout && timeout > MAX_READINESS_TIMEOUT
+        if readiness && timeout > MAX_READINESS_TIMEOUT
           raise ::ArgumentError.new("Timeout rounds to Windows MAXDWORD")
         end
       {% end %}
-      ms
     end
 
-    # For read_up_to and write_up_to, which wait for the requested byte count.
-    # A nil timeout becomes the native infinite-wait sentinel.
-    def self.transfer_ms(timeout : Time::Span?) : UInt32
-      return 0_u32 unless timeout
-      raise ::ArgumentError.new("Zero timeout") if timeout.zero?
-      raise ::ArgumentError.new("Negative timeout") if timeout.negative?
-      # Check the span before multiplying seconds to avoid overflowing Int64.
-      raise ::ArgumentError.new("Timeout exceeds UInt32 milliseconds") if timeout > MAX_TRANSFER_TIMEOUT
+    def self.readiness_ms(timeout : Time::Span?) : UInt32
+      validate!(timeout, readiness: true)
+      to_ms(timeout)
+    end
 
+    def self.transfer_ms(timeout : Time::Span?) : UInt32
+      validate!(timeout)
+      to_ms(timeout)
+    end
+
+    # Convert an already validated timeout at the native call boundary.
+    def self.to_ms(timeout : Time::Span?) : UInt32
+      return 0_u32 unless timeout
       # Native zero waits indefinitely, so round fractional milliseconds up.
       ms = timeout.to_i * 1000 + (timeout.nanoseconds + 999_999) // 1_000_000
       ms.to_u32

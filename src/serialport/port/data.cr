@@ -90,14 +90,14 @@ module SerialPort
     # Like the Int32 overload, accepting any integer count representable as a
     # nonnegative Int32. Invalid timeouts take precedence over invalid counts.
     def read_up_to(count : Int, timeout : Time::Span? = nil) : Bytes
-      count = checked_byte_count(count) { Timeout.transfer_ms(timeout) }
+      count = checked_byte_count(count) { Timeout.validate!(timeout) }
       read_up_to(count, timeout)
     end
 
     # Like the Int32 overload, accepting any integer count representable as a
     # nonnegative Int32.
     def read_some(count : Int, timeout : Time::Span? = nil) : Bytes
-      count = checked_byte_count(count) { Timeout.readiness_ms(timeout) }
+      count = checked_byte_count(count) { Timeout.validate!(timeout, readiness: true) }
       read_some(count, timeout)
     end
 
@@ -148,12 +148,12 @@ module SerialPort
     # operation afterwards because the native API does not distinguish them.
     def wait(events : Event, timeout : Time::Span? = nil) : Nil
       SerialPort.validate_flags!(events, "Invalid event selection")
-      ms = Timeout.readiness_ms(timeout)
+      Timeout.validate!(timeout, readiness: true)
       check_open!
       SerialPort.check! LibSerialPort.new_event_set(out set)
       begin
         SerialPort.check! LibSerialPort.add_port_events(set, self, events)
-        EventWait.wait(set, ms)
+        EventWait.wait(set, timeout)
       ensure
         LibSerialPort.free_event_set(set)
       end

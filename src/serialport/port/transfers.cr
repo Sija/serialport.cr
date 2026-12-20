@@ -22,14 +22,14 @@ module SerialPort
     # Like the Int32 overload, accepting any integer count representable as a
     # nonnegative Int32.
     def read_fully(count : Int, timeout : Time::Span? = nil) : Bytes
-      count = checked_byte_count(count) { Timeout.transfer_ms(timeout) }
+      count = checked_byte_count(count) { Timeout.validate!(timeout) }
       read_fully(count, timeout)
     end
 
     # Like the Int32 overload, accepting any integer count representable as a
     # nonnegative Int32.
     def read_fully?(count : Int, timeout : Time::Span? = nil) : Bytes?
-      count = checked_byte_count(count) { Timeout.transfer_ms(timeout) }
+      count = checked_byte_count(count) { Timeout.validate!(timeout) }
       read_fully?(count, timeout)
     end
 
