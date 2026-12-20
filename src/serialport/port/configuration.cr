@@ -2,6 +2,8 @@ require "./config"
 
 module SerialPort
   class Port
+    @editing_generation : UInt64?
+
     # A fresh snapshot. Changes take effect only when explicitly applied.
     def read_config : Config
       check_open!
@@ -21,7 +23,7 @@ module SerialPort
 
     # Applies the specified settings to the open port. An empty config skips the write.
     def apply_config(config : Config) : Nil
-      check_open!
+      check_config_write!
       write_config(config) unless config.empty?
     end
 
@@ -33,10 +35,92 @@ module SerialPort
       LibSerialPort.set_config(self, config)
     end
 
+    # Apply keyword overrides to a fresh snapshot, then yield it for editing.
+    # Applies the edited settings only if the block completes normally.
+    def_config_keywords :configure, Nil, flow_control: true, accepts_block: true do |settings|
+      check_config_write!
+      configure_snapshot(settings, flow_control) { |snapshot| yield snapshot }
+    end
+
+    # Overlay the specified fields on a fresh snapshot before editing it.
+    # The supplied configuration is not modified. A *flow_control* preset
+    # requires the individual handshake settings to be unspecified.
+    def configure(settings : Config, *, flow_control : FlowControl? = nil, & : Config ->) : Nil
+      check_config_write!
+      configure_snapshot(settings.to_named_tuple, flow_control) { |snapshot| yield snapshot }
+    end
+
+    private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?, & : Config ->) : Nil
+      Config.validate_update!(overrides, flow_control)
+      generation = open_generation
+      settings = read_config
+      check_connection!(generation, "editing configuration")
+      @editing_generation = generation
+      begin
+        settings.assign_settings(overrides, flow_control)
+        yield settings
+      ensure
+        @editing_generation = nil if @editing_generation == generation
+      end
+      apply_edited_config(settings, generation)
+    end
+
+    # Yields a partial configuration initialized with the supplied keywords.
+    # Applies only the remaining specified fields if the block completes normally.
+    # Use `configure` for flow-control presets because switching modes depends
+    # on the existing RTS and DTR settings.
+    def_config_keywords :update_config, Nil, accepts_block: true do |settings|
+      check_config_write!
+      generation = open_generation
+      changes = Config.new(**settings)
+      yield changes
+      apply_edited_config(changes, generation)
+    end
+
+    # Applies non-nil settings to a fresh snapshot. A flow-control preset cannot
+    # be combined with individual handshake settings. Empty updates skip I/O.
+    def_config_keywords :configure, Nil, flow_control: true do |settings|
+      check_config_write!
+      configure_snapshot(settings, flow_control)
+    end
+
+    # Overlay the specified fields on a fresh snapshot and apply it.
+    # Unlike `apply_config`, this reads the device first. An empty configuration
+    # without a *flow_control* preset skips both the read and the write.
+    def configure(settings : Config, *, flow_control : FlowControl? = nil) : Nil
+      check_config_write!
+      configure_snapshot(settings.to_named_tuple, flow_control)
+    end
+
+    private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?) : Nil
+      return if Config.empty_update?(overrides, flow_control)
+      configure_snapshot(overrides, flow_control) { }
+    end
+
+    # Applies only the specified settings without reading a snapshot.
+    # An empty or all-nil update checks the port but performs no native write.
+    def_config_keywords :update_config, Nil do |settings|
+      check_config_write!
+      return if Config.empty_update?(settings)
+      write_config(Config.new(**settings))
+    end
+
+    private def apply_edited_config(settings : Config, generation : UInt64) : Nil
+      check_connection!(generation, "editing configuration")
+      apply_config(settings)
+    end
+
+    private def check_config_write!
+      check_open!
+      if @editing_generation == open_generation
+        raise ConfigurationConflictError.new("Edit the snapshot yielded by configure instead of writing to the port")
+      end
+    end
+
     {% for field, definition in Config::FIELDS %}
       # Applies this setting immediately to the open port.
       def {{ field.id }}=({{ field.id }} : {{ definition[:type] }}) : Nil
-        check_open!
+        check_config_write!
         Config.validate!(:{{ field.id }}, {{ field.id }})
         SerialPort.check! LibSerialPort.set_{{ field.id }}(self, {{ field.id }})
       end
@@ -44,7 +128,7 @@ module SerialPort
 
     # Applies a flow-control preset immediately to the open port.
     def flow_control=(flow_control : FlowControl) : Nil
-      check_open!
+      check_config_write!
       Config.validate!(:flow_control, flow_control)
       SerialPort.check! LibSerialPort.set_flow_control(self, flow_control)
     end
