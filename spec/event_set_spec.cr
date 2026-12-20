@@ -87,12 +87,33 @@ describe SerialPort::EventSet do
     registered, missing = TestPort.new, TestPort.new
     registered.open
     RegistrationSet.open do |set|
+      typeof(set.fetch(missing, :none)).should eq(SerialPort::Event)
       set.fetch(missing, :none).should eq(SerialPort::Event::None)
+      set.fetch(missing, default: :none).should eq(SerialPort::Event::None)
+      typeof(set.fetch(missing, default: :none)).should eq(SerialPort::Event)
       set.add(registered, :rx_ready)
+      set.fetch(registered, default: :none).should eq(SerialPort::Event::RxReady)
       set.fetch(registered, :tx_ready).should eq(SerialPort::Event::RxReady)
       set.fetch(missing, SerialPort::Event::Error).should eq(SerialPort::Event::Error)
       set.close
       set.fetch(registered, :tx_ready).should eq(SerialPort::Event::TxReady)
+      set.fetch(registered, default: :none).should eq(SerialPort::Event::None)
+    end
+    registered.close
+  end
+
+  it "fetches with an optional event default" do
+    registered, missing = TestPort.new, TestPort.new
+    registered.open
+    [nil, SerialPort::Event::Error].each do |default|
+      RegistrationSet.open do |set|
+        set.add(registered, :rx_ready)
+        typeof(set.fetch(missing, default)).should eq(SerialPort::Event?)
+        set.fetch(registered, default).should eq(SerialPort::Event::RxReady)
+        set.fetch(missing, default).should eq(default)
+        set.close
+        set.fetch(registered, default).should eq(default)
+      end
     end
     registered.close
   end
@@ -105,10 +126,13 @@ describe SerialPort::EventSet do
       set.fetch(registered, nil).should eq(SerialPort::Event::RxReady)
       set.fetch(missing, nil).should be_nil
       set.fetch(missing, :none).should eq(SerialPort::Event::None)
+      typeof(set.fetch(missing, fallback: :none)).should eq(SerialPort::Event | Symbol)
       set.fetch(missing, fallback: :none).should eq(:none)
+      set.fetch(registered, fallback: :none).should eq(SerialPort::Event::RxReady)
       set.fetch(registered, fallback: false).should eq(SerialPort::Event::RxReady)
       set.fetch(missing, fallback: false).should be_false
       set.close
+      set.fetch(registered, fallback: :none).should eq(:none)
       fallback = ["missing"]
       set.fetch(registered, fallback: fallback).as(Array(String)).should be(fallback)
     end
@@ -128,18 +152,31 @@ describe SerialPort::EventSet do
 
   it "rejects a stale set instead of returning the eager default or a match" do
     [true, false].each do |matching|
-      first, stale, missing = TestPort.new, TestPort.new, TestPort.new
-      first.open
-      stale.open
-      RegistrationSet.open do |set|
-        set.add(first, :rx_ready).add(stale, :tx_ready)
-        stale.close
-        expect_raises(SerialPort::ClosedError) do
-          set.fetch(matching ? first : missing, :none)
+      [:positional, :named, :fallback, :optional_nil, :optional_mask].each do |kind|
+        first, stale, missing = TestPort.new, TestPort.new, TestPort.new
+        first.open
+        stale.open
+        RegistrationSet.open do |set|
+          set.add(first, :rx_ready).add(stale, :tx_ready)
+          stale.close
+          requested = matching ? first : missing
+          default = kind == :optional_mask ? SerialPort::Event::Error : nil
+          expect_raises(SerialPort::ClosedError) do
+            case kind
+            when :positional
+              set.fetch(requested, :none)
+            when :named
+              set.fetch(requested, default: :none)
+            when :fallback
+              set.fetch(requested, fallback: :none)
+            else
+              set.fetch(requested, default)
+            end
+          end
+          set.closed?.should be_true
         end
-        set.closed?.should be_true
+        first.close
       end
-      first.close
     end
   end
 
