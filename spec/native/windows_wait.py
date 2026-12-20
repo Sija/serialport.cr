@@ -48,7 +48,7 @@ struct sp_port {
     OVERLAPPED wait_ovl, write_ovl;
     int writing;
     DWORD events, deferred_read_error;
-    int wait_running, last_wait_thread_exited;
+    int wait_running;
 };
 
 static struct sp_port port;
@@ -195,9 +195,19 @@ int main(void) {
     reset(1, 1);
     completion_error = ERROR_OPERATION_ABORTED;
     CHECK(restart_wait_if_needed(&port) == SP_OK);
-    CHECK(port.last_wait_thread_exited && port.wait_running && rearms == 1);
+    CHECK(port.wait_running && rearms == 1);
     CHECK(restart_wait_if_needed(&port) == SP_OK);
-    CHECK(!port.last_wait_thread_exited && rearms == 1);
+    CHECK(queries == 1 && harvested == 1 && rearms == 1 && port.wait_running);
+
+    /* A replacement wait may itself complete synchronously. An empty
+       read must rearm that wakeup without harvesting the abort twice. */
+    reset(1, 1);
+    completion_error = ERROR_OPERATION_ABORTED;
+    immediate = 1;
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
+    CHECK(!port.wait_running && harvested == 1 && rearms == 1);
+    CHECK(restart_wait_if_needed(&port) == SP_OK);
+    CHECK(port.wait_running && harvested == 1 && rearms == 2);
 
     /* Keep a completed wakeup signaled while unread input remains. */
     reset(1, 1);
@@ -275,9 +285,9 @@ int main(void) {
     reset(1, 1);
     completion_error = ERROR_OPERATION_ABORTED;
     CHECK(sp_input_waiting(&port) == 0);
-    CHECK(queries == 1 && harvested == 1 && rearms == 1 && port.last_wait_thread_exited);
+    CHECK(queries == 1 && harvested == 1 && rearms == 1 && port.wait_running);
     CHECK(sp_input_waiting(&port) == 0);
-    CHECK(queries == 2 && harvested == 1 && rearms == 1 && !port.last_wait_thread_exited);
+    CHECK(queries == 2 && harvested == 1 && rearms == 1 && port.wait_running);
 
     reset(1, 1);
     completion_error = ERROR_ACCESS_DENIED;

@@ -55,7 +55,7 @@ struct sp_port {
     OVERLAPPED read_ovl, write_ovl, wait_ovl;
     BYTE *write_buf;
     DWORD write_buf_size, deferred_read_error;
-    BOOL writing, wait_running, last_wait_thread_exited;
+    BOOL writing, wait_running;
 };
 struct sp_port_config { int baudrate; };
 struct port_data { struct { BOOL fBinary, fDsrSensitivity, fErrorChar, fNull, fAbortOnError; } dcb; };
