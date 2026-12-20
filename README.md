@@ -678,7 +678,9 @@ It measures elapsed time with a monotonic clock. Read `remaining` before
 each operation to get a positive `Time::Span` or raise
 `SerialPort::DeadlineExceededError` before starting I/O. Pass a positive
 `max:` to limit an individual operation without extending the shared budget.
-Here the length field has a 100 ms limit within the one-second exchange:
+Both `remaining` and `remaining?` accept `max: nil` for no additional limit.
+The shared deadline still applies. Here the length field has a 100 ms limit
+within the one-second exchange:
 
 ```crystal
 format = IO::ByteFormat::LittleEndian

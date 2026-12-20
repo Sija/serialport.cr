@@ -19,30 +19,17 @@ module SerialPort
     end
 
     # Returns the positive time left, or raises `DeadlineExceededError` on expiration.
-    def remaining : Time::Span
+    # A positive *max* caps this operation. `nil` uses the full remaining budget.
+    def remaining(max : Time::Span? = nil) : Time::Span
       elapsed = self.elapsed
-      positive_remaining?(elapsed) || raise DeadlineExceededError.new(duration, elapsed)
+      positive_remaining?(elapsed, max) || raise DeadlineExceededError.new(duration, elapsed)
     end
 
-    # Returns the lesser of the remaining budget and a positive per-operation
-    # limit. Like `remaining`, raises `DeadlineExceededError` on expiration.
-    def remaining(max : Time::Span) : Time::Span
-      check_limit!(max)
-      Math.min(remaining, max)
-    end
-
-    # Returns the time left, or nil on expiration.
+    # Returns the time left, optionally capped as in `remaining`, or nil on expiration.
     # For inspection only: use `remaining` when passing a timeout to a serial
     # operation, since a nil timeout means waiting indefinitely.
-    def remaining? : Time::Span?
-      positive_remaining?(elapsed)
-    end
-
-    # Returns the limited time left, or nil on expiration.
-    # For inspection only, like `remaining?` without a limit.
-    def remaining?(max : Time::Span) : Time::Span?
-      check_limit!(max)
-      remaining?.try { |left| Math.min(left, max) }
+    def remaining?(max : Time::Span? = nil) : Time::Span?
+      positive_remaining?(elapsed, max)
     end
 
     # Whether the time budget has expired.
@@ -61,13 +48,11 @@ module SerialPort
       io << '>'
     end
 
-    private def positive_remaining?(elapsed : Time::Span) : Time::Span?
+    private def positive_remaining?(elapsed : Time::Span, max : Time::Span?) : Time::Span?
+      raise ::ArgumentError.new("Deadline limit must be positive") if max && !max.positive?
       left = duration - elapsed
-      left if left.positive?
-    end
-
-    private def check_limit!(max : Time::Span) : Nil
-      raise ::ArgumentError.new("Deadline limit must be positive") unless max.positive?
+      return unless left.positive?
+      max ? Math.min(left, max) : left
     end
   end
 end

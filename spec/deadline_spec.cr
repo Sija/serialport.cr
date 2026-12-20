@@ -63,6 +63,23 @@ describe SerialPort::Deadline do
     deadline.duration.should eq(1.hour)
   end
 
+  it "accepts optional limits without disabling the original deadline" do
+    deadline = SerialPort::Deadline.new(Time::Span::MAX)
+    [nil, 1.millisecond].each do |limit|
+      before = deadline.remaining
+      strict = deadline.remaining(max: limit)
+      optional = deadline.remaining?(max: limit).should_not be_nil
+      if limit
+        strict.should eq(limit)
+        optional.should eq(limit)
+      else
+        strict.should be <= before
+        optional.should be <= strict
+        optional.should be >= deadline.remaining
+      end
+    end
+  end
+
   it "rejects a nonpositive limit" do
     deadline = SerialPort::Deadline.new(1.hour)
     {Time::Span::ZERO, -1.nanosecond, Time::Span::MIN}.each do |max|
@@ -154,6 +171,8 @@ describe SerialPort::Deadline do
       ex
     end
     caught.should be_a(SerialPort::DeadlineExceededError)
+    expect_raises(SerialPort::DeadlineExceededError) { deadline.remaining(max: nil) }
+    deadline.remaining?(max: nil).should be_nil
     expect_raises(SerialPort::DeadlineExceededError) { deadline.remaining(max: 1.second) }
     deadline.remaining?(max: 1.second).should be_nil
     expect_raises(ArgumentError, "Deadline limit must be positive") do
