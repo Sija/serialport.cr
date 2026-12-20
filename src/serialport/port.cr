@@ -35,42 +35,70 @@ module SerialPort
       self.class.port_name(to_unsafe)
     end
 
-    private def optional_string(ptr : UInt8*) : String?
+    private def string_from_pointer?(ptr : UInt8*) : String?
       String.new(ptr) unless ptr.null?
     end
 
-    def description
-      optional_string(LibSerialPort.get_port_description(self))
+    # The device description, if provided by the system.
+    def description : String?
+      string_from_pointer?(LibSerialPort.get_port_description(self))
     end
 
-    def transport
+    # The transport used by the port, independent of its open state.
+    def transport : Transport
       LibSerialPort.get_port_transport(self)
     end
 
-    def usb_bus_address
-      SerialPort.check! LibSerialPort.get_port_usb_bus_address(self, out usb_bus, out usb_address)
-      {usb_bus, usb_address}
+    # USB bus and device address, or `nil` for non-USB ports or missing metadata.
+    def usb_location : NamedTuple(bus: Int32, address: Int32)?
+      usb_bus = uninitialized Int32
+      usb_address = uninitialized Int32
+      return unless usb_metadata_available? { native_usb_location(pointerof(usb_bus), pointerof(usb_address)) }
+      {bus: usb_bus, address: usb_address}
     end
 
-    def usb_vid_pid
-      SerialPort.check! LibSerialPort.get_port_usb_vid_pid(self, out usb_vid, out usb_pid)
-      {usb_vid, usb_pid}
+    private def usb_metadata_available?(& : -> ReturnCode) : Bool
+      return false unless transport.usb?
+      status = yield
+      return false if status.err_supp?
+      SerialPort.check! status
+      true
     end
 
-    def usb_manufacturer
-      optional_string(LibSerialPort.get_port_usb_manufacturer(self))
+    private def native_usb_location(bus : Int32*, address : Int32*) : ReturnCode
+      LibSerialPort.get_port_usb_bus_address(self, bus, address)
     end
 
-    def usb_product
-      optional_string(LibSerialPort.get_port_usb_product(self))
+    # USB vendor and product IDs, or `nil` for non-USB ports or missing metadata.
+    def usb_ids : NamedTuple(vendor_id: Int32, product_id: Int32)?
+      usb_vid = uninitialized Int32
+      usb_pid = uninitialized Int32
+      return unless usb_metadata_available? { native_usb_ids(pointerof(usb_vid), pointerof(usb_pid)) }
+      {vendor_id: usb_vid, product_id: usb_pid}
     end
 
-    def usb_serial
-      optional_string(LibSerialPort.get_port_usb_serial(self))
+    private def native_usb_ids(vendor_id : Int32*, product_id : Int32*) : ReturnCode
+      LibSerialPort.get_port_usb_vid_pid(self, vendor_id, product_id)
     end
 
-    def bluetooth_address
-      optional_string(LibSerialPort.get_port_bluetooth_address(self))
+    # USB manufacturer, if available.
+    def usb_manufacturer : String?
+      string_from_pointer?(LibSerialPort.get_port_usb_manufacturer(self))
+    end
+
+    # USB product name, if available.
+    def usb_product : String?
+      string_from_pointer?(LibSerialPort.get_port_usb_product(self))
+    end
+
+    # USB serial number, if available.
+    def usb_serial_number : String?
+      string_from_pointer?(LibSerialPort.get_port_usb_serial(self))
+    end
+
+    # Bluetooth device address, if available.
+    def bluetooth_address : String?
+      string_from_pointer?(LibSerialPort.get_port_bluetooth_address(self))
     end
 
     # Borrows the open OS handle. Do not close it or use it after the port closes.
