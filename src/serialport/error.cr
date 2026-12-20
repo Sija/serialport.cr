@@ -16,12 +16,18 @@ module SerialPort
       Write
     end
 
+    # Whether the incomplete transfer was a read or a write.
     getter operation : Operation
+
+    # Bytes received or accepted before failure. Acceptance does not imply transmission.
     getter transferred : Int32
+
+    # Original number of bytes requested, even when writing a string.
     getter expected : Int32
-    # Owned prefix in wire order for reads that own their destination.
-    # An empty slice means no bytes arrived.
-    # Nil for writes and reads into caller-provided buffers.
+
+    # An independent copy of the received prefix in wire order for allocating
+    # and typed reads. An empty slice means no bytes arrived. For writes and
+    # reads into caller-provided buffers this is `nil`.
     getter partial : Bytes?
 
     delegate read?, write?, to: @operation
@@ -101,6 +107,7 @@ module SerialPort
   class UnsupportedOperationError < Error; end
 
   class NativeError < Error
+    # The libserialport result code, distinct from an operating system error code.
     getter return_code : ReturnCode
 
     protected def self.from_return_code(rc : ReturnCode) : NativeError
@@ -142,6 +149,7 @@ module SerialPort
   end
 
   class OSError < NativeError
+    # The platform-specific error code captured immediately after the native failure.
     getter os_error_code : Int32
 
     # Capture the OS error immediately after a native failure.
