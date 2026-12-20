@@ -114,4 +114,8 @@ jobs:
           lib /nologo /out:serialport.lib serialport.obj timing.obj windows.obj
 
       - name: Run hardware-independent shard specs
-        run: crystal spec --order random --link-flags="/LIBPATH:.native/libserialport setupapi.lib cfgmgr32.lib advapi32.lib"
+        run: |
+          # Crystal resolves libraries from its build directory, not the checkout.
+          $library = Get-Item .native/libserialport/serialport.lib -ErrorAction Stop
+          $env:CRYSTAL_LIBRARY_PATH = "$($library.DirectoryName);$(crystal env CRYSTAL_LIBRARY_PATH)"
+          crystal spec --order random --link-flags="setupapi.lib cfgmgr32.lib advapi32.lib"
