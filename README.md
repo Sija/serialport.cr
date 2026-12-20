@@ -729,6 +729,12 @@ port.write_bytes(1.0, format)     # 8 bytes
 port.write_bytes(1.0_f32, format) # 4 bytes
 ```
 
+Custom byte formats borrow the byte slice only for the duration of
+`encode` or `decode`. Copy it before retaining it. Typed writes validate
+the timeout and write access before encoding. If the encoder closes or
+replaces the connection, the write raises `SerialPort::ClosedError` without
+sending the encoded bytes.
+
 Allocating reads accept any integer width for byte counts and for
 `read_available(max:)`. Values outside `0..Int32::MAX` raise `ArgumentError`.
 Use a smaller protocol-specific limit before allocating from a wire length.

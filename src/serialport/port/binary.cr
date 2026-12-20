@@ -37,9 +37,15 @@ module SerialPort
       # `TransferTimeoutError`, and a short indefinite write raises
       # `IncompleteTransferError`. Use `drain` to wait for transmission.
       def write_bytes?(value : {{ type }}, format : IO::ByteFormat, timeout : Time::Span? = nil) : Bool
+        # A custom encoder can raise or reenter the port. Validate before
+        # invoking it and never send the result on a replacement connection.
+        Timeout.validate!(timeout)
+        check_writable!
+        generation = open_generation
         raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
         buffer = raw.to_slice
         format.encode(value, buffer)
+        check_connection!(generation, "encoding bytes for writing")
         write_fully?(buffer, timeout)
       end
     {% end %}

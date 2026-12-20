@@ -10,6 +10,11 @@ private class BinaryPort < TestPort
   property read_error : Exception?
   property write_error : Exception?
 
+  def initialize
+    super
+    open
+  end
+
   def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
     timeouts << timeout
     write_requests << {data.bytesize, timeout}
@@ -28,6 +33,33 @@ private class BinaryPort < TestPort
     end
     buffer.copy_from(input)
     input.size
+  end
+end
+
+private class CallbackByteFormat
+  include IO::ByteFormat
+
+  getter calls = 0
+
+  def initialize(&@callback : ->)
+  end
+
+  def encode(int, bytes : Bytes)
+    @calls += 1
+    @callback.call
+    IO::ByteFormat::BigEndian.encode(int, bytes)
+  end
+
+  def encode(int, io : IO)
+    IO::ByteFormat::BigEndian.encode(int, io)
+  end
+
+  def decode(int, io : IO)
+    IO::ByteFormat::BigEndian.decode(int, io)
+  end
+
+  def decode(int, bytes : Bytes)
+    IO::ByteFormat::BigEndian.decode(int, bytes)
   end
 end
 
@@ -302,6 +334,51 @@ describe SerialPort::Port, "#write_bytes" do
 end
 
 describe SerialPort::Port, "#write_bytes?" do
+  it "validates the timeout and writable connection before invoking a custom encoder" do
+    port = BinaryPort.new
+    format = CallbackByteFormat.new { raise "Unexpected encoding" }
+    port.close
+
+    expect_raises(ArgumentError, "Zero timeout") { port.write_bytes?(42_u16, format, Time::Span::ZERO) }
+    expect_raises(ArgumentError, "Negative timeout") { port.write_bytes(42_u16, format, -1.millisecond) }
+    expect_raises(SerialPort::ClosedError) { port.write_bytes?(42_u16, format) }
+    port.open(:read)
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.write_bytes(42_u16, format) }
+    format.calls.should eq(0)
+    port.write_requests.should be_empty
+  end
+
+  it "does not write when the encoder closes or replaces the connection" do
+    [false, true].each do |replace|
+      port = BinaryPort.new
+      format = CallbackByteFormat.new do
+        port.close
+        port.open(:write) if replace
+      end
+
+      expect_raises(SerialPort::ClosedError, "Port connection changed") do
+        port.write_bytes?(42_u16, format, 1.second)
+      end
+      format.calls.should eq(1)
+      port.write_requests.should be_empty
+      port.open?.should eq(replace)
+    end
+  end
+
+  it "propagates encoder errors and delegates a successful encoding once" do
+    port = BinaryPort.new
+    error = Exception.new("Encoding failed")
+    failing = CallbackByteFormat.new { raise error }
+    expect_raises(Exception) { port.write_bytes(42_u16, failing) }.should be(error)
+    port.write_requests.should be_empty
+
+    format = CallbackByteFormat.new { }
+    port.write_bytes?(42_u16, format, 1.second).should be_true
+    format.calls.should eq(1)
+    port.output.should eq(Bytes[0, 42])
+    port.write_requests.should eq([{2, 1.second}])
+  end
+
   it "issues the same single write for either API at every supported width" do
     format = IO::ByteFormat::BigEndian
     timeout = 100.milliseconds
