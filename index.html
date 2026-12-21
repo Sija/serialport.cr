@@ -273,767 +273,570 @@
     <use href="#octicon-link"/>
   </svg>
 </a>serialport.cr <a href="https://github.com/Sija/serialport.cr/actions/workflows/ci.yml"><img src="https://github.com/Sija/serialport.cr/actions/workflows/ci.yml/badge.svg" alt="CI" /></a> <a href="https://github.com/Sija/serialport.cr/releases"><img src="https://img.shields.io/github/release/Sija/serialport.cr.svg" alt="Releases" /></a> <a href="https://github.com/Sija/serialport.cr/blob/master/LICENSE"><img src="https://img.shields.io/github/license/Sija/serialport.cr.svg" alt="License" /></a></h1>
-<p>Crystal bindings for <a href="http://sigrok.org/wiki/Libserialport">libserialport</a>: cross-platform library for accessing serial ports.</p>
+<p>Find serial ports, configure a device, and exchange bytes from Crystal using
+<a href="https://sigrok.org/wiki/Libserialport">libserialport</a>.</p>
+<p><strong>Start here:</strong> <a href="#installation">Install</a> → <a href="#find-your-port">Find your port</a> → <a href="#read-your-first-bytes">Read your first bytes</a></p>
+<p>| I want to… | Go to |
+| --- | --- |
+| Choose a device or check its access mode | <a href="#open-a-port">Open a port</a> |
+| Set the baud rate or temporarily change settings | <a href="#configure-a-port">Configure a port</a> |
+| Send a command or receive a packet | <a href="#read-and-write">Read and write</a> · <a href="#binary-data">Binary data</a> |
+| Limit a sequence of operations or wait on several ports | <a href="#share-a-deadline">Share a deadline</a> · <a href="#wait-for-events">Wait for events</a> |
+| Check control lines or recover from a failure | <a href="#signals-and-breaks">Signals and breaks</a> · <a href="#handle-errors">Handle errors</a> |</p>
+<p><a href="#ownership-and-concurrency">Ownership and concurrency</a> · <a href="#development">Development</a> · <a href="#contributing">Contributing</a></p>
 <h2><a id="installation" class="anchor" href="#installation">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
 </a>Installation</h2>
-<h3><a id="prerequisites" class="anchor" href="#prerequisites">
-  <svg class="octicon-link" aria-hidden="true">
-    <use href="#octicon-link"/>
-  </svg>
-</a>Prerequisites</h3>
-<ul>
-<li>Crystal &gt;= 1.19.0 and &lt; 2.0.0</li>
-<li>libserialport &gt;= 0.1.1</li>
-</ul>
-<p>Both 0.1.1 and <a href="https://github.com/sigrokproject/libserialport/blob/bc8f88ef3399b76da7992a99badebada419d0e19/NEWS#L1-L38">0.1.2</a>
-are supported. <code>SerialPort.lib_version</code> returns the native library's own
-version string. The 0.1.2 release header still reports <code>0.1.1</code>, so don't
-use this string to select behavior.</p>
-<p>To install the latest libserialport, you can use <code>homebrew</code> or <code>apt-get</code>, depending on the platform:</p>
-<h4><a id="mac-os" class="anchor" href="#mac-os">
-  <svg class="octicon-link" aria-hidden="true">
-    <use href="#octicon-link"/>
-  </svg>
-</a>macOS</h4>
-<pre><code class="language-crystal">$ brew install libserialport</code></pre>
-<h4><a id="debianubuntu" class="anchor" href="#debianubuntu">
-  <svg class="octicon-link" aria-hidden="true">
-    <use href="#octicon-link"/>
-  </svg>
-</a>Debian/Ubuntu</h4>
-<pre><code class="language-crystal">$ apt-get install libserialport-dev</code></pre>
-<h3><a id="shard" class="anchor" href="#shard">
-  <svg class="octicon-link" aria-hidden="true">
-    <use href="#octicon-link"/>
-  </svg>
-</a>Shard</h3>
-<p>Add this to your application's <code>shard.yml</code>:</p>
+<p>Use Crystal 1.19.0 or later in the 1.x series. The <a href="shard.yml">shard manifest</a>
+requires libserialport <code>~&gt; 0.1.1</code>.</p>
+<blockquote>
+<p>[!IMPORTANT]
+This README describes the development version. The dependency below
+does not pin this revision. If your installed shard lacks <code>read_settings</code>,
+use <code>port.read_config.to_named_tuple</code>. If the result APIs are unavailable,
+use <code>port.wait</code> followed by a nonblocking read. Unlike <code>wait_result</code>,
+<code>wait</code> does not distinguish an event from a timeout.</p>
+</blockquote>
+<p><strong>1. Install the native library</strong> for your system.</p>
+<p>| System | Command |
+| --- | --- |
+| macOS | <code>brew install libserialport</code> |
+| Debian or Ubuntu | <code>sudo apt-get install libserialport-dev</code> |</p>
+<p><strong>2. Add the shard</strong> to your application's <code>shard.yml</code>:</p>
 <pre><code class="language-yaml">dependencies:
   serialport:
     github: Sija/serialport.cr</code></pre>
-<h2><a id="usage" class="anchor" href="#usage">
+<p><strong>3. Install the dependencies</strong> from your project directory:</p>
+<pre><code class="language-sh">shards install</code></pre>
+<blockquote>
+<p>[!NOTE]
+<code><a href="SerialPort.html#VERSION">SerialPort::VERSION</a></code> identifies the shard. <code>SerialPort.lib_version</code> reports
+the native library's version string. Both libserialport 0.1.1 and 0.1.2
+can report <code>0.1.1</code>, so don't use that string to detect features.</p>
+</blockquote>
+<blockquote>
+<p>[!WARNING]
+On POSIX, unpatched libserialport 0.1.2 leaks a file descriptor when
+<code>flock</code> fails to acquire an exclusive lock during open. The shard never
+takes ownership of that descriptor, so it cannot safely close it.
+Avoid retrying in a loop: each failed lock attempt leaks another descriptor.</p>
+</blockquote>
+<h2><a id="find-your-port" class="anchor" href="#find-your-port">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Usage</h2>
+</a>Find your port</h2>
+<p>Save this as <code>ports.cr</code>. It lists device names without opening any ports.</p>
 <pre><code class="language-crystal"><span class="k">require</span> <span class="s">&quot;serialport&quot;</span>
 
-<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.each_name { <span class="o">|</span>name<span class="o">|</span> puts name }
+<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.each_name <span class="k">do</span> <span class="o">|</span>name<span class="o">|</span>
+  puts name
+<span class="k">end</span></code></pre>
+<pre><code class="language-sh">crystal run ports.cr</code></pre>
+<p>Use the name of <strong>your device</strong> in the next example. If the list is empty,
+no ports were found during this scan.</p>
+<h2><a id="read-your-first-bytes" class="anchor" href="#read-your-first-bytes">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Read your first bytes</h2>
+<p>Save this as <code>read.cr</code>. Replace <code>/dev/ttyUSB0</code> and the serial settings with
+the values your device uses. This example listens for input; it sends no command.</p>
+<pre><code class="language-crystal"><span class="k">require</span> <span class="s">&quot;serialport&quot;</span>
 
-<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(<span class="s">&quot;/dev/ttyUSB0&quot;</span>, <span class="n">:read_write</span>) <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
-  port.configure(baud_rate: <span class="n">115200</span>, data_bits: <span class="n">8</span>, parity: <span class="n">:none</span>,
-    stop_bits: <span class="n">1</span>, flow_control: <span class="n">:none</span>)
-
-  buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
-  port.read_some(buffer, timeout: <span class="n">500</span>.milliseconds) <span class="k">do</span> <span class="o">|</span>bytes<span class="o">|</span>
-    <span class="t">STDOUT</span>.write(bytes)
+<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(<span class="s">&quot;/dev/ttyUSB0&quot;</span>) <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
+  port.configure(
+    baud_rate: <span class="n">115200</span>,
+    data_bits: <span class="n">8</span>,
+    parity: <span class="n">:none</span>,
+    stop_bits: <span class="n">1</span>,
+    flow_control: <span class="n">:none</span>,
+  )
+  bytes <span class="o">=</span> port.read_some(<span class="n">1024</span>, timeout: <span class="n">500</span>.milliseconds)
+  <span class="k">if</span> bytes.empty?
+    puts <span class="s">&quot;No data received within 500 ms&quot;</span>
+  <span class="k">else</span>
+    puts bytes.hexstring
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
-<h3><a id="choosing-an-operation" class="anchor" href="#choosing-an-operation">
+<pre><code class="language-sh">crystal run read.cr</code></pre>
+<p><code>read_some</code> waits for <strong>at least one byte</strong>, not all 1,024. The example
+prints the bytes in hexadecimal. The block closes the port even if an error occurs.</p>
+<blockquote>
+<p>[!TIP]
+Later examples use <code>port</code> for an open connection. Put those snippets
+inside the block above, replacing the read. Run examples that open
+their own device separately. Keep <code>require &quot;serialport&quot;</code> at the top.</p>
+</blockquote>
+<h2><a id="open-a-port" class="anchor" href="#open-a-port">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Choosing an operation</h3>
-<p>| Intent | API |
+</a>Open a port</h2>
+<p>Pass a device name as a <code>String</code> or <code>Path</code>. Choose the mode when you open it:</p>
+<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(<span class="t">Path</span>[<span class="s">&quot;/dev&quot;</span>, <span class="s">&quot;ttyUSB0&quot;</span>], <span class="n">:read</span>) <span class="k">do</span> <span class="o">|</span>device<span class="o">|</span>
+  puts device.name
+  puts device.readable?
+<span class="k">end</span></code></pre>
+<p>| Mode | Allowed transfers and waits |
 | --- | --- |
-| Iterate names or get an array | <code>Port.each_name</code>, <code>Port.names</code> |
-| Discover ports with metadata | <code>Port.each</code>, <code>Port.find</code> |
-| Open for the duration of a block | <code>Port.open { ... }</code> |
-| Read or edit a snapshot | <code>read_config</code>, <code>configure</code> |
-| Temporarily change settings | <code>with_config { ... }</code> |
-| Apply independent changes or reusable settings | <code>update_config</code>, <code>apply_config</code> |
-| Verify requested settings | <code>Config#matches?</code> |
-| Read immediately into a buffer or collect queued input | <code>read_nonblock</code>, <code>read_available</code> |
-| Wait for any input or collect up to a requested size | <code>read_some</code>, <code>read_up_to</code> |
-| Exchange a single byte | <code>read_byte</code>, <code>read_byte?</code>, <code>write_byte</code>, <code>write_byte?</code> |
-| Try a single byte immediately | <code>read_byte_nonblock</code>, <code>write_byte_nonblock</code> |
-| Exchange fixed-width numbers with explicit byte order | <code>read_bytes</code>, <code>read_bytes?</code>, <code>write_bytes</code>, <code>write_bytes?</code> |
-| Require an exact transfer | <code>read_fully</code>, <code>write_fully</code> |
-| Allow an exact transfer to time out without progress | <code>read_fully?</code>, <code>write_fully?</code> |
-| Accept a partial write | <code>write_up_to</code>, <code>write_nonblock</code> |
-| Wait for transmission or discard queued bytes | <code>drain</code>, <code>discard</code> |
-| Wait on one port or several | <code>Port#wait</code>, <code>EventSet</code> |</p>
-<h3><a id="opening-and-discovering-ports" class="anchor" href="#opening-and-discovering-ports">
+| <code>:read</code> | Read bytes, inspect or discard input, wait for RX |
+| <code>:write</code> | Write bytes, inspect or discard output, drain, wait for TX |
+| <code>:read_write</code> (default) | Both directions, including combined waits |</p>
+<blockquote>
+<p>[!IMPORTANT]
+<code>readable?</code> and <code>writable?</code> tell you <strong>which operations are allowed</strong>, not
+whether data or space is available. An incompatible nonempty transfer raises
+<code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code>. For readiness, <a href="#wait-for-events">wait for events</a>.</p>
+</blockquote>
+<details>
+<summary>Choose a device by USB metadata</summary>
+<p><code>SerialPort::Port.each</code> yields independent, closed ports. Use <code>SerialPort::Port.find</code>
+to select one by transport or metadata before opening it. Missing metadata is <code>nil</code>.</p>
+<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.each <span class="k">do</span> <span class="o">|</span>device<span class="o">|</span>
+  <span class="k">next</span> <span class="k">unless</span> device.transport.usb?
+  puts <span class="s">&quot;</span><span class="i">#{</span>device.name<span class="i">}</span><span class="s">: </span><span class="i">#{</span>device.usb_ids<span class="i">}</span><span class="s"> (serial: </span><span class="i">#{</span>device.usb_serial_number<span class="i">}</span><span class="s">)&quot;</span>
+<span class="k">end</span></code></pre>
+<ul>
+<li><code>usb_ids</code> contains <code>vendor_id</code> and <code>product_id</code>; <code>usb_location</code> contains <code>bus</code> and <code>address</code>.</li>
+<li>For other transports, check <code>transport.bluetooth?</code> or <code>transport.native?</code>.
+Use <code>bluetooth_address</code> for the Bluetooth address.</li>
+<li>Each enumeration gets a fresh list. Use <code>SerialPort::Port.names</code> for an array of names
+or <code>SerialPort::Port.to_a</code> for a snapshot of ports. Devices can disappear before you open them.</li>
+</ul>
+</details>
+<details>
+<summary>Manage the connection yourself</summary>
+<p><code>SerialPort::Port.new</code> looks up the device without opening it. Lookup can fail before
+<code>open</code>, and the reported name may differ from the path you supplied.</p>
+<pre><code class="language-crystal">device <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.new(<span class="s">&quot;/dev/ttyUSB0&quot;</span>)
+device.open(<span class="n">:read</span>)
+<span class="k">begin</span>
+  puts device.mode
+<span class="k">ensure</span>
+  device.close
+<span class="k">end</span></code></pre>
+<ul>
+<li>Without a block, <code>SerialPort::Port.open</code> returns an open port. You own the close.</li>
+<li>Calling <code>device.open(mode)</code> on an open device returns <code>false</code> and keeps the
+original mode. Close and reopen it to change modes.</li>
+<li>The block form rejects an already-open port. If you close and reopen it
+inside the block, you must close the replacement connection yourself.</li>
+<li>After closing, <code>mode</code> is <code>nil</code>. Check <code>reopenable?</code> before reusing a port.
+A failed close makes <code>retired?</code> true. Create a new port instead of retrying
+the close. See <a href="#handle-errors">cleanup errors</a>.</li>
+</ul>
+</details>
+<h2><a id="configure-a-port" class="anchor" href="#configure-a-port">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Opening and discovering ports</h3>
-<p><code>Port.new</code> and both forms of <code>Port.open</code> accept a device name as a <code>String</code>
-or a <code>Path</code>. A path is passed to the native library as written, without
-normalization by the wrapper. On POSIX, libserialport 0.1.2 resolves symlinks
-when <code>realpath</code> is available. The port's <code>name</code> is a <code>String</code> and may differ
-from the supplied path. A missing path can fail at lookup, before opening.</p>
-<pre><code class="language-crystal">device <span class="o">=</span> <span class="t">Path</span>[<span class="s">&quot;/dev&quot;</span>, <span class="s">&quot;ttyUSB0&quot;</span>]
-<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(device, <span class="n">:read</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
-  puts connection.name
-<span class="k">end</span></code></pre>
-<p><code>Port.open</code> closes the port when the block exits, even on an exception.
-Without a block, it returns an open port that you must close. <code>Port.new</code>
-returns a closed port. Use <code>port.open?</code> to check its state. <code>port.mode</code> reports
-the current access mode, not readiness, and is <code>nil</code> when closed.</p>
-<p>With libserialport 0.1.2, POSIX opens request exclusive access where
-supported. Reuse an open connection rather than opening the same device
-twice. On unpatched 0.1.2, failed lock attempts can leak descriptors.
-For applications that retry opens, apply the <a href="patches/0.1.2-failed-open.patch">failed-open patch</a>
-with <code>git apply</code> in the 0.1.2 source tree before building the library.
-The wrapper cannot safely close an unowned handle after a failed open.</p>
-<p>When the OS reports a baud rate of zero at open, 0.1.2 substitutes 9600.
-Set the baud rate explicitly if your protocol requires a particular speed.</p>
-<p><code>port.readable?</code> and <code>port.writable?</code> report the access mode requested
-when opening the port. Both return <code>false</code> when closed. They do not check
-whether the device is still connected, whether data or output space is
-available, or whether the OS will accept the next operation.</p>
-<p>Nonempty reads, input queue operations and RX waits require read access.
-Nonempty writes, output queue operations (including <code>drain</code>) and TX waits
-require write access. This also applies to <code>EventSet#add</code>. Selecting both
-directions requires <code>:read_write</code>; either mode permits an error-only wait.
-An incompatible operation raises <code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code> before I/O.</p>
-<p>For example, check the mode before attempting an immediate read. Even on
-a readable port, the block runs only if bytes were received:</p>
-<pre><code class="language-crystal"><span class="k">if</span> port.readable?
-  buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
-  port.read_nonblock(buffer) { <span class="o">|</span>bytes<span class="o">|</span> <span class="t">STDOUT</span>.write(bytes) }
-<span class="k">end</span></code></pre>
-<p><code>Port.each_name</code>, <code>Port.names</code>, <code>Port.size</code> and <code>Port.empty?</code> avoid copying
-native port descriptors. So do <code>Port.any?</code>, <code>Port.none?</code> and <code>Port.one?</code> without
-a block or pattern. Each call obtains a fresh list. If you need both
-names and a count, use <code>names = SerialPort::Port.names</code> and <code>names.size</code>.</p>
-<p>For an iterator, use <code>SerialPort::Port.names.each</code>. The array is built up
-front and the native list is released before iteration starts. Use
-<code>Port.each_name</code> with a block to stop early without building an array.</p>
-<p>Devices can appear or disappear between calls. Use <code>SerialPort::Port.first?</code>
-to select a port in one enumeration rather than checking <code>empty?</code> and then
-calling <code>first</code>. For several queries, keep one snapshot:</p>
-<pre><code class="language-crystal">ports <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.to_a
-puts ports.size
-ports.each { <span class="o">|</span>device<span class="o">|</span> puts device.name }</code></pre>
-<p><code>Port.each</code> yields independent, closed descriptors. A snapshot does not keep
-a device connected, so opening it can still fail. To stop at the first USB
-port and open it for the duration of a block:</p>
-<pre><code class="language-crystal"><span class="k">if</span> device <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.find(<span class="o">&amp;</span>.transport.usb?)
-  device.open <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
-    puts port.read_config.baud_rate
-  <span class="k">end</span>
-<span class="k">end</span></code></pre>
-<p>Without a block, <code>port.open(mode)</code> returns <code>false</code> if already open, even when
-the requested mode differs. It never changes the current mode. Close and
-reopen the port to switch modes.</p>
-<p>A scoped open rejects an already-open port and closes only the connection
-it opened. If you close and reopen the device inside the block, you own the
-replacement connection.</p>
-<p>Missing descriptions, USB metadata and Bluetooth addresses return <code>nil</code>.
-Use <code>port.usb_ids</code> for <code>vendor_id</code> and <code>product_id</code>, <code>port.usb_location</code> for
-<code>bus</code> and <code>address</code>, and <code>port.usb_serial_number</code> for the serial number.</p>
-<h3><a id="configuration" class="anchor" href="#configuration">
+</a>Configure a port</h2>
+<p>| Task | Use | What happens |
+| --- | --- | --- |
+| Inspect settings | <code>read_settings</code> or <code>read_config</code> | Read values or an editable snapshot. |
+| Change specific fields | <code>update_config</code> | Write only those fields, without a snapshot read. |
+| Edit current settings | <code>configure</code> | Read a snapshot, apply overrides, then write the result. |
+| Change settings temporarily | <code>with_config</code> | Save the current settings and try to restore them on exit. |
+| Reuse settings | <code>apply_config</code> | Write the specified fields of a <code>Config</code> without a snapshot read. |</p>
+<blockquote>
+<p>[!NOTE]
+Use 5–8 data bits and 1 or 2 stop bits. The shard rejects invalid counts
+and enum values with <code>ArgumentError</code>. Your device may impose further limits.</p>
+</blockquote>
+<h3><a id="check-the-current-settings" class="anchor" href="#check-the-current-settings">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Configuration</h3>
-<p>| Intent | API |
-| --- | --- |
-| Inspect current device settings as values | <code>port.read_settings</code> |
-| Get an editable device snapshot | <code>port.read_config</code> |
-| Apply a reusable configuration | <code>port.apply_config(settings)</code> |
-| Change independent settings without reading a snapshot | <code>port.update_config</code> |
-| Edit a fresh device snapshot and apply it | <code>port.configure</code> |
-| Change settings temporarily | <code>port.with_config</code> |
-| Derive a copy, optionally clearing fields with <code>nil</code> | <code>config.with</code> |
-| Combine configurations, ignoring unspecified fields | <code>config.merge</code> |</p>
-<p>Use <code>data_bits</code> from 5 through 8 and <code>stop_bits</code> of 1 or 2. Other counts
-raise <code>ArgumentError</code> before reaching the driver. A device may impose
-further restrictions on combinations of settings.</p>
-<p><code>port.read_settings</code> returns the same named tuple as
-<code>port.read_config.to_named_tuple</code>, but extracts each field once and releases
-the native snapshot immediately. For example, <code>port.read_settings[:baud_rate]</code>
-returns the current speed if known. Use <code><a href="SerialPort/Port/Config/Settings.html">SerialPort::Port::Config::Settings</a></code>
-to type a stored snapshot or a method parameter.</p>
-<p>Both operations preserve unspecified fields as <code>nil</code>. If a device reports
-a value the shard cannot represent, both raise <code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code>
-with the field name rather than returning a snapshot that cannot be copied.
-This also applies to <code>configure</code> and <code>with_config</code> when they read a snapshot.</p>
-<p>Passing a reusable <code>Config</code> as <code>settings</code> never modifies it. The block forms
-differ in what they yield and whether they restore the previous settings.</p>
-<p>If you subclass <code>Port::Config</code>, keep getters consistent with the native
-settings. <code>apply_config</code> submits the native configuration directly, while
-<code>configure</code> and <code>with_config</code> read the override values through getters.
-Set defaults in the constructor or use <code>with</code> or <code>merge</code> instead of
-returning computed defaults from getters.</p>
-<p>| Operation | Snapshot reads | Writes | Block receives | On scope exit |
-| --- | ---: | --- | --- | --- |
-| <code>read_config</code>, <code>read_settings</code> | 1 | None | — | — |
-| <code>port.baud_rate = 9600</code> | 0 | One immediate setting | — | — |
-| <code>apply_config(settings)</code> | 0 | Specified fields | — | — |
-| <code>update_config</code> | 0 | Specified fields | Partial config, if given a block | — |
-| <code>configure(settings)</code> | 1 if settings or a preset are supplied | Updated snapshot | — | — |
-| <code>configure(settings) { ... }</code> | 1 | Edited snapshot | Fresh snapshot | — |
-| <code>with_config(settings) { ... }</code> | 1 | Temporary snapshot if overrides were supplied | Open port | Restore known settings when possible |</p>
-<p>Counts refer to calls made by the wrapper, excluding code in your block.
-The native library may read the device even for a partial write. Each
-nonempty configuration takes one write; restoration is a separate write.
-Empty configurations skip the write. Without a block, <code>configure</code> skips the
-read as well if there are no settings or preset to apply. A <code>flow_control:</code>
-preset alone counts as an update, even with an empty configuration.</p>
-<p>Use <code>configure</code> to edit a fresh snapshot with keywords, a block, or both.
-Non-nil keywords are applied to the snapshot before the block runs. The
-block can override them. Do not combine a <code>flow_control</code> preset with
-individual <code>rts</code>, <code>cts</code>, <code>dtr</code>, <code>dsr</code> or <code>xon_xoff</code> settings, whether supplied
-as keywords or in a reusable configuration. To set a line after switching
-presets, assign it in the block:</p>
-<pre><code class="language-crystal">port.configure(baud_rate: <span class="n">115200</span>, flow_control: <span class="n">:none</span>) <span class="k">do</span> <span class="o">|</span>settings<span class="o">|</span>
+</a>Check the current settings</h3>
+<pre><code class="language-crystal">values <span class="o">=</span> port.read_settings
+
+puts <span class="s">&quot;Baud rate: </span><span class="i">#{</span>values[<span class="n">:baud_rate</span>] <span class="o">||</span> <span class="s">&quot;unspecified&quot;</span><span class="i">}</span><span class="s">&quot;</span>
+puts <span class="s">&quot;Parity: </span><span class="i">#{</span>values[<span class="n">:parity</span>] <span class="o">||</span> <span class="s">&quot;unspecified&quot;</span><span class="i">}</span><span class="s">&quot;</span></code></pre>
+<p><code>read_settings</code> returns an independent named tuple of type
+<code><a href="SerialPort/Port/Config/Settings.html">SerialPort::Port::Config::Settings</a></code>, with <code>nil</code> for unspecified fields.
+It releases its native snapshot before returning.</p>
+<blockquote>
+<p>[!TIP]
+Use <code>snapshot = port.read_config</code> for an editable snapshot. Changes stay
+local until you write them with <code>port.apply_config(snapshot)</code>.</p>
+</blockquote>
+<details>
+<summary>Inspect, compare and reuse snapshots</summary>
+<pre><code class="language-crystal">snapshot <span class="o">=</span> port.read_config
+
+<span class="k">unless</span> snapshot.matches?(baud_rate: <span class="n">115200</span>, parity: <span class="n">:none</span>)
+  raise <span class="s">&quot;Unexpected serial port configuration&quot;</span>
+<span class="k">end</span></code></pre>
+<ul>
+<li><code>matches?</code> checks only specified expectations (keywords or another configuration).</li>
+<li><code>same_settings?(other)</code> compares all fields, including unspecified values.</li>
+<li><code>snapshot.to_named_tuple</code> returns values that can be passed to <code>port.update_config(**values)</code>.</li>
+<li>Use <code>snapshot.to_h.compact</code> to get a hash containing only specified settings.</li>
+</ul>
+<p>Both read methods reject unsupported device settings with
+<code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code>. This also applies when <code>configure</code>
+or <code>with_config</code> reads a snapshot. Applying an older snapshot can overwrite
+changes made since it was read.</p>
+</details>
+<h3><a id="change-settings" class="anchor" href="#change-settings">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Change settings</h3>
+<p>To change just the baud rate, write that field directly:</p>
+<pre><code class="language-crystal">port.update_config(baud_rate: <span class="n">115200</span>)</code></pre>
+<p>To select a flow-control preset and adjust it before writing, edit the
+snapshot that <code>configure</code> yields:</p>
+<pre><code class="language-crystal">port.configure(flow_control: <span class="n">:none</span>) <span class="k">do</span> <span class="o">|</span>settings<span class="o">|</span>
   settings.rts <span class="o">=</span> <span class="n">:on</span>
 <span class="k">end</span></code></pre>
-<p>The snapshot is applied once if the block completes normally.</p>
-<p>Use <code>port.configure(settings)</code> to overlay a reusable configuration on a fresh
-device snapshot. The block edits that snapshot, not <code>settings</code>. If you only
-want to write the specified fields without a snapshot, use
-<code>port.apply_config(settings)</code> instead.</p>
-<pre><code class="language-crystal">settings <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(baud_rate: <span class="n">19200</span>, parity: <span class="n">:even</span>)
-port.configure(settings, flow_control: <span class="n">:none</span>) <span class="k">do</span> <span class="o">|</span>snapshot<span class="o">|</span>
-  snapshot.stop_bits <span class="o">=</span> <span class="n">2</span>
+<blockquote>
+<p>[!WARNING]
+Inside <code>configure</code>, change settings on the yielded snapshot. A separate
+<strong>configuration write</strong> on the same connection raises
+<code><a href="SerialPort/ConfigurationConflictError.html">SerialPort::ConfigurationConflictError</a></code>. This guard does not block data transfers.</p>
+</blockquote>
+<blockquote>
+<p>[!WARNING]
+On POSIX, stock libserialport 0.1.1 and 0.1.2 can report success without
+changing RTS/CTS hardware flow control. After requesting a change, read
+both settings back from the port rather than checking the snapshot you edited.</p>
+</blockquote>
+<p>The <code>:rts_cts</code> preset enables RTS/CTS and <strong>disables XON/XOFF</strong> software
+flow control. If you need both, set <code>xon_xoff</code> inside the same <code>configure</code>
+block, not as a keyword alongside <code>flow_control</code>. For example, to request
+XON/XOFF in both directions:</p>
+<pre><code class="language-crystal">port.configure(flow_control: <span class="n">:rts_cts</span>) <span class="k">do</span> <span class="o">|</span>settings<span class="o">|</span>
+  settings.xon_xoff <span class="o">=</span> <span class="n">:in_out</span>
+<span class="k">end</span>
+
+<span class="k">unless</span> port.read_config.matches?(rts: <span class="n">:flow_control</span>, cts: <span class="n">:flow_control</span>, xon_xoff: <span class="n">:in_out</span>)
+  raise <span class="s">&quot;Could not confirm both RTS/CTS and XON/XOFF flow control&quot;</span>
 <span class="k">end</span></code></pre>
-<p>Each <code>port.read_config</code> call reads a fresh <code><a href="SerialPort/Port/Config.html">SerialPort::Port::Config</a></code> snapshot.
-Reuse it to inspect several settings. Applying a snapshot with
-<code>port.apply_config(snapshot)</code> can overwrite changes made since it was read.</p>
-<p>Crystal auto-casts symbol literals such as <code>config.parity = :even</code>. For a
-runtime symbol, use <code>config.parity = SerialPort::Parity.parse(value.to_s)</code>.</p>
-<p>Inside <code>configure</code>, edit the yielded snapshot. Direct port setters, <code>apply_config</code>,
-and nested <code>configure</code>, <code>with_config</code> or <code>update_config</code> calls on that connection raise
-<code><a href="SerialPort/ConfigurationConflictError.html">SerialPort::ConfigurationConflictError</a></code> before writing. Otherwise the
-outer snapshot could silently overwrite the intervening change. This guard
-only applies to the original connection. A replacement connection can be
-configured independently. Independent partial updates may
-nest, and the last update wins for fields assigned by both updates.</p>
-<p>For independent settings, <code>update_config</code> starts with just the supplied
-keywords, not a device snapshot. Edit the partial configuration in the
-block before the single write:</p>
-<pre><code class="language-crystal">port.update_config(baud_rate: <span class="n">115200</span>, data_bits: <span class="n">8</span>, parity: <span class="n">:none</span>) <span class="k">do</span> <span class="o">|</span>changes<span class="o">|</span>
-  changes.stop_bits <span class="o">=</span> <span class="n">1</span>
+<details>
+<summary>How editing blocks and flow control work</summary>
+<ul>
+<li><code>configure</code> starts with the current device settings plus your overrides.
+It accepts <code>flow_control</code> presets.</li>
+<li><code>update_config</code> starts with only the fields you supply. It accepts individual
+handshake settings, not presets. Nested configuration updates are allowed
+and take effect independently of the outer edit.</li>
+</ul>
+<p>Both methods apply the yielded changes only when the block finishes normally.
+If the connection changed, applying the edit raises <code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code>.
+An empty <code>update_config</code> skips the write. With no overrides, preset or block,
+<code>configure</code> skips both the read and the write.</p>
+<p>For an immediate single-setting change, use a setter such as
+<code>port.baud_rate = 9600</code> outside a <code>configure</code> block.</p>
+<p>Do not combine a flow-control preset with individual <code>rts</code>, <code>cts</code>, <code>dtr</code>,
+<code>dsr</code> or <code>xon_xoff</code> overrides in <code>configure</code> or <code>with_config</code>. Set
+individual lines inside the <code>configure</code> block after selecting the preset.
+Switching away from hardware handshaking depends on the existing RTS and DTR
+settings; a partial configuration may leave those lines unchanged. Inspect the
+five individual handshake fields to see the active settings.</p>
+<p>A native failure can leave some settings applied. Read a fresh snapshot
+before deciding how to recover.</p>
+</details>
+<h3><a id="make-a-temporary-change" class="anchor" href="#make-a-temporary-change">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Make a temporary change</h3>
+<pre><code class="language-crystal">reply <span class="o">=</span> port.with_config(baud_rate: <span class="n">9600</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
+  connection.read_byte(timeout: <span class="n">1</span>.second)
 <span class="k">end</span></code></pre>
-<p>Assigning <code>nil</code> to a field removes it from the update. If the block clears
-all fields, nothing is written.</p>
-<p>To reuse settings across devices, start with defaults, override them for one
-connection, then read back the settings you asked the device to apply:</p>
+<p><code>with_config</code> accepts the same overrides as <code>configure</code>, yields the open
+port and returns the block result. Nested scopes restore the enclosing
+settings. Without overrides, it skips the initial write but still attempts
+to restore known settings on exit.</p>
+<blockquote>
+<p>[!IMPORTANT]
+Restoration is best effort, not a transaction. It runs even after a
+partially failed initial write, but cannot restore unspecified settings or
+a replacement connection. Serialize access throughout the scope.
+Restoration failures propagate when the operation itself succeeded.</p>
+</blockquote>
+<details>
+<summary>Reuse settings across devices, copy configurations and resolve conflicts</summary>
 <pre><code class="language-crystal">defaults <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(
   baud_rate: <span class="n">9600</span>, data_bits: <span class="n">8</span>, parity: <span class="n">:none</span>, stop_bits: <span class="n">1</span>,
 )
-settings <span class="o">=</span> defaults.<span class="k">with</span>(baud_rate: <span class="n">115200</span>)
-port.apply_config(settings)
-
-<span class="k">unless</span> port.read_config.matches?(settings)
-  raise <span class="s">&quot;Unexpected serial port configuration&quot;</span>
-<span class="k">end</span></code></pre>
-<p><code>defaults</code> still has its original baud rate.
-Unspecified fields in <code>settings</code> are ignored, but an unspecified value in the
-device snapshot does not match a requested value. For a one-off check,
-<code>port.read_config.matches?(baud_rate: 115200, parity: :none)</code> skips creating
-a second configuration. Omitted or <code>nil</code> expectations are ignored.</p>
-<p>To compare two snapshots exactly, use <code>current.same_settings?(previous)</code>.
-Unlike <code>matches?</code>, this compares every field, including unspecified values
-on both sides.</p>
-<p>Inspecting a configuration shows its lifetime, not its settings. To debug
-the current device settings, read a snapshot explicitly:</p>
-<pre><code class="language-crystal">values <span class="o">=</span> port.read_config.to_named_tuple
-pp values</code></pre>
-<p>You can compare these values or pass them to <code>port.update_config(**values)</code>.
-For lookup by a runtime symbol, use <code>settings.to_h</code>. This independent hash
-includes every field. Use <code>settings.to_h.compact</code> to omit unspecified fields.</p>
-<p>When all settings are unspecified,
-<code>settings.empty?</code> is true. Both <code>apply_config</code> and <code>update_config</code> still
-validate the connection but skip the native write.</p>
-<p>Use <code>settings.clear</code> to unset every field and reuse the same configuration.
-It returns <code>settings</code> and does not change the device.</p>
-<p>To change a copy, use <code>fast = defaults.with(baud_rate: 115200, parity: nil)</code>.
-Omitted settings are copied. Here <code>parity: nil</code> clears the setting in <code>fast</code>
-so applying it will not change the device’s parity.</p>
-<p>When assignment order matters, edit a copy in a block. <code>with</code> applies any
-keyword overrides before yielding, then returns that same copy. Here the
-block sees the new baud rate and <code>defaults</code> stays unchanged:</p>
-<pre><code class="language-crystal">variant <span class="o">=</span> defaults.<span class="k">with</span>(baud_rate: <span class="n">115200</span>) <span class="k">do</span> <span class="o">|</span>settings<span class="o">|</span>
-  settings.flow_control <span class="o">=</span> <span class="n">:none</span>
-  settings.rts <span class="o">=</span> <span class="n">:on</span>
-<span class="k">end</span></code></pre>
-<p>A typed proc can reuse the same edits on a copy, a device snapshot, or a
-partial update. Choose one operation depending on what should change:</p>
-<pre><code class="language-crystal">configure_lines <span class="o">=</span> <span class="o">-&gt;</span>(settings : <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>) <span class="k">do</span>
-  settings.parity <span class="o">=</span> <span class="n">:even</span>
-  settings.stop_bits <span class="o">=</span> <span class="n">1</span>
-<span class="k">end</span>
-
-variant <span class="o">=</span> defaults.<span class="k">with</span>(baud_rate: <span class="n">115200</span>, <span class="o">&amp;</span>configure_lines)
-port.configure(baud_rate: <span class="n">115200</span>, <span class="o">&amp;</span>configure_lines)
-port.update_config(<span class="o">&amp;</span>configure_lines)</code></pre>
-<p>Use <code>defaults.merge(overrides)</code> to build an independent configuration or
-<code>defaults.merge!(overrides)</code> to update and return <code>defaults</code> in place.
-Both methods also accept typed keywords directly, without allocating an
-intermediate configuration. Omitted and <code>nil</code> fields leave existing settings
-unchanged. This differs from <code>with</code>, where an explicit <code>nil</code> clears the field.</p>
-<pre><code class="language-crystal">fast <span class="o">=</span> defaults.merge(baud_rate: <span class="n">115200</span>, parity: <span class="n">nil</span>) <span class="c"># Keeps the original parity</span>
-fast.merge!(parity: <span class="n">:even</span>, stop_bits: <span class="n">2</span>)             <span class="c"># Updates fast in place</span></code></pre>
-<p>With either a configuration or keywords, pass a block to <code>merge</code> or <code>merge!</code>
-to resolve fields specified by both inputs.
-Return a value of the field's type or <code>nil</code> to clear it. Both methods snapshot
-the inputs before calling the block. <code>merge!</code> waits until every conflict is
-resolved and validated before writing any fields. It cannot undo changes
-the block makes directly.</p>
-<p>In an inline resolver, <code>next value</code> resolves just the current field. A bare
-<code>next</code> returns <code>nil</code>, clearing that field. Use <code>break :cancelled</code> to stop the
-merge and return <code>:cancelled</code>, or <code>return</code> to exit the enclosing method.
-Like raising an exception, both exits stop <code>merge!</code> before it writes anything.</p>
-<p>For example, keep the current baud rate but prefer the incoming value for
-other overlapping fields:</p>
-<pre><code class="language-crystal">overrides <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(baud_rate: <span class="n">4800</span>, parity: <span class="n">:even</span>)
-merged <span class="o">=</span> defaults.merge(overrides) <span class="k">do</span> <span class="o">|</span>field, current, incoming<span class="o">|</span>
+fast <span class="o">=</span> defaults.<span class="k">with</span>(baud_rate: <span class="n">115200</span>)
+port.apply_config(fast)</code></pre>
+<p><code>defaults</code> is unchanged. To overlay a reusable configuration on a fresh
+device snapshot, pass it to <code>port.configure(fast)</code> instead.
+Neither operation changes the supplied configuration.
+The next two examples reuse <code>defaults</code> from above.</p>
+<p>| Operation | Omitted fields | Explicit nil |
+| --- | --- | --- |
+| <code>SerialPort::Port::Config.new</code> | Unspecified | Unspecified |
+| <code>config.with</code> | Copied | Clear in copy |
+| <code>config.merge</code> | Copied | Ignore |
+| <code>config.merge!</code> | Preserved | Ignore |</p>
+<pre><code class="language-crystal">defaults.<span class="k">with</span>(parity: <span class="n">nil</span>).parity  <span class="c"># =&gt; nil</span>
+defaults.merge(parity: <span class="n">nil</span>).parity <span class="c"># =&gt; SerialPort::Parity::None</span></code></pre>
+<p><code>with</code> and <code>merge</code> return independent copies. <code>merge!</code> modifies its receiver.
+Both merge forms accept a configuration or keyword arguments. A resolver
+runs only for fields specified on both sides:</p>
+<pre><code class="language-crystal">merged <span class="o">=</span> defaults.merge(baud_rate: <span class="n">4800</span>, parity: <span class="n">:even</span>) <span class="k">do</span> <span class="o">|</span>field, current, incoming<span class="o">|</span>
   field <span class="o">==</span> <span class="n">:baud_rate</span> ? current : incoming
 <span class="k">end</span></code></pre>
-<p>Unlike typed keyword arguments, a resolver's return value does not auto-cast
-symbols to enums. Return the enum itself, for example:</p>
-<pre><code class="language-crystal">merged.merge!(baud_rate: <span class="n">4800</span>, parity: <span class="n">:even</span>) <span class="k">do</span> <span class="o">|</span>field, _, incoming<span class="o">|</span>
-  field <span class="o">==</span> <span class="n">:parity</span> ? <span class="t">SerialPort</span><span class="t">::</span><span class="t">Parity</span><span class="t">::</span><span class="t">None</span> : incoming
-<span class="k">end</span></code></pre>
-<p>An unspecified field reads as <code>nil</code>. Setting a field to <code>nil</code> removes it
-from the configuration; it does not reset that setting on the device.</p>
-<p>| Operation | What changes | Returns | Omitted field | Meaning of <code>nil</code> |
-| --- | --- | --- | --- | --- |
-| <code>Config.new</code> | New configuration | New config | Unspecified | Unspecified |
-| <code>config.with</code> | Independent copy | Edited copy | Copied | Cleared in copy |
-| <code>config.merge</code> | Independent copy | Merged copy | Copied | Ignored |
-| <code>config.merge!</code> | Receiver | Receiver | Preserved | Ignored |
-| <code>merge</code> / <code>merge!</code> resolver | Conflicting field | Replacement value | Block not called | Returning <code>nil</code> clears the field |
-| <code>port.configure</code> | Device via snapshot | <code>nil</code> | Preserved | Ignored |
-| <code>port.update_config</code> | Specified device settings | <code>nil</code> | Not written | Ignored |
-| <code>port.with_config</code> | Device for the block | Block result | Preserved | Ignored |</p>
-<p>Except for the resolver row, the last two columns describe keyword inputs before any block edits.
-A flow-control preset can change multiple handshake fields together.
-Both configuration and direct setters reject negative
-values, undefined enum members and explicit <code>Invalid</code> sentinels. Device-specific
-constraints are checked when the settings are applied.</p>
-<p>For POSIX RTS/CTS, apply the <a href="patches/termiox-handshake.patch">handshake patch</a>
-to libserialport 0.1.1 or 0.1.2. Both versions can otherwise report success
-without changing the terminal's hardware flow control. The patch also preserves
-omitted RTS/CTS and DTR/DSR settings on Linux builds with <code>termiox</code>. Without
-<code>termiox</code>, enable or disable RTS and CTS flow control together.</p>
-<p>For a flow-control preset, use <code>port.flow_control = :none</code> or
-<code>port.configure { |config| config.flow_control = :none }</code>. Switching away
-from hardware handshaking depends on the existing RTS and DTR settings.
-A partial update with <code>flow_control = :none</code> can leave those lines unchanged.
-Use individual line setters in a partial update when you know the desired
-state of each line. Read <code>rts</code>, <code>cts</code>, <code>dtr</code>, <code>dsr</code> and <code>xon_xoff</code> individually
-to inspect the active flow control settings.</p>
-<p>The <code>configure</code> and <code>update_config</code> blocks require an open port and skip
-applying changes if the block raises. Closing or reopening the port during
-a block raises
-<code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> when the block completes. A native failure can
-leave some settings applied. Read a fresh snapshot before deciding how to
-recover.</p>
-<h3><a id="temporary-settings" class="anchor" href="#temporary-settings">
+<p>Return a value of the field's type or <code>nil</code> to clear it. Resolvers see snapshots
+of their inputs. <code>merge!</code> validates every resolved field before writing. Exceptions, <code>break</code> and <code>return</code> abort these
+writes, but cannot undo changes made directly by the resolver.</p>
+<p>A completely unspecified configuration is <code>empty?</code>. Use <code>clear</code> to unset
+all fields and reuse the object. Unsetting a field never resets the device.
+When subclassing <code>Config</code>, keep getters consistent with native settings:
+<code>apply_config</code> writes native values, while <code>configure</code> and <code>with_config</code>
+read overrides through getters.</p>
+</details>
+<h2><a id="read-and-write" class="anchor" href="#read-and-write">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Temporary settings</h3>
-<p>Use <code>with_config</code> to change settings for one operation. It accepts the same
-keywords as <code>configure</code>, yields the open port and returns the block result:</p>
-<pre><code class="language-crystal">reply <span class="o">=</span> port.with_config(baud_rate: <span class="n">9600</span>, parity: <span class="n">:even</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
-  connection.read_byte(timeout: <span class="n">1</span>.second)
-<span class="k">end</span></code></pre>
-<p>You can also pass a reusable configuration. Only specified fields override
-the current settings, and the configuration itself stays unchanged:</p>
-<pre><code class="language-crystal">slow <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span><span class="t">::</span><span class="t">Config</span>.new(baud_rate: <span class="n">9600</span>)
-port.with_config(slow, flow_control: <span class="n">:none</span>) { <span class="o">|</span>connection<span class="o">|</span> connection.write_byte(<span class="n">0x55_u8</span>) }</code></pre>
-<p>Each scope reads one snapshot. Nested scopes restore the enclosing settings.
-Without overrides, <code>with_config</code> skips the initial write but still reapplies
-a nonempty snapshot once on exit, even if the block made no changes. This
-also restores changes made by direct setters such as <code>port.baud_rate = 9600</code>.
-Serialize access throughout the scope: restoration can overwrite other
-changes to that connection.</p>
-<p>Restoration is best effort, not a transaction. The port attempts to reapply
-known settings on exit, even if the initial write partially failed. It cannot
-restore unspecified fields or a connection that was closed or replaced.
-For example, if the original parity was <code>nil</code>, temporary <code>:even</code> parity can
-remain in effect after the block. A restoration failure propagates after a
-successful operation.</p>
-<h3><a id="scoped-operations" class="anchor" href="#scoped-operations">
+</a>Read and write</h2>
+<p>For a fixed-size exchange, use exact transfers:</p>
+<pre><code class="language-crystal"><span class="c"># Example protocol: send &quot;PING&quot; and receive a four-byte reply.</span>
+port.write_fully(<span class="s">&quot;PING&quot;</span>, timeout: <span class="n">100</span>.milliseconds)
+reply <span class="o">=</span> port.read_fully(<span class="n">4</span>, timeout: <span class="n">1</span>.second)
+<span class="t">STDOUT</span>.write(reply)</code></pre>
+<blockquote>
+<p>[!IMPORTANT]
+Blocking calls occupy the calling thread. Omitting the timeout (or passing
+<code>nil</code>) means there is no time limit.
+Zero or negative timeouts raise <code>ArgumentError</code>. Use a nonblocking method
+to try once without waiting.</p>
+</blockquote>
+<h3><a id="choose-a-read-method" class="anchor" href="#choose-a-read-method">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Scoped operations</h3>
-<p>These methods yield the resource and return the block result. Cleanup runs
-on normal return, early exit or exception, from the innermost scope out.</p>
-<p>| Block form | Yields | Cleanup |
+</a>Choose a read method</h3>
+<p>Pass a byte count to get a new <code>Bytes</code> slice. Pass a writable <code>Bytes</code> buffer
+to fill it in place and get the number of bytes read.</p>
+<p>| Read method | Waits for | On timeout |
 | --- | --- | --- |
-| <code>Port.open</code> or <code>port.open</code> | Open port | Close the connection opened by the block form |
-| <code>port.with_config</code> | Same port | Reapply the original snapshot |
-| <code>port.with_break</code> | Same port | Release the break |
-| <code>EventSet.open</code> | New event set | Close the set, not its ports |</p>
-<p>For example, this releases the break before restoring the baud rate, then
-closes the port:</p>
-<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(<span class="s">&quot;/dev/ttyUSB0&quot;</span>) <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
-  port.with_config(baud_rate: <span class="n">9600</span>) <span class="k">do</span> <span class="o">|</span>connection<span class="o">|</span>
-    connection.with_break { sleep <span class="n">100</span>.milliseconds }
-  <span class="k">end</span>
+| <code>read_nonblock</code> | Nothing | No timeout; returns what's available now |
+| <code>read_available</code> | Nothing | No timeout; reads up to the observed queue size |
+| <code>read_some</code> | At least one byte | Empty slice or zero |
+| <code>read_up_to</code> | Requested byte count | Bytes received so far or their count |
+| <code>read_fully</code> | Requested byte count | Raises <code>TransferTimeoutError</code> |
+| <code>read_fully?</code> | Requested byte count | <code>nil</code> if nothing arrived; otherwise raises <code>TransferTimeoutError</code> |</p>
+<p>Reuse a buffer for repeated reads. The block runs only when bytes arrive.</p>
+<pre><code class="language-crystal">buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
+
+port.read_some(buffer, timeout: <span class="n">500</span>.milliseconds) <span class="k">do</span> <span class="o">|</span>bytes<span class="o">|</span>
+  <span class="t">STDOUT</span>.write(bytes)
 <span class="k">end</span></code></pre>
-<p>Port cleanup never acts on a replacement connection. If a port block raises
-and cleanup also fails, the block exception takes precedence and the cleanup
-failure is logged.</p>
-<h3><a id="transport-and-signals" class="anchor" href="#transport-and-signals">
+<p>The block forms of <code>read_some</code>, <code>read_up_to</code>, <code>read_nonblock</code> and <code>read_available</code>
+return the byte count. To keep the bytes, copy the slice with <code>bytes.dup</code>
+before reusing the <a href="#ownership-and-concurrency">buffer</a>.</p>
+<p>Use <code>port.read_available(max: 4096)</code> to limit the allocation to 4,096 bytes.
+Without <code>max</code>, the method uses the observed queue size. If you pass a buffer,
+it reads at most the buffer's capacity. The queue can shrink before the read,
+so the result can be shorter than expected or empty.</p>
+<h3><a id="choose-a-write-method" class="anchor" href="#choose-a-write-method">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Transport and signals</h3>
-<p>Use <code>port.transport.usb?</code>, <code>port.transport.bluetooth?</code> or
-<code>port.transport.native?</code> to identify the transport without opening the port.
-On an open port, query the input lines once to check several flags from
-the same snapshot:</p>
-<pre><code class="language-crystal">signals <span class="o">=</span> port.signals
-puts <span class="s">&quot;Ready&quot;</span> <span class="k">if</span> signals.cts? <span class="o">&amp;&amp;</span> signals.dsr?
-puts <span class="s">&quot;Carrier detected&quot;</span> <span class="k">if</span> signals.dcd?
-puts <span class="s">&quot;Ringing&quot;</span> <span class="k">if</span> signals.ri?</code></pre>
-<h3><a id="break-conditions" class="anchor" href="#break-conditions">
+</a>Choose a write method</h3>
+<p>Writes accept a <code>String</code> or <code>Bytes</code>.</p>
+<p>| Write method | Success | On timeout |
+| --- | --- | --- |
+| <code>write_nonblock</code> | Immediately returns the accepted byte count, possibly zero | No timeout |
+| <code>write_up_to</code> | Returns the full byte count | Returns the number accepted so far |
+| <code>write_fully</code> | Returns the full byte count | Raises <code>TransferTimeoutError</code> |
+| <code>write_fully?</code> | Returns <code>true</code> | <code>false</code> if nothing was accepted; otherwise raises <code>TransferTimeoutError</code> |</p>
+<p>Inspect queue lengths with <code>port.bytes_available</code> and <code>port.bytes_to_write</code>.
+Call <code>port.drain</code> before closing if you need to wait for queued bytes to
+finish transmitting. It has no timeout and does not confirm receipt.</p>
+<blockquote>
+<p>[!WARNING]
+A successful write means the OS accepted the bytes, not that the device received them.
+<code>port.discard(:input)</code>, <code>port.discard(:output)</code> and <code>port.discard(:both)</code>
+<strong>drop queued data</strong>; they do not wait for transmission.</p>
+</blockquote>
+<h3><a id="handle-timeouts-without-losing-progress" class="anchor" href="#handle-timeouts-without-losing-progress">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Break conditions</h3>
-<p>Use <code>port.send_break(100.milliseconds)</code> for a timed break. The duration
-must be positive. To control the interval yourself, use
-<code>port.with_break { sleep 100.milliseconds }</code>. The block receives the port
-and returns its result to the caller. Both forms release the break on
-exceptions without touching a replacement connection.</p>
-<p><code>port.break_active?</code> reports whether this wrapper has asserted a break on
-the current connection. It does not query the hardware.</p>
-<p>Breaks are device controls, not byte transfers. The shard permits them in
-any open mode, subject to driver support. Each manual <code>start_break</code> or
-<code>end_break</code> reaches the device even if the tracked state already matches.
-Requests do not nest: one successful <code>end_break</code> clears the tracked state.</p>
-<p>Do not nest scoped breaks or manually start or end one inside a scoped
-break. Serialize access to the port while the scope is active, including
-while the fiber sleeps.</p>
-<h3><a id="reading-and-writing" class="anchor" href="#reading-and-writing">
-  <svg class="octicon-link" aria-hidden="true">
-    <use href="#octicon-link"/>
-  </svg>
-</a>Reading and writing</h3>
-<p>For one-byte commands, <code>port.write_byte(0x06_u8, timeout: 1.second)</code> and
-<code>port.read_byte(timeout: 1.second)</code> require an exact transfer. To try once
-without waiting, use <code>read_byte_nonblock</code> (<code>nil</code> if no byte is available)
-or <code>write_byte_nonblock</code> (<code>false</code> if the byte was not accepted). A zero
-byte is valid data.</p>
-<p>The optional methods below wait for a complete transfer. A finite timeout
-returns <code>nil</code> or <code>false</code> <strong>only if no bytes were transferred</strong>.</p>
-<p>| Method | Success | Timeout without progress | Partial timeout |
-| --- | --- | --- | --- |
-| <code>read_fully?(count)</code> | <code>Bytes</code> | <code>nil</code> | Raises with received prefix |
-| <code>read_fully?(buffer)</code> | Byte count | <code>nil</code> | Raises with progress in the buffer |
-| <code>write_fully?</code> | <code>true</code> | <code>false</code> | Raises with accepted count |
-| <code>read_byte?</code> | <code>UInt8</code> | <code>nil</code> | Not applicable |
-| <code>read_bytes?</code> | Decoded number | <code>nil</code> | Raises with received prefix |
-| <code>write_byte?</code> | <code>true</code> | <code>false</code> | Not applicable |
-| <code>write_bytes?</code> | <code>true</code> | <code>false</code> | Raises with accepted count |</p>
-<p>A partial timeout raises <code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code>. Without a
-timeout these methods wait indefinitely and raise
-<code><a href="SerialPort/IncompleteTransferError.html">SerialPort::IncompleteTransferError</a></code> on a short transfer. Native errors
-always propagate. A successful write means acceptance, not transmission.</p>
-<p>On POSIX, stock libserialport can spin after a disconnect, even in a loop
-that calls <code>wait</code> before <code>read_nonblock</code>. With the disconnected-read patch,
-blocking and nonblocking reads raise <code><a href="SerialPort/OSError.html">SerialPort::OSError</a></code> (<code>EIO</code>) on a
-confirmed hangup with no progress. If a blocking read already received
-bytes, the native call returns that prefix without reporting why it
-stopped. A short exact read therefore raises <code>TransferTimeoutError</code> with
-a timeout or <code>IncompleteTransferError</code> without one.</p>
-<pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
-<span class="k">unless</span> port.write_bytes?(<span class="n">42_u16</span>, format, timeout: <span class="n">100</span>.milliseconds)
-  <span class="t">Log</span>.warn { <span class="s">&quot;No bytes of the record ID were accepted&quot;</span> }
+</a>Handle timeouts without losing progress</h3>
+<p>If a four-byte reply is optional, handle a missing reply separately:</p>
+<pre><code class="language-crystal"><span class="k">if</span> reply <span class="o">=</span> port.read_fully?(<span class="n">4</span>, timeout: <span class="n">1</span>.second)
+  <span class="t">STDOUT</span>.write(reply)
+<span class="k">else</span>
+  puts <span class="s">&quot;No response received&quot;</span>
 <span class="k">end</span></code></pre>
-<p><code>port.read_available(max: 4096)</code> takes a snapshot of the input queue size,
-then reads at most that many bytes without waiting, capped at 4096 bytes.
-Omit <code>max</code> to use the full queue size. The result can be shorter, including
-an empty slice. A zero limit skips I/O; a negative limit is invalid.
-An empty queue skips the read, so <code>read_available</code> cannot reliably detect
-a disconnect. Use <code>read_nonblock</code> with a nonempty buffer after a wait.</p>
-<p>On Windows, use patched 0.1.2 for accurate transfer counts, including
-when the driver completes a short read or write immediately. Stock
-nonblocking reads can return while the driver still has access to the
-destination buffer. The patch requests only immediately available data
-and waits for the driver to finish using the buffer before returning.</p>
-<p>If restarting the Windows receive wait fails after a read transfers data,
-patched 0.1.2 returns the bytes first. The next nonempty read, input queue
-check (<code>bytes_available</code> or <code>read_available</code>), or input discard (<code>:input</code> or
-<code>:both</code>) reports the original OS error once, before changing the queue.
-If no bytes were read, the error is immediate. Reopening the port clears
-any deferred error.</p>
-<p>Buffer-oriented reads accept a byte count and return <code>Bytes</code>, or fill a
-writable <code>Bytes</code> buffer and return the number of bytes read.</p>
-<p>Use <code>port.read_available(buffer)</code> to cap the queue snapshot at the buffer's
-capacity without allocating a destination. Like <code>read_some</code>, <code>read_up_to</code>
-and <code>read_nonblock</code>, it accepts a block with a writable buffer:</p>
-<pre><code class="language-crystal">buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">4096</span>)
-count <span class="o">=</span> port.read_available(buffer) { <span class="o">|</span>bytes<span class="o">|</span> <span class="t">STDOUT</span>.write(bytes) }</code></pre>
-<p>These methods return the count and yield only when it is positive.
-The yielded bytes share the buffer. Use <code>bytes.dup</code> to keep them across reads.</p>
-<p>For a nonempty request with a finite timeout, choose by when the read should
-finish and what happens if only part of the input arrives:</p>
-<p>| Method | When it returns | No bytes by timeout | Partial input |
-| --- | --- | --- | --- |
-| <code>read_nonblock</code> | Immediately | No timeout | Returns available bytes or count |
-| <code>read_some</code> | First available data | Empty slice or zero | Returns bytes or count immediately |
-| <code>read_up_to</code> | Full request or timeout | Empty slice or zero | Returns bytes or count at timeout |
-| <code>read_bytes</code> | Complete number or timeout | Raises | Raises with received prefix |
-| <code>read_fully</code> | Full request or timeout | Raises | Raises with progress |
-| <code>read_fully?</code> | Full request or timeout | <code>nil</code> | Raises with progress |</p>
-<p>These read timeouts raise <code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code> where indicated.
-By contrast, an expired <code>deadline.remaining</code> raises
-<code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> before the read starts.</p>
-<p>If the port might be busy or the device might not reply, use the optional
-forms. Neither retries, and both raise on a partial transfer:</p>
-<pre><code class="language-crystal"><span class="k">if</span> port.write_fully?(<span class="s">&quot;PING&quot;</span>, timeout: <span class="n">100</span>.milliseconds)
-  <span class="k">if</span> reply <span class="o">=</span> port.read_fully?(<span class="n">4</span>, timeout: <span class="n">1</span>.second)
-    <span class="t">STDOUT</span>.write(reply)
-  <span class="k">end</span>
-<span class="k">end</span></code></pre>
-<p><code>write_up_to</code> waits for the OS to accept all bytes or a timeout.
-<code>write_nonblock</code> returns immediately. Both return the accepted byte count.
-A full output buffer returns <code>0</code> from <code>write_nonblock</code> (<code>false</code> from
-<code>write_byte_nonblock</code>), including on POSIX with libserialport 0.1.1.
-Check for partial transfers. Use <code>bytes_available</code> and <code>bytes_to_write</code> to
-inspect the input and output queue sizes.</p>
-<p>On Windows, stock libserialport 0.1.2 can wait indefinitely for an earlier
-asynchronous write even when the new write has a timeout. Patched 0.1.2
-counts that wait against the new write's timeout without cancelling the
-earlier write. If setup reduces the remaining timeout, the library adjusts
-the driver setting once. Driver latency can still delay completion.</p>
-<p>If an asynchronous write fails or completes short, the first operation
-that checks its completion reports the failure. This can be a nonempty
-write, <code>drain</code>, or a configuration change. Closing the port or discarding
-output intentionally discards the pending result instead.</p>
-<p>For exact transfers, <code>port.read_fully(16)</code> returns 16 bytes, while
-<code>port.read_fully(buffer)</code> and <code>port.write_fully(data)</code> return the full byte
-count on success. Each makes at most one blocking call.
-A short transfer raises without retrying. Rescue <code><a href="SerialPort/TransferFailure.html">SerialPort::TransferFailure</a></code>
-to inspect progress for both timeouts and incomplete indefinite transfers.
-Use <code>error.read?</code> or <code>error.write?</code> to identify the operation. <code>transferred</code>,
-<code>expected</code> and <code>remaining</code> count bytes, not characters. Received bytes remain in the
-buffer, and writes may have partially succeeded. When the port owns the
-destination (allocating or typed reads), <code>error.partial</code>
-contains just the received bytes. It is empty if nothing arrived, including
-on a single-byte timeout. For writes and reads into caller-provided buffers,
-it is <code>nil</code>. Use <code>error.progress?</code> to check whether any bytes were transferred.</p>
-<p>Use a byte slice, not a character index, to identify the unaccepted suffix
-of a timed-out write. A timeout can occur in the middle of a UTF-8 character:</p>
-<pre><code class="language-crystal">payload <span class="o">=</span> <span class="s">&quot;café&quot;</span>.to_slice
-<span class="k">begin</span>
-  port.write_fully(payload, timeout: <span class="n">1</span>.second)
-<span class="k">rescue</span> error : <span class="t">SerialPort</span><span class="t">::</span><span class="t">TransferTimeoutError</span>
-  remaining <span class="o">=</span> payload[error.transferred..]
-  <span class="t">Log</span>.warn { <span class="s">&quot;Accepted </span><span class="i">#{</span>error.transferred<span class="i">}</span><span class="s"> bytes; </span><span class="i">#{</span>remaining.size<span class="i">}</span><span class="s"> remain&quot;</span> }
-  raise error
-<span class="k">end</span></code></pre>
-<p>Accepted bytes may already have been transmitted. Resending the entire
-payload can duplicate data. Retry only if the protocol permits it, and
-choose a new timeout or use the time left before your original deadline.</p>
-<p>Call <code>port.drain</code> to wait for physical transmission. It has no timeout and
-does not confirm receipt. <strong><code>discard</code> drops queued data.</strong> Explicitly select
-<code>port.discard(:input)</code>, <code>port.discard(:output)</code> or <code>port.discard(:both)</code>.
-On Windows with patched libserialport 0.1.2, discarding output cancels a
-pending write before clearing the queue. Closing cancels pending writes
-and receive waits.
-Both operations wait for the driver to release the affected buffers and
-can block. Call <code>drain</code> before closing if pending data must be transmitted.</p>
-<p>Zero-length transfers have no data to move, so they skip I/O and do not
-require an open port. Explicit timeouts are still validated first.
-Configuration changes always check that the connection is open and permits
-configuration, even when there is nothing to write.</p>
-<p>| Request on a closed port | Result |
+<blockquote>
+<p>[!IMPORTANT]
+The <code>?</code> forms of exact transfers tolerate a timeout <strong>only before any
+bytes move</strong>. Invalid arguments and native failures still raise. If one
+to three bytes arrive in this example, the timeout raises
+<code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code> instead of returning <code>nil</code>.</p>
+</blockquote>
+<p>Without a timeout, a short exact transfer raises <code><a href="SerialPort/IncompleteTransferError.html">SerialPort::IncompleteTransferError</a></code>.
+The shard does not retry. <a href="#check-transfer-progress">Check progress before retrying</a>.</p>
+<details>
+<summary>Transfer limits and empty requests</summary>
+<p>Positive timeouts round up to whole milliseconds. Durations above
+these limits raise <code>ArgumentError</code>.</p>
+<p>| Operation | Maximum timeout |
 | --- | --- |
-| <code>read_fully(0)</code>, <code>read_available(max: 0)</code> | Empty slice |
-| <code>read_nonblock(Bytes.empty)</code>, <code>write_fully(&quot;&quot;)</code> | <code>0</code> |
-| <code>read_fully?(0)</code> | Empty slice |
-| <code>read_fully?(Bytes.empty)</code> | <code>0</code> |
-| <code>write_fully?(&quot;&quot;)</code> | <code>true</code> |
-| <code>read_fully(0, Time::Span::ZERO)</code> | <code>ArgumentError</code> |
-| <code>apply_config(empty_config)</code>, <code>update_config</code>, <code>configure</code> | <code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> |</p>
-<p>Blocking reads and writes take a <code>Time::Span?</code> timeout. Omitting it or
-passing <code>nil</code> waits indefinitely.
-Positive durations round up to whole milliseconds. Nonpositive durations and
-values above the operation's limit raise <code>ArgumentError</code>. Reads and writes that
-wait for a byte count accept up to <code><a href="SerialPort.html#MAX_TRANSFER_TIMEOUT">SerialPort::MAX_TRANSFER_TIMEOUT</a></code>
-(<code>UInt32::MAX.milliseconds</code>). For <code>read_some</code> and event waits, use
-<code><a href="SerialPort.html#MAX_READINESS_TIMEOUT">SerialPort::MAX_READINESS_TIMEOUT</a></code>, which is one millisecond shorter on
-Windows and identical elsewhere. For example, cap a long wait with
-<code>deadline.remaining(max: <a href="SerialPort.html#MAX_READINESS_TIMEOUT">SerialPort::MAX_READINESS_TIMEOUT</a>)</code>.</p>
-<p>On POSIX, blocking reads and writes require a descriptor below
-<code>FD_SETSIZE</code> because the native library uses <code>select</code>. Higher descriptors
-raise <code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code>; use event waits and
-nonblocking I/O instead.</p>
-<p>Blocking calls occupy the calling thread. Use the nonblocking methods when
-other fibers need to run on that thread.</p>
-<h3><a id="binary-protocols" class="anchor" href="#binary-protocols">
+| Wait for a byte count | <code><a href="SerialPort.html#MAX_TRANSFER_TIMEOUT">SerialPort::MAX_TRANSFER_TIMEOUT</a></code> (<code>UInt32::MAX.milliseconds</code>) |
+| <code>read_some</code> and event waits | <code><a href="SerialPort.html#MAX_READINESS_TIMEOUT">SerialPort::MAX_READINESS_TIMEOUT</a></code> (1 ms less on Windows; otherwise the same) |</p>
+<ul>
+<li>Allocating reads and <code>read_available(max:)</code> accept counts in <code>0..Int32::MAX</code>.
+Bound lengths from the wire before allocating a buffer.</li>
+<li>Zero-length transfers skip I/O, even on a closed port. An explicit timeout
+must still be valid. Empty reads return an empty slice or zero.</li>
+<li>On POSIX, blocking transfers require a valid descriptor below <code>FD_SETSIZE</code>.
+Otherwise the shard raises <code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code>.
+Use event waits with nonblocking I/O instead.</li>
+</ul>
+</details>
+<details>
+<summary>What does an empty read tell me?</summary>
+<p>An empty queue is not proof of connectivity: <code>read_available</code> skips the read.
+After a wait, use <code>read_nonblock</code> with a nonempty buffer to try a read.
+A short count alone does not tell you why a transfer stopped.</p>
+</details>
+<h2><a id="binary-data" class="anchor" href="#binary-data">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Binary protocols</h3>
-<p><code>read_bytes</code> and <code>write_bytes</code> transfer one fixed-width number exactly. Both
-require an explicit <code>IO::ByteFormat</code>. Supported types are signed and unsigned
-8-, 16-, 32-, 64- and 128-bit integers, plus <code>Float32</code> and <code>Float64</code>.
-The type of the value determines the number of bytes written. Unsuffixed
-<code>1</code> is an <code>Int32</code> and <code>1.0</code> is a <code>Float64</code>. Match the suffix to the protocol:</p>
-<pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">BigEndian</span>
-port.write_bytes(<span class="n">1</span>, format)       <span class="c"># 4 bytes</span>
-port.write_bytes(<span class="n">1_u8</span>, format)    <span class="c"># 1 byte</span>
-port.write_bytes(<span class="n">1_u16</span>, format)   <span class="c"># 2 bytes</span>
-port.write_bytes(<span class="n">1.0</span>, format)     <span class="c"># 8 bytes</span>
-port.write_bytes(<span class="n">1.0_f32</span>, format) <span class="c"># 4 bytes</span></code></pre>
-<p>Custom byte formats borrow the byte slice only for the duration of
-<code>encode</code> or <code>decode</code>. Copy it before retaining it. A decoder must return
-the requested type. Returning <code>nil</code> or another type raises <code>ArgumentError</code>
-after consuming the bytes; it does not signal a timeout. Exceptions raised
-by the codec propagate unchanged.</p>
-<p>Typed writes validate
-the timeout and write access before encoding. If the encoder closes or
-replaces the connection, the write raises <code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> without
-sending the encoded bytes.</p>
-<p>Allocating reads accept any integer width for byte counts and for
-<code>read_available(max:)</code>. Values outside <code>0..Int32::MAX</code> raise <code>ArgumentError</code>.
-Use a smaller protocol-specific limit before allocating from a wire length.</p>
-<p>For example, suppose a device accepts a one-byte command followed by a
-little-endian 16-bit record ID. Its reply starts with a little-endian 32-bit
-payload length. Check that length before allocating the payload:</p>
-<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>.open(<span class="s">&quot;/dev/ttyUSB0&quot;</span>) <span class="k">do</span> <span class="o">|</span>port<span class="o">|</span>
-  port.configure(baud_rate: <span class="n">115200</span>, data_bits: <span class="n">8</span>, parity: <span class="n">:none</span>,
-    stop_bits: <span class="n">1</span>, flow_control: <span class="n">:none</span>)
-
-  format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
-  port.write_byte(<span class="n">0x01_u8</span>, timeout: <span class="n">1</span>.second)
-  port.write_bytes(<span class="n">42_u16</span>, format, timeout: <span class="n">1</span>.second)
-
-  length <span class="o">=</span> port.read_bytes(<span class="t">UInt32</span>, format, timeout: <span class="n">1</span>.second)
-  raise <span class="s">&quot;Unexpected frame size: </span><span class="i">#{</span>length<span class="i">}</span><span class="s">&quot;</span> <span class="k">if</span> length <span class="o">&gt;</span> <span class="n">4096</span>
-  payload <span class="o">=</span> port.read_fully(length, timeout: <span class="n">1</span>.second)
-  <span class="t">STDOUT</span>.write(payload)
-<span class="k">end</span></code></pre>
-<p>Each transfer has its own one-second timeout, not a shared deadline for
-the exchange. A short typed read raises before decoding. Its <code>partial</code>
-contains the bytes received in wire order, not a decoded number.</p>
-<p>If a missing reply is expected, use <code>read_bytes?</code>. It returns <code>nil</code> only
-when a finite timeout expires <strong>before the first byte</strong>. For a two-byte
-value, receiving just one byte still raises <code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code>
-with that byte in <code>partial</code>. A short indefinite read raises
-<code><a href="SerialPort/IncompleteTransferError.html">SerialPort::IncompleteTransferError</a></code>, and native errors still propagate.</p>
-<pre><code class="language-crystal"><span class="k">if</span> id <span class="o">=</span> port.read_bytes?(<span class="t">UInt16</span>, <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>, timeout: <span class="n">500</span>.milliseconds)
-  puts <span class="s">&quot;Received record </span><span class="i">#{</span>id<span class="i">}</span><span class="s">&quot;</span>
-<span class="k">end</span></code></pre>
-<h4><a id="structured-packets" class="anchor" href="#structured-packets">
-  <svg class="octicon-link" aria-hidden="true">
-    <use href="#octicon-link"/>
-  </svg>
-</a>Structured packets</h4>
-<p>Use <code>IO::Memory</code> to encode several fields before sending them. This gives
-the entire packet one write timeout and one byte count on failure. In this
-example the reply is a fixed six-byte record: a 16-bit ID and a 32-bit float.</p>
+</a>Binary data</h2>
+<p>Use <code>write_byte</code> and <code>read_byte</code> for a single byte. For larger numbers, choose
+the matching type and byte order:</p>
 <pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
+
+port.write_byte(<span class="n">0x01_u8</span>, timeout: <span class="n">1</span>.second)
+port.write_bytes(<span class="n">42_u16</span>, format, timeout: <span class="n">1</span>.second)
+
+id <span class="o">=</span> port.read_bytes(<span class="t">UInt16</span>, format, timeout: <span class="n">1</span>.second)</code></pre>
+<p>Supported types: signed and unsigned 8-, 16-, 32-, 64- and 128-bit integers,
+plus <code>Float32</code> and <code>Float64</code>. The type determines the wire size: <code>1</code> is four
+bytes (<code>Int32</code>), <code>1_u16</code> is two, <code>1.0</code> is eight (<code>Float64</code>), and <code>1.0_f32</code> is four.</p>
+<p>The optional byte and number methods follow the same <a href="#handle-timeouts-without-losing-progress">timeout rules</a>:
+with no progress, <code>read_byte?</code> and <code>read_bytes?</code> return <code>nil</code> on timeout,
+while <code>write_byte?</code> and <code>write_bytes?</code> return <code>false</code>.</p>
+<p>A partial typed read raises before decoding. Its <code>partial</code>
+contains the received prefix in wire order. For an immediate one-byte
+attempt, <code>read_byte_nonblock</code> returns <code>nil</code> when no byte arrives and
+<code>write_byte_nonblock</code> returns <code>false</code> when none was accepted; a zero byte is valid data.</p>
+<details>
+<summary>Encode and decode a packet with multiple fields</summary>
+<p>Encode the packet in <code>IO::Memory</code> to use one write timeout. If the write
+falls short, <code>SerialPort::TransferFailure#transferred</code> counts bytes across
+the whole packet. Native errors do not provide this count.</p>
+<p>In this example, the reply contains a two-byte ID and a four-byte float.</p>
+<pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
+
 packet <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">Memory</span>.new
 packet.write_byte(<span class="n">0x02_u8</span>)
 packet.write_bytes(<span class="n">42_u16</span>, format)
 packet.write_bytes(<span class="n">1.25_f32</span>, format)
+
 port.write_fully(packet.to_slice, timeout: <span class="n">1</span>.second)
 
 response <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">Memory</span>.new(port.read_fully(<span class="n">6</span>, timeout: <span class="n">1</span>.second))
 id <span class="o">=</span> response.read_bytes(<span class="t">UInt16</span>, format)
 value <span class="o">=</span> response.read_bytes(<span class="t">Float32</span>, format)</code></pre>
-<p>A single write does not guarantee atomic delivery. The receiver still
-needs to identify packet boundaries according to the protocol.</p>
-<h4><a id="sharing-a-deadline" class="anchor" href="#sharing-a-deadline">
+<p>A single write does not guarantee atomic delivery; the receiver still needs
+to identify packet boundaries.</p>
+</details>
+<details>
+<summary>Custom byte formats</summary>
+<p>Custom codecs borrow the byte slice only during <code>encode</code> or <code>decode</code>. Copy the
+slice if you retain it. Returning <code>nil</code> or the wrong type from <code>decode</code> raises
+<code>ArgumentError</code> after consuming the bytes, not a timeout. Codec exceptions
+propagate unchanged. Typed writes validate the timeout and write access before
+encoding; if the encoder closes or replaces the connection, the write raises
+<code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> without sending the encoded bytes.</p>
+</details>
+<h2><a id="share-a-deadline" class="anchor" href="#share-a-deadline">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Sharing a deadline</h4>
-<p>Use <code><a href="SerialPort/Deadline.html">SerialPort::Deadline</a></code> to share a positive time budget across transfers.
-It measures elapsed time with a monotonic clock. Read <code>remaining</code> before
-each operation to get a positive <code>Time::Span</code> or raise
-<code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> before starting I/O. Pass a positive
-<code>max:</code> to limit an individual operation without extending the shared budget.
-Both <code>remaining</code> and <code>remaining?</code> accept <code>max: nil</code> for no additional limit.
-The shared deadline still applies. Here the length field has a 100 ms limit
-within the one-second exchange:</p>
+</a>Share a deadline</h2>
+<p>Each timeout normally applies to <strong>one operation</strong>. Use
+<code><a href="SerialPort/Deadline.html">SerialPort::Deadline</a></code> for a single time budget across several transfers.
+This example sends a command and reads a length-prefixed reply. Bound the
+length before allocating the payload.</p>
 <pre><code class="language-crystal">format <span class="o">=</span> <span class="t">IO</span><span class="t">::</span><span class="t">ByteFormat</span><span class="t">::</span><span class="t">LittleEndian</span>
 deadline <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Deadline</span>.new(<span class="n">1</span>.second)
 
 port.write_byte(<span class="n">0x01_u8</span>, timeout: deadline.remaining)
 port.write_bytes(<span class="n">42_u16</span>, format, timeout: deadline.remaining)
+
 length <span class="o">=</span> port.read_bytes(<span class="t">UInt32</span>, format, timeout: deadline.remaining(max: <span class="n">100</span>.milliseconds))
 raise <span class="s">&quot;Unexpected frame size: </span><span class="i">#{</span>length<span class="i">}</span><span class="s">&quot;</span> <span class="k">if</span> length <span class="o">&gt;</span> <span class="n">4096</span>
+
 payload <span class="o">=</span> port.read_fully(length, timeout: deadline.remaining)</code></pre>
-<p><code>duration</code> reports the original budget. <code>elapsed</code> keeps increasing after
-expiration. Inspecting a deadline shows the budget and either the remaining
-time or <code>expired=true</code>.</p>
-<p>To skip an operation when the budget has run out, check the result of
-<code>remaining?</code> first. Like <code>remaining</code>, it accepts a positive <code>max:</code> limit:</p>
-<pre><code class="language-crystal"><span class="k">if</span> timeout <span class="o">=</span> deadline.remaining?(max: <span class="n">100</span>.milliseconds)
+<p><code>remaining</code> uses a monotonic clock. A positive <code>max:</code> caps one operation
+without extending the budget. Omit it to use all the time left.</p>
+<p>| When time runs out | Exception |
+| --- | --- |
+| <code>deadline.remaining</code> finds no time left to start the next operation | <code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> |
+| An exact transfer in the example starts but times out before completion | <code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code> |</p>
+<blockquote>
+<p>[!CAUTION]
+Never pass <code>remaining?</code> directly as a timeout. It returns <code>nil</code> on expiration,
+which would request an indefinite wait. Check the value first:</p>
+</blockquote>
+<pre><code class="language-crystal">deadline <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">Deadline</span>.new(<span class="n">1</span>.second)
+
+<span class="k">if</span> timeout <span class="o">=</span> deadline.remaining?(max: <span class="n">100</span>.milliseconds)
   port.read_byte?(timeout: timeout)
 <span class="k">end</span></code></pre>
-<p><strong>Never pass <code>remaining?</code> directly as a timeout:</strong> it returns <code>nil</code> on
-expiration, which requests an indefinite wait.</p>
-<p>Each operation still enforces its native timeout range. A deadline is not
-a hard real-time limit: timeouts round up to milliseconds and scheduling
-can delay completion. Rescue <code>IO::TimeoutError</code> to handle both deadline
-expiration and transfer timeouts.</p>
-<h3><a id="waiting-for-events" class="anchor" href="#waiting-for-events">
+<p>A deadline is not a hard real-time limit: native timeout limits and millisecond
+rounding still apply, and scheduling can delay completion. Rescue
+<code>IO::TimeoutError</code> for both deadline expiration and exact-transfer timeouts.
+Use <code>duration</code>, <code>elapsed</code> (which keeps increasing) and <code>expired?</code> to inspect the budget.</p>
+<h2><a id="wait-for-events" class="anchor" href="#wait-for-events">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Waiting for events</h3>
-<p>Use <code>port.wait(:rx_ready, timeout: 1.second)</code> before <code>port.read_nonblock(buffer)</code>
-to avoid repeatedly polling an idle port. You can also wait for <code>:tx_ready</code> or
-combine flags with <code>SerialPort::Event.flags(RxReady, Error)</code>.
-The native wait blocks the calling thread and returns on either an event or
-a timeout. Always check the subsequent operation’s result. A <code>nil</code> timeout
-waits indefinitely. On Windows, receive and error events share a handle,
-so either event can wake a receive wait. Windows allows 64 wait handles
-per set. Each port uses one handle for receive and/or error and another
-for transmit if requested. Exceeding the limit raises <code>ArgumentError</code>
-without changing the set.</p>
-<p>On POSIX, <code>port.wait</code> and <code>events.wait</code> use <code>poll</code> and retry after signal
-interruptions. Indefinite waits keep waiting for an event. Finite waits
-use a monotonic deadline and round the remaining time up to the next
-millisecond. The polling budget starts after registration checks and
-descriptor preparation. An invalid descriptor raises <code><a href="SerialPort/OSError.html">SerialPort::OSError</a></code>
-rather than waking the caller repeatedly. Both forms block the calling thread.</p>
-<p>On POSIX, use <code>wait_result</code> to distinguish a timeout from observed events:</p>
+</a>Wait for events</h2>
+<blockquote>
+<p>[!NOTE]
+Use <code>wait</code> on all supported platforms. On POSIX, use
+<a href="#inspect-what-happened-posix"><code>wait_result</code> or <code>wait_result_into</code></a> to
+distinguish readiness from a timeout.</p>
+</blockquote>
+<h3><a id="wait-for-input-on-one-port" class="anchor" href="#wait-for-input-on-one-port">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Wait for input on one port</h3>
 <pre><code class="language-crystal">buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
-status <span class="o">=</span> port.wait_result(<span class="n">:rx_ready</span>, timeout: <span class="n">1</span>.second)
-puts <span class="s">&quot;Timed out&quot;</span> <span class="k">if</span> status.timeout?
-<span class="k">if</span> status.rx_ready?
-  port.read_nonblock(buffer) { <span class="o">|</span>bytes<span class="o">|</span> <span class="t">STDOUT</span>.write(bytes) }
-<span class="k">end</span>
-puts <span class="s">&quot;Peer disconnected&quot;</span> <span class="k">if</span> status.hangup?
-puts <span class="s">&quot;Device error&quot;</span> <span class="k">if</span> status.error?</code></pre>
-<p><code>:error</code> alone is not a portable disconnect monitor. On some systems a
-hangup does not wake an error-only wait, so an indefinite wait can block
-after the peer disconnects. Include <code>:rx_ready</code> when monitoring input.</p>
-<p><code><a href="SerialPort/WaitStatus.html">SerialPort::WaitStatus</a></code> flags can overlap. A hangup or error can be
-reported even if not requested. Drain any remaining readable input before
-closing a disconnected port. Readiness is a snapshot, not a guarantee.</p>
-<p><code>events.wait_result(timeout)</code> returns a new identity-keyed hash from ports
-to observed statuses in registration order. Only ports with events appear;
-an empty hash means timeout. Both forms of <code>wait_result</code> raise
-<code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code> on non-POSIX platforms. Use <code>wait</code>
-for portable code.</p>
-<p>For repeated POSIX waits, reuse an identity-keyed hash rather than allocating
-a new one on every call:</p>
-<pre><code class="language-crystal">ready <span class="o">=</span> <span class="t">Hash</span>(<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>, <span class="t">SerialPort</span><span class="t">::</span><span class="t">WaitStatus</span>).new.compare_by_identity
-<span class="n">10</span>.times <span class="k">do</span>
-  events.wait_result_into(ready, timeout: <span class="n">100</span>.milliseconds)
-  ready.each { <span class="o">|</span>device, status<span class="o">|</span> puts <span class="s">&quot;</span><span class="i">#{</span>device.name<span class="i">}</span><span class="s">: </span><span class="i">#{</span>status<span class="i">}</span><span class="s">&quot;</span> }
-<span class="k">end</span></code></pre>
-<p><code>wait_result_into</code> returns the same hash. Validation errors leave it unchanged;
-timeouts and polling errors leave it empty. Do not share the hash during a wait.
-Nested waits or registrations from destination callbacks raise <code>InvalidStateError</code>.
-Use <code>wait_result</code> instead if earlier snapshots must remain independent.</p>
-<p>For repeated waits, register one or more open ports once. The set retains
-each port until the set closes. Combine flags in one registration per port.
-During registration, nested additions and waits raise <code>InvalidStateError</code>.
-The new registration is visible only after setup succeeds.</p>
-<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">EventSet</span>.open(port, <span class="n">:rx_ready</span>) <span class="k">do</span> <span class="o">|</span>events<span class="o">|</span>
+
+port.wait(<span class="n">:rx_ready</span>, timeout: <span class="n">1</span>.second)
+port.read_nonblock(buffer) { <span class="o">|</span>bytes<span class="o">|</span> <span class="t">STDOUT</span>.write(bytes) }</code></pre>
+<p>Select <code>:tx_ready</code> to wait for output space, or combine flags with
+<code>SerialPort::Event.flags(RxReady, Error)</code>. Match the flags to the port's access mode.</p>
+<blockquote>
+<p>[!IMPORTANT]
+<code>wait</code> returns normally on either an event or a timeout. It does not tell you
+which occurred. Follow it with nonblocking I/O and check the result.
+As with <a href="#read-and-write">blocking transfers</a>, use a positive timeout to
+limit the wait. Passing <code>nil</code> waits indefinitely.</p>
+</blockquote>
+<details>
+<summary>Wait on several ports with one event set</summary>
+<p>| Question | API |
+| --- | --- |
+| Which ports am I monitoring? | <code>events.ports</code> |
+| Which events did I register for this port? | <code>events.events_for(port)</code> |
+| Which ports reported events? | <code>events.wait_result(timeout)</code> (POSIX) |</p>
+<p><code>events.each_port(:rx_ready)</code> visits <strong>every port registered for input</strong>,
+not just ready ports. After each portable wait, try a nonblocking read
+on both open ports (<code>port</code> and <code>other_port</code>):</p>
+<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">EventSet</span>.open <span class="k">do</span> <span class="o">|</span>events<span class="o">|</span>
+  events.add(port, <span class="n">:rx_ready</span>).add(other_port, <span class="n">:rx_ready</span>)
+
   buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
   <span class="n">10</span>.times <span class="k">do</span>
     events.wait(<span class="n">100</span>.milliseconds)
@@ -1042,160 +845,240 @@ The new registration is visible only after setup succeeds.</p>
     <span class="k">end</span>
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
-<p>Use <code>EventSet.open</code> without arguments to start with an empty set.
-Chain registrations with <code>events.add(sensor, :rx_ready).add(controller, :rx_ready)</code>.
-Use <code>size</code>, <code>empty?</code>, <code>includes?(port)</code> and <code>events_for(port)</code> to inspect
-registrations, not readiness. Use <code>events.includes?(port, :rx_ready)</code> to check a
-specific flag. A combined mask matches only if all requested flags are
-registered. A closed set reports no registrations.
-<code>events[port]?</code> returns the registered mask or <code>nil</code>; <code>events[port]</code> raises
-<code>KeyError</code> if the port is absent. Use <code>events.fetch(port, :none)</code> for a
-default mask or <code>events.fetch(port, nil)</code> for the same result as <code>events[port]?</code>.
-Use <code>events.fetch(port, fallback: false)</code> for an arbitrary eager fallback.
-A positional <code>:none</code> becomes an event mask; <code>fallback: :none</code> stays a symbol.
-Use <code>events.fetch(port) { |missing| ... }</code> to compute a fallback only when the
-port is absent or the set is closed. Stale registrations raise
-<code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code> instead of using any fallback.</p>
-<p>Each registration query, including <code>size</code> and <code>empty?</code>, checks every registered
-connection (O(n)). Use <code>each_registration</code> to visit ports and masks together,
-or <code>each_port</code> for just the ports. Both visit registrations in insertion order.
-<code>each_port(:rx_ready)</code> selects ports <strong>registered</strong> for input, not necessarily
-ports with data ready. A combined filter requires all requested flags.
-Ports added inside the block are not visited until the next iteration.
-Closing the set stops iteration.</p>
-<p>For repeated queries, take a snapshot with <code>events.ports</code>,
-<code>events.ports(:rx_ready)</code> or <code>events.to_h</code>. The arrays and the identity-keyed
-hash of ports to masks retain the original port objects in registration order.
-Later changes to the set do not change these collections. The ports themselves
-can still close or reopen, so a snapshot is not a readiness or lifetime check.</p>
-<p>For iterator operations, use <code>events.ports.each</code> or <code>events.to_h.each</code>.
-These iterate over an array or hash built up front, not the live event set.
-For example, the iterator can outlive the set that supplied its registrations:</p>
-<pre><code class="language-crystal">registrations <span class="o">=</span> <span class="t">SerialPort</span><span class="t">::</span><span class="t">EventSet</span>.open <span class="k">do</span> <span class="o">|</span>events<span class="o">|</span>
-  events.add(port, <span class="n">:rx_ready</span>)
-  events.to_h.each
+<p>For one port, use <code>SerialPort::EventSet.open(port, :rx_ready)</code> with a block.</p>
+</details>
+<blockquote>
+<p>[!CAUTION]
+<strong>Close the set before closing any registered port.</strong> Closing or reopening a
+port invalidates its registration, even if its native handle stays the same.
+The next registration query, addition or wait closes the set and
+raises <code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code>. Closing a set does not close its ports.</p>
+</blockquote>
+<details>
+<summary>Inspect event registrations and platform details</summary>
+<p>| Task | API |
+| --- | --- |
+| Count or check for registrations | <code>size</code>, <code>empty?</code>, <code>includes?(port)</code> |
+| Check all selected flags | <code>includes?(port, :rx_ready)</code> |
+| Get a mask | <code>events_for(port)</code>, <code>events[port]?</code> |
+| Get a mask or raise <code>KeyError</code> | <code>events[port]</code> |
+| Supply a fallback for an absent port | <code>fetch(port, :none)</code>, <code>fetch(port, nil)</code>, <code>fetch(port, fallback: false)</code> or a fallback block |</p>
+<p>Use <code>each_registration</code> to visit ports and masks together in insertion order.
+Combined filters require all requested flags. Additions inside an iteration block
+are not visited until the next iteration; closing the set stops iteration.
+Every registration query checks all connections for staleness (O(n)).
+A closed set is empty; stale registrations raise instead of returning a fallback.</p>
+<p>For repeated queries or iterator operations, take a snapshot with <code>ports</code>,
+<code>ports(:rx_ready)</code> or <code>to_h</code>. The independent collections contain the original
+port objects, not copies. They can outlive the set but don't guarantee that
+the ports are still open.</p>
+<ul>
+<li>Combine event flags in one registration per port. Register at least one port
+before waiting. A native registration failure closes the set.</li>
+<li>POSIX waits retry interrupted polls against a monotonic deadline. The polling
+budget starts after setup, rounds up to milliseconds, and invalid descriptors
+raise <code><a href="SerialPort/OSError.html">SerialPort::OSError</a></code>.</li>
+<li>Windows allows 64 wait handles per set. RX and error share a handle; TX uses
+another. Exceeding the limit raises <code>ArgumentError</code> without changing the set.</li>
+</ul>
+</details>
+<h3><a id="inspect-what-happened-posix" class="anchor" href="#inspect-what-happened-posix">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Inspect what happened (POSIX)</h3>
+<pre><code class="language-crystal">buffer <span class="o">=</span> <span class="t">Bytes</span>.new(<span class="n">1024</span>)
+status <span class="o">=</span> port.wait_result(<span class="n">:rx_ready</span>, timeout: <span class="n">1</span>.second)
+
+puts <span class="s">&quot;Timed out&quot;</span> <span class="k">if</span> status.timeout?
+<span class="k">if</span> status.rx_ready?
+  port.read_nonblock(buffer) { <span class="o">|</span>bytes<span class="o">|</span> <span class="t">STDOUT</span>.write(bytes) }
 <span class="k">end</span>
-first_input <span class="o">=</span> registrations.find { <span class="o">|</span>_, mask<span class="o">|</span> mask.rx_ready? }
-pp first_input</code></pre>
-<p>With multiple ports, check each one after the wait. Serialize access to
-the set and coordinate with every registered port. Close the set before
-closing any port. A closed or reopened port invalidates the registration
-even if the OS reuses its handle. The next query, add or wait closes the stale set
-and raises <code><a href="SerialPort/ClosedError.html">SerialPort::ClosedError</a></code>. A native registration failure also
-closes the set. Sets cannot be duplicated.</p>
-<h3><a id="ownership-and-concurrency" class="anchor" href="#ownership-and-concurrency">
+puts <span class="s">&quot;Hangup&quot;</span> <span class="k">if</span> status.hangup?
+puts <span class="s">&quot;Device error&quot;</span> <span class="k">if</span> status.error?</code></pre>
+<p><code>WaitStatus</code> flags can overlap: a hangup or error can accompany readable data,
+even if not requested. If input is ready, try reading it before closing.
+Readiness is a snapshot, not a guarantee of success.</p>
+<blockquote>
+<p>[!WARNING]
+An error-only wait is not a portable disconnect monitor. On some systems
+a hangup does not wake it. Include <code>:rx_ready</code> when monitoring input.</p>
+</blockquote>
+<details>
+<summary>POSIX: readiness results and reusable storage</summary>
+<p><code>events.wait_result(timeout)</code> returns a new hash of ports with observed events.
+Keys use object identity, in registration order. An empty hash means timeout.
+For repeated waits, reuse an identity-keyed destination:</p>
+<pre><code class="language-crystal"><span class="t">SerialPort</span><span class="t">::</span><span class="t">EventSet</span>.open(port, <span class="n">:rx_ready</span>) <span class="k">do</span> <span class="o">|</span>events<span class="o">|</span>
+  ready <span class="o">=</span> <span class="t">Hash</span>(<span class="t">SerialPort</span><span class="t">::</span><span class="t">Port</span>, <span class="t">SerialPort</span><span class="t">::</span><span class="t">WaitStatus</span>).new.compare_by_identity
+
+  <span class="n">10</span>.times <span class="k">do</span>
+    events.wait_result_into(ready, timeout: <span class="n">100</span>.milliseconds)
+    ready.each { <span class="o">|</span>device, status<span class="o">|</span> puts <span class="s">&quot;</span><span class="i">#{</span>device.name<span class="i">}</span><span class="s">: </span><span class="i">#{</span>status<span class="i">}</span><span class="s">&quot;</span> }
+  <span class="k">end</span>
+<span class="k">end</span></code></pre>
+<p><code>wait_result_into</code> returns the same hash. Validation errors leave it unchanged;
+timeouts and polling failures leave it empty. Do not share the hash during a wait.
+Nested waits and registrations from destination callbacks raise <code>InvalidStateError</code>.
+Use <code>wait_result</code> to keep independent snapshots.</p>
+</details>
+<h2><a id="signals-and-breaks" class="anchor" href="#signals-and-breaks">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Ownership and concurrency</h3>
-<p>Each port owns its native descriptor. <code>port.dup</code> creates an independent closed
-port for the same device. Use <code>SerialPort::Port.copy_from(ptr)</code> to copy a
-borrowed native descriptor without taking ownership of it. Discovery and
-<code>copy_from</code> return base ports by default, even on a subclass. Override
-<code>copy_from</code> to customize how a subclass constructs discovered ports.
-<code>config.dup</code>
-copies all settings. These copies represent the device or its settings,
-not subclass-specific state: <code>dup</code> returns a base <code>Port</code> or <code>Port::Config</code>.
-The same applies to the new configurations returned by <code>with</code> and <code>merge</code>.</p>
-<p><code>port.handle</code> borrows the open connection’s OS handle. Use <code>port.handle?</code> to
-get <code>nil</code> instead of raising when the port is closed or retired. Native
-errors still raise. Keep the owner alive while using a borrowed pointer from
-<code>to_unsafe</code> or a handle. Never close the borrowed handle or use it after the
-connection closes.</p>
-<p>Close ports explicitly or use block-scoped <code>Port.open</code>. If the operation and
-cleanup both fail, the library propagates the operation exception and tries
-to log the close failure. A failed close retires that port permanently because the OS may
-already have released its handle. <code>closed?</code> includes both reusable closed
-ports and retired ports. Use <code>reopenable?</code> to identify a reusable closed port.
-When <code>retired?</code> is true, construct a fresh port
-to reconnect.</p>
-<p>Separate ports may be used concurrently. On POSIX and with patched
-libserialport 0.1.2 on Windows, a shared port permits one reader and one
-writer at the same time. On stock Windows builds, serialize reads and
-writes because they update shared timeout settings without locking.
-The wrapper does no locking. Coordinate access across threads and fibers,
-including across yields in a block.</p>
+</a>Signals and breaks</h2>
+<p>Read the input lines once to check several flags from the same snapshot:</p>
+<pre><code class="language-crystal">signals <span class="o">=</span> port.signals
+
+puts <span class="s">&quot;CTS and DSR asserted&quot;</span> <span class="k">if</span> signals.cts? <span class="o">&amp;&amp;</span> signals.dsr?
+puts <span class="s">&quot;Carrier detected&quot;</span> <span class="k">if</span> signals.dcd?
+puts <span class="s">&quot;Ringing&quot;</span> <span class="k">if</span> signals.ri?</code></pre>
+<p>To send a timed break, use a positive duration:</p>
+<pre><code class="language-crystal">port.send_break(<span class="n">100</span>.milliseconds)</code></pre>
+<details>
+<summary>Control the break interval yourself</summary>
+<pre><code class="language-crystal">port.with_break { sleep <span class="n">100</span>.milliseconds }</code></pre>
+<p>Both scoped forms attempt to release the break even if the block raises.
+They leave a replacement connection alone. Give the scope exclusive access
+to the port, including while the fiber sleeps.</p>
 <ul>
-<li>Reads include input queue checks and input-only discards. Writes include
-output queue checks, drain and output-only discards.</li>
-<li>Register events with exclusive access. Serialize all operations on the
-same event set, including waits: polling updates its descriptor storage.
-For each port, a pre-registered <code>EventSet#wait</code>, <code>EventSet#wait_result</code> or
-<code>EventSet#wait_result_into</code> with RX-only or TX-only events counts as a
-read or write respectively.
-Serialize <code>Port#wait</code> and <code>Port#wait_result</code> with other port operations.
-On POSIX they poll the borrowed descriptor directly. On Windows,
-<code>Port#wait</code> registers events on each call.</li>
-<li>Serialize all other operations with respect to both sides, including open,
-close, configuration, signals, combined waits and discarding both buffers.
-Wait for active I/O to finish before closing. Use finite timeouts if a
-worker needs to stop on request.</li>
+<li>Don't nest breaks or call <code>start_break</code> or <code>end_break</code> inside a scoped break.</li>
+<li>Outside a scope, each manual request reaches the device. Requests don't
+stack: one successful <code>end_break</code> clears the tracked state.</li>
+<li><code>break_active?</code> reports the wrapper's state, not a hardware measurement.
+The shard permits breaks in any open mode, subject to driver support.</li>
 </ul>
-<p>Coordinate buffer access separately, even across different ports. Until a
-transfer finishes, keep its storage alive, give a read exclusive access to
-its destination, and do not modify a write's source. These rules also apply
-to overlapping slices of the same storage.</p>
-<p>For repeated reads, reuse a writable buffer. An allocating read that receives
-no bytes returns <code>Bytes.empty</code>. A nonempty short read can retain the entire
-requested allocation. Copy just the received bytes to keep them independently.</p>
-<h3><a id="errors" class="anchor" href="#errors">
+</details>
+<h2><a id="ownership-and-concurrency" class="anchor" href="#ownership-and-concurrency">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Errors</h3>
-<p>Rescue <code><a href="SerialPort/Failure.html">SerialPort::Failure</a></code> to handle port errors, short exact transfers
-and expired deadlines without catching unrelated I/O or argument errors.</p>
+</a>Ownership and concurrency</h2>
+<blockquote>
+<p>[!IMPORTANT]
+The wrapper does not lock ports or event sets. Coordinate access across
+threads and fibers, including across yields in a block.
+On a shared port, run one operation at a time. Wait for active I/O to
+finish before closing the port.</p>
+</blockquote>
 <ul>
-<li>Rescue <code>::ArgumentError</code> for invalid wrapper inputs such as a nonpositive
-timeout, a read-only destination or an empty event mask.</li>
-<li>Rescue <code><a href="SerialPort/DeadlineExceededError.html">SerialPort::DeadlineExceededError</a></code> (an <code>IO::TimeoutError</code>) when the
-shared budget expires before the next operation. Its <code>duration</code> and <code>elapsed</code>
-are fixed at the time expiration was detected. It carries no transfer progress.</li>
-<li>Rescue <code><a href="SerialPort/TransferFailure.html">SerialPort::TransferFailure</a></code> for short exact transfers:
+<li><strong>Ports:</strong> Keep the connection open throughout a transfer. Use finite
+timeouts if a worker needs to stop on request.</li>
+<li><strong>Event sets:</strong> Don't overlap queries, registration or waits on the same
+set. It retains its ports until closed and cannot be duplicated.</li>
+<li><strong>Buffers:</strong> Keep the storage alive. Give a read exclusive access to its
+destination. Don't modify a write's source until the write returns.
+This includes overlapping slices, even across different ports.</li>
+</ul>
+<details>
+<summary>Resource ownership and advanced synchronization</summary>
 <ul>
-<li><code><a href="SerialPort/TransferTimeoutError.html">SerialPort::TransferTimeoutError</a></code> (an <code>IO::TimeoutError</code>) for a timeout.</li>
-<li><code><a href="SerialPort/IncompleteTransferError.html">SerialPort::IncompleteTransferError</a></code> (an <code>IO::Error</code>) for an unexpected
-short count without a timeout.</li>
+<li>Copies: <code>port.dup</code> creates an independent closed base port; <code>SerialPort::Port.copy_from(ptr)</code>
+copies a borrowed descriptor. Override <code>copy_from</code> to customize discovery.
+<code>config.dup</code>, <code>config.with</code> and <code>config.merge</code> create independent base configurations.
+These copies do not preserve subclass-specific state.</li>
+<li><code>handle</code> borrows the OS handle; <code>handle?</code> returns <code>nil</code> on closed or retired
+ports but still raises native errors. Keep owners alive while using borrowed
+handles or pointers from <code>to_unsafe</code>; never close borrowed handles or use
+them after the connection closes.</li>
 </ul>
-</li>
-<li>Rescue <code><a href="SerialPort/Error.html">SerialPort::Error</a></code> for port state and native errors, or a specific subclass:
-<ul>
-<li><code><a href="SerialPort/InvalidStateError.html">SerialPort::InvalidStateError</a></code> for incompatible access modes, a scoped
-open on an open port or conflicting break operations. Its subclasses
-include <code>ClosedError</code> for
-unusable connections or event sets and <code>ConfigurationConflictError</code> for
-conflicting writes during snapshot editing.</li>
-<li><code><a href="SerialPort/UnsupportedOperationError.html">SerialPort::UnsupportedOperationError</a></code> for operations the wrapper
-disallows, such as duplicating an event set.</li>
-<li><code><a href="SerialPort/NativeError.html">SerialPort::NativeError</a></code> for libserialport failures, including
-<code><a href="SerialPort/InvalidArgumentError.html">SerialPort::InvalidArgumentError</a></code>. Inspect <code>return_code</code> for the native
-result and <code>os_error_code</code> on <code><a href="SerialPort/OSError.html">SerialPort::OSError</a></code> for the OS error.</li>
-</ul>
-</li>
-</ul>
+<p>When coordinating separate read/write access, input queue checks and input-only
+discards count as reads; output queue checks, output-only discards and <code>drain</code>
+count as writes. A pre-registered RX-only or TX-only wait counts as a read or
+write, respectively. Register with exclusive access and serialize
+<code>Port#wait</code> and <code>Port#wait_result</code> with other port operations.</p>
+</details>
+<h2><a id="handle-errors" class="anchor" href="#handle-errors">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Handle errors</h2>
+<p>If a scoped port operation and its cleanup both fail, the original exception
+takes precedence. The shard tries to log the cleanup failure under <code>serialport</code>.</p>
+<h3><a id="check-transfer-progress" class="anchor" href="#check-transfer-progress">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Check transfer progress</h3>
+<p>The following example expects a four-byte reply:</p>
+<pre><code class="language-crystal"><span class="k">begin</span>
+  reply <span class="o">=</span> port.read_fully(<span class="n">4</span>, timeout: <span class="n">1</span>.second)
+  puts reply.hexstring
+<span class="k">rescue</span> ex : <span class="t">SerialPort</span><span class="t">::</span><span class="t">TransferFailure</span>
+  <span class="t">STDERR</span>.puts <span class="s">&quot;Received </span><span class="i">#{</span>ex.transferred<span class="i">}</span><span class="s"> of </span><span class="i">#{</span>ex.expected<span class="i">}</span><span class="s"> bytes&quot;</span>
+  <span class="k">if</span> prefix <span class="o">=</span> ex.partial
+    <span class="t">STDERR</span>.puts prefix.hexstring <span class="k">unless</span> prefix.empty?
+  <span class="k">end</span>
+<span class="k">end</span></code></pre>
+<blockquote>
+<p>[!WARNING]
+A timeout doesn't mean that nothing happened. Retrying an entire write
+after a partial transfer can send the same bytes twice.</p>
+</blockquote>
+<details>
+<summary>Inspect a failed transfer and identify the remaining bytes</summary>
+<p>Rescue <code><a href="SerialPort/TransferFailure.html">SerialPort::TransferFailure</a></code> for both short-transfer error types. Its
+<code>transferred</code>, <code>expected</code> and <code>remaining</code> properties count bytes, not characters.
+Use <code>read?</code>, <code>write?</code> and <code>progress?</code> to inspect the failure.</p>
+<p>For allocating and typed reads, <code>partial</code> is an independent copy of the
+received prefix (possibly empty). For writes and reads into a caller-provided
+buffer, it is <code>nil</code>; any received bytes are already in your buffer.</p>
+<pre><code class="language-crystal">payload <span class="o">=</span> <span class="s">&quot;café&quot;</span>.to_slice
+<span class="k">begin</span>
+  port.write_fully(payload, timeout: <span class="n">1</span>.second)
+<span class="k">rescue</span> error : <span class="t">SerialPort</span><span class="t">::</span><span class="t">TransferTimeoutError</span>
+  remaining <span class="o">=</span> payload[error.transferred..]
+  puts <span class="s">&quot;Accepted </span><span class="i">#{</span>error.transferred<span class="i">}</span><span class="s"> bytes; </span><span class="i">#{</span>remaining.size<span class="i">}</span><span class="s"> remain&quot;</span>
+  raise error
+<span class="k">end</span></code></pre>
+<p>A timeout can split a UTF-8 character. Slice bytes, not characters.</p>
+</details>
+<details>
+<summary>Which exception should I rescue?</summary>
+<p>Use <code><a href="SerialPort/Failure.html">SerialPort::Failure</a></code> to catch shard errors, short exact transfers and
+expired deadlines together. Invalid wrapper arguments raise <code>ArgumentError</code>
+separately. The names below are in the <code><a href="SerialPort.html">SerialPort</a></code> namespace.</p>
+<p>| Rescue | When |
+| --- | --- |
+| <code>TransferTimeoutError</code> | A timed exact transfer fell short. |
+| <code>IncompleteTransferError</code> | An exact transfer without a timeout fell short. |
+| <code>DeadlineExceededError</code> | The shared budget expired before the next operation. Check <code>duration</code> and <code>elapsed</code>. |
+| <code>InvalidStateError</code> | The operation conflicts with the mode or current state. Includes <code>ClosedError</code> and <code>ConfigurationConflictError</code>. |
+| <code>UnsupportedOperationError</code> | The wrapper doesn't support the requested operation. |
+| <code>NativeError</code> | A native operation failed. Inspect <code>return_code</code>; for <code>OSError</code>, also check <code>os_error_code</code>. |</p>
+<p><code>TransferFailure</code> covers the first two rows. <code>Error</code> covers the last three,
+not transfer failures or expired deadlines. A native <code>InvalidArgumentError</code>
+is distinct from Crystal's <code>ArgumentError</code>.</p>
+</details>
 <h2><a id="development" class="anchor" href="#development">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
 </a>Development</h2>
-<p>The <code>serialport</code> log source reports cleanup failures while another exception
-is in flight.</p>
-<p>Run <code>crystal spec</code> with Crystal 1.19.0 and the latest supported 1.x version.
-The loopback tests require a dedicated serial port with
-TX connected to RX. They change the port settings, discard queued data and write
-test bytes. To include them, run <code>SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec</code>.
-The macOS pseudo-terminal tests and Unix pipe event tests need no hardware.</p>
+<p>From the repository root, leave <code>SERIALPORT_LOOPBACK</code> unset to skip hardware tests:</p>
+<pre><code class="language-sh">shards install
+crystal spec --order random</code></pre>
+<blockquote>
+<p>[!CAUTION]
+The optional loopback specs <strong>change settings, discard data and write bytes</strong>. Use only a dedicated test port with TX connected to RX.</p>
+</blockquote>
+<details>
+<summary>Run the loopback specs on a dedicated port</summary>
+<p>Replace the example device name with your test port:</p>
+<pre><code class="language-sh">SERIALPORT_LOOPBACK=/dev/ttyUSB0 crystal spec</code></pre>
+<p>See <a href="spec/loopback_spec.cr">the loopback specs</a> for the setup and transfers.</p>
+</details>
 <h2><a id="contributing" class="anchor" href="#contributing">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
 </a>Contributing</h2>
 <ol>
-<li>Fork it (<a href="https://github.com/Sija/serialport.cr/fork">https://github.com/Sija/serialport.cr/fork</a>)</li>
-<li>Create your feature branch (<code>git checkout -b my-new-feature</code>)</li>
-<li>Commit your changes (<code>git commit -am 'Add some feature'</code>)</li>
-<li>Push to the branch (<code>git push origin my-new-feature</code>)</li>
-<li>Create a new Pull Request</li>
+<li><a href="https://github.com/Sija/serialport.cr/fork">Fork the repository</a>.</li>
+<li>Create a branch, for example <code>git switch -c feature/my-change</code>.</li>
+<li>Make your changes and run <code>crystal spec</code>.</li>
+<li>Commit your changes and push the branch to your fork.</li>
+<li>Open a pull request.</li>
 </ol>
 <h2><a id="contributors" class="anchor" href="#contributors">
   <svg class="octicon-link" aria-hidden="true">
@@ -1203,7 +1086,7 @@ The macOS pseudo-terminal tests and Unix pipe event tests need no hardware.</p>
   </svg>
 </a>Contributors</h2>
 <ul>
-<li><a href="https://github.com/Sija">@Sija</a> Sijawusz Pur Rahnama - creator, maintainer</li>
+<li><a href="https://github.com/Sija">@Sija</a> — Sijawusz Pur Rahnama, creator and maintainer</li>
 </ul>
 </div>
 </body>
