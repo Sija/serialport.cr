@@ -391,8 +391,9 @@ STDOUT.write(reply)
 ```
 
 > [!IMPORTANT]
-> Blocking calls occupy the calling thread. Omitting the timeout (or passing
-> `nil`) means there is no time limit.
+> On POSIX, waiting transfers and event waits suspend only the calling fiber,
+> so other fibers keep running. On Windows they occupy the calling thread.
+> Omitting the timeout (or passing `nil`) means there is no time limit.
 > Zero or negative timeouts raise `ArgumentError`. Use a nonblocking method
 > to try once without waiting.
 
@@ -485,9 +486,10 @@ these limits raise `ArgumentError`.
   Bound lengths from the wire before allocating a buffer.
 - Zero-length transfers skip I/O, even on a closed port. An explicit timeout
   must still be valid. Empty reads return an empty slice or zero.
-- On POSIX, blocking transfers require a valid descriptor below `FD_SETSIZE`.
-  Otherwise the shard raises `SerialPort::UnsupportedOperationError`.
-  Use event waits with nonblocking I/O instead.
+- On POSIX, a transfer that stops making progress after a hangup returns
+  the bytes received so far. Without any progress it raises
+  `SerialPort::OSError` with `EIO`.
+- `drain` blocks the calling thread on every platform.
 
 </details>
 
@@ -801,8 +803,10 @@ to the port, including while the fiber sleeps.
 > On a shared port, run one operation at a time. Wait for active I/O to
 > finish before closing the port.
 
-- **Ports:** Keep the connection open throughout a transfer. Use finite
-  timeouts if a worker needs to stop on request.
+- **Ports:** Keep the connection open throughout a transfer. On POSIX,
+  closing a port wakes fibers waiting on it, and their transfers or waits
+  raise `SerialPort::ClosedError`. Elsewhere, use finite timeouts if a
+  worker needs to stop on request.
 - **Event sets:** Don't overlap queries, registration or waits on the same
   set. It retains its ports until closed and cannot be duplicated.
 - **Buffers:** Keep the storage alive. Give a read exclusive access to its

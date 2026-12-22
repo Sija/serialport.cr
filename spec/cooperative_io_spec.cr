@@ -61,6 +61,136 @@ require "./spec_helper"
     end
   end
 
+  # Fills the pipe so the next write must wait for space.
+  private def fill(port : SerialPort::Port) : Nil
+    chunk = Bytes.new(4096)
+    while port.write_nonblock(chunk).positive?
+    end
+  end
+
+  describe SerialPort::Port, "cooperative POSIX reads" do
+    it "lets other fibers run while read_some waits, then returns the first bytes" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        deliver(writer, "ab", 60.milliseconds)
+        data = Bytes.empty
+        other_fiber_ticks { data = port.read_some(8, 2.seconds) }.should be >= 3
+        data.should eq("ab".to_slice)
+        port.close
+      end
+    end
+
+    it "waits indefinitely without blocking the thread" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        deliver(writer, "abc", 60.milliseconds)
+        buffer = Bytes.new(8)
+        other_fiber_ticks { port.read_some(buffer).should eq(3) }.should be >= 3
+        buffer[0, 3].should eq("abc".to_slice)
+        port.close
+      end
+    end
+
+    it "returns an empty result when read_some times out" do
+      IO.pipe do |reader, _|
+        port = PipePort.new(reader).tap(&.open(:read))
+        elapsed = Time::Span.zero
+        ticks = other_fiber_ticks do
+          elapsed = Time.measure { port.read_some(8, 100.milliseconds).should be_empty }
+        end
+        elapsed.should be >= 95.milliseconds
+        ticks.should be >= 5
+        port.close
+      end
+    end
+
+    it "assembles read_up_to from several deliveries, requesting only the remainder" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        deliver(writer, "ab", 20.milliseconds)
+        deliver(writer, "cd", 60.milliseconds)
+        port.read_up_to(4, 2.seconds).should eq("abcd".to_slice)
+        port.requests.first.should eq(4)
+        port.requests.last.should eq(2)
+        port.requests.uniq.sort.should eq([2, 4])
+        port.close
+      end
+    end
+
+    it "returns the received prefix when read_up_to times out" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        deliver(writer, "ab", 10.milliseconds)
+        elapsed = Time.measure do
+          port.read_up_to(4, 150.milliseconds).should eq("ab".to_slice)
+        end
+        elapsed.should be >= 145.milliseconds
+        port.close
+      end
+    end
+
+    it "keeps partial data on hangup and reports a disconnect without progress" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        spawn do
+          writer.write("ab".to_slice)
+          writer.flush
+          sleep 20.milliseconds
+          writer.close
+        end
+        # Indefinite reads must neither spin nor wait forever after a hangup.
+        port.read_up_to(4).should eq("ab".to_slice)
+        error = expect_raises(SerialPort::OSError, "Device disconnected") { port.read_up_to(4) }
+        error.os_error_code.should eq(Errno::EIO.value)
+        expect_raises(SerialPort::OSError, "Device disconnected") { port.read_some(4, 1.second) }
+        port.close
+      end
+    end
+
+    it "passes oversized counts and native errors through on the first attempt" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        writer.write("abcd".to_slice)
+        writer.flush
+        port.read_up_to(2, 1.second).should eq("ab".to_slice)
+        port.requests.should eq([2])
+        reader.close
+        error = expect_raises(SerialPort::OSError) { port.read_some(4) }
+        error.os_error_code.should eq(Errno::EBADF.value)
+        port.close
+      end
+    end
+  end
+
+  describe SerialPort::Port, "cooperative POSIX writes" do
+    it "lets other fibers run while write_up_to waits for output space" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(writer).tap(&.open(:write))
+        fill(port)
+        spawn do
+          sleep 50.milliseconds
+          # One read frees enough space; another would outlive the pipe.
+          reader.read(Bytes.new(65536))
+        end
+        data = Bytes.new(1024, 7_u8)
+        other_fiber_ticks { port.write_up_to(data, 2.seconds).should eq(1024) }.should be >= 3
+        port.close
+      end
+    end
+
+    it "returns the accepted count when write_up_to times out" do
+      IO.pipe do |_, writer|
+        port = PipePort.new(writer).tap(&.open(:write))
+        fill(port)
+        elapsed = Time.measure do
+          port.write_up_to(Bytes.new(1024), 100.milliseconds).should be < 1024
+        end
+        elapsed.should be >= 95.milliseconds
+        port.close
+      end
+    end
+  end
+
   describe SerialPort::Port, "cooperative POSIX waits" do
     it "lets other fibers run during wait and wait_result" do
       IO.pipe do |reader, writer|
@@ -90,6 +220,13 @@ require "./spec_helper"
     it "wakes fibers waiting indefinitely when another fiber closes the port" do
       IO.pipe do |reader, _|
         port = PipePort.new(reader).tap(&.open(:read))
+        spawn do
+          sleep 30.milliseconds
+          port.close
+        end
+        expect_raises(SerialPort::ClosedError, "reading") { port.read_some(4) }
+
+        port.open(:read)
         spawn do
           sleep 30.milliseconds
           port.close

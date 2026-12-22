@@ -1,16 +1,11 @@
-{% if flag?(:unix) %}
-  require "c/sys/select"
-{% end %}
-
 module SerialPort
   class Port
-    private def perform_read(count : Int32, *, blocking : Bool, & : Bytes -> Int32) : Bytes
+    private def perform_read(count : Int32, & : Bytes -> Int32) : Bytes
       return Bytes.empty if count.zero?
 
       raise ::ArgumentError.new("Negative byte count") if count.negative?
 
       check_readable!
-      check_selectable_handle! if blocking
 
       buffer = Bytes.new(count)
       received = checked_transfer_count(yield(buffer), buffer.size)
@@ -18,12 +13,11 @@ module SerialPort
       buffer[0, received]
     end
 
-    private def perform_read(buffer : Bytes, *, blocking : Bool, & : Bytes -> Int32) : Int32
+    private def perform_read(buffer : Bytes, & : Bytes -> Int32) : Int32
       return 0 if buffer.empty?
 
       check_writable_buffer!(buffer)
       check_readable!
-      check_selectable_handle! if blocking
       checked_transfer_count(yield(buffer), buffer.size)
     end
 
@@ -36,16 +30,57 @@ module SerialPort
       count
     end
 
-    # libserialport's POSIX blocking transfers use FD_SET without checking
-    # whether the descriptor fits the platform's fd_set bitmap.
-    private def check_selectable_handle! : Nil
-      {% if flag?(:unix) %}
-        fd = open_handle
-        unless 0 <= fd < sizeof(LibC::FdSet) * 8
-          raise UnsupportedOperationError.new("File descriptor #{fd} is outside FD_SETSIZE; use nonblocking I/O")
+    {% if flag?(:unix) %}
+      # Transfers through nonblocking native calls. While waiting for the
+      # device, only the calling fiber is suspended, so other fibers keep
+      # running. *ms* is zero for an indefinite transfer. With *partial*, any
+      # progress completes the transfer. The block performs one nonblocking
+      # attempt at the given offset and returns its checked byte count.
+      private def cooperative_transfer(size : Int32, ms : UInt32, *, write : Bool, partial : Bool, & : Int32 -> Int32) : Int32
+        generation = open_generation
+        deadline = Deadline.new(ms.milliseconds) unless ms.zero?
+        operation = write ? "writing" : "reading"
+        done = 0
+        fd = nil
+        woke = false
+
+        loop do
+          count = yield done
+          done += count
+          return done if done == size || (partial && done.positive?)
+
+          fd ||= open_handle
+          stalled = woke && count.zero?
+          if stalled
+            # A wakeup without progress: confirm a hangup instead of spinning.
+            status = EventWait.poll_status(fd, write ? Event::TxReady : Event::RxReady)
+            if status.hangup? || status.error?
+              return done if done.positive?
+              raise OSError.new("Device disconnected", Errno::EIO.value)
+            end
+          end
+
+          remaining = deadline.try(&.remaining?)
+          return done if deadline && remaining.nil?
+
+          if stalled
+            # Readiness raced with another consumer; back off briefly.
+            sleep(remaining ? Math.min(remaining, 1.millisecond) : 1.millisecond)
+          else
+            Readiness.wait(Readiness::Target.new(fd, write, object_id), remaining)
+          end
+          check_connection!(generation, operation)
+          woke = true
         end
-      {% end %}
-    end
+      end
+
+      private def cooperative_read(dest : Bytes, ms : UInt32, *, partial : Bool) : Int32
+        cooperative_transfer(dest.size, ms, write: false, partial: partial) do |offset|
+          rest = dest + offset
+          checked_transfer_count(native_nonblocking_read(rest.to_unsafe, LibC::SizeT.new(rest.size)), rest.size)
+        end
+      end
+    {% end %}
 
     private def checked_byte_count(count : Int) : Int32
       checked_byte_count(count) { }
@@ -82,8 +117,12 @@ module SerialPort
       def read_up_to({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.transfer_ms(timeout)
 
-        perform_read({{ arg.id }}, blocking: true) do |dest|
-          native_blocking_read(dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+        perform_read({{ arg.id }}) do |dest|
+          {% if flag?(:unix) %}
+            cooperative_read(dest, ms, partial: false)
+          {% else %}
+            native_blocking_read(dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+          {% end %}
         end
       end
 
@@ -93,15 +132,19 @@ module SerialPort
       def read_some({{ arg.id }} : {{ type }}, timeout : Time::Span? = nil) : {{ result }}
         ms = Timeout.readiness_ms(timeout)
 
-        perform_read({{ arg.id }}, blocking: true) do |dest|
-          native_blocking_read_next(dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+        perform_read({{ arg.id }}) do |dest|
+          {% if flag?(:unix) %}
+            cooperative_read(dest, ms, partial: true)
+          {% else %}
+            native_blocking_read_next(dest.to_unsafe, LibC::SizeT.new(dest.size), ms)
+          {% end %}
         end
       end
 
       # Reads available bytes immediately, returning an empty slice or zero
       # when nothing is ready. A writable buffer receives the bytes in place.
       def read_nonblock({{ arg.id }} : {{ type }}) : {{ result }}
-        perform_read({{ arg.id }}, blocking: false) do |dest|
+        perform_read({{ arg.id }}) do |dest|
           native_nonblocking_read(dest.to_unsafe, LibC::SizeT.new(dest.size))
         end
       end
@@ -160,23 +203,33 @@ module SerialPort
       ms = Timeout.transfer_ms(timeout)
 
       perform_write(data) do |ptr, size|
-        check_selectable_handle!
-        native_blocking_write(ptr, size, ms)
+        {% if flag?(:unix) %}
+          cooperative_transfer(size.to_i32, ms, write: true, partial: false) do |offset|
+            rest = size.to_i32 - offset
+            checked_transfer_count(nonblocking_write_result(ptr + offset, LibC::SizeT.new(rest)), rest)
+          end
+        {% else %}
+          native_blocking_write(ptr, size, ms)
+        {% end %}
       end
     end
 
     # Returns the number of bytes accepted without waiting for space.
     def write_nonblock(data : String | Bytes) : Int32
       perform_write(data) do |ptr, size|
-        result = native_nonblocking_write(ptr, size)
-
-        {% if flag?(:unix) %}
-          # Before 0.1.2 a full output buffer was reported as SP_ERR_FAIL.
-          return 0 if result == ReturnCode::ErrFail.value && Errno.value == Errno::EAGAIN
-        {% end %}
-
-        result
+        nonblocking_write_result(ptr, size)
       end
+    end
+
+    private def nonblocking_write_result(ptr : UInt8*, size : LibC::SizeT) : Int32
+      result = native_nonblocking_write(ptr, size)
+
+      {% if flag?(:unix) %}
+        # Before 0.1.2 a full output buffer was reported as SP_ERR_FAIL.
+        return 0 if result == ReturnCode::ErrFail.value && Errno.value == Errno::EAGAIN
+      {% end %}
+
+      result
     end
 
     private def native_nonblocking_write(ptr, size)
@@ -297,7 +350,8 @@ module SerialPort
       SerialPort.check! LibSerialPort.flush(self, buffers)
     end
 
-    # Blocks until queued output has been transmitted, without a timeout.
+    # Blocks the calling thread until queued output has been transmitted,
+    # without a timeout.
     def drain : Nil
       check_writable!
       SerialPort.check! LibSerialPort.drain(self)
