@@ -134,6 +134,38 @@ jobs:
           make -j2
           test -s .libs/libserialport-0.dll
 
+  windows-native:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Preserve source line endings for patch application
+        run: git config --global core.autocrlf false
+
+      - name: Download source
+        uses: actions/checkout@v7
+
+      - name: Download libserialport 0.1.2
+        uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libserialport
+          ref: bc8f88ef3399b76da7992a99badebada419d0e19
+          path: .native/libserialport
+          persist-credentials: false
+
+      - name: Apply native patches
+        working-directory: .native/libserialport
+        shell: bash
+        run: git apply ../../patches/*.patch
+
+      - name: Build patched library and exercise real Win32 overlapped I/O
+        working-directory: .native/libserialport
+        shell: cmd
+        timeout-minutes: 3
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /std:c11 /DLIBSERIALPORT_MSBUILD /DWIN32 /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0602 /DNDEBUG /I. serialport.c timing.c windows.c "%GITHUB_WORKSPACE%\spec\native\windows_integration.c" /Fe:check-windows.exe /link setupapi.lib cfgmgr32.lib advapi32.lib || exit /b 1
+          check-windows.exe
+
   test-windows:
     runs-on: windows-2022
     timeout-minutes: 15

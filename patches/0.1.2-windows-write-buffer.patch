@@ -1,0 +1,17 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -1929,11 +1929,12 @@
+ 			data->dcb.BaudRate = config->baudrate;
+ 
+ 		/* Allocate write buffer for 50ms of data at baud rate. */
+-		port->write_buf_size = max(config->baudrate / (8 * 20), 1);
+-		new_buf = realloc(port->write_buf, port->write_buf_size);
++		DWORD new_buf_size = max(config->baudrate / (8 * 20), 1);
++		new_buf = realloc(port->write_buf, new_buf_size);
+ 		if (!new_buf)
+ 			RETURN_ERROR(SP_ERR_MEM, "Allocating write buffer failed");
+ 		port->write_buf = new_buf;
++		port->write_buf_size = new_buf_size;
+ 	}
+ 
+ 	if (config->bits >= 0)
