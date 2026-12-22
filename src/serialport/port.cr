@@ -6,6 +6,11 @@ module SerialPort
   class Port
     @ptr : LibSerialPort::Port*
 
+    {% if flag?(:unix) %}
+      # The poller reused by this port's waits.
+      protected getter readiness_slot = Readiness::Slot.new
+    {% end %}
+
     # Shows local lifecycle state without querying the device.
     def inspect(io : IO) : Nil
       io << "#<" << self.class

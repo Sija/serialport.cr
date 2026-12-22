@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "socket"
 
 {% if flag?(:unix) %}
   # Routes the native nonblocking calls to one end of a pipe, so transfers
@@ -11,7 +12,9 @@ require "./spec_helper"
     # that stays readable without a hangup.
     property? stuck = false
 
-    def initialize(io : IO::FileDescriptor)
+    @fd : Int32
+
+    def initialize(io : IO::FileDescriptor | Socket)
       super()
       @fd = io.fd
       LibC.fcntl(@fd, LibC::F_SETFL, LibC.fcntl(@fd, LibC::F_GETFL, 0) | LibC::O_NONBLOCK)
@@ -80,7 +83,7 @@ require "./spec_helper"
   end
 
   # Empties the pipe without waiting, so its writer sees space again.
-  private def drain(reader : IO::FileDescriptor) : Nil
+  private def drain(reader : IO::FileDescriptor | Socket) : Nil
     fd = reader.fd
     LibC.fcntl(fd, LibC::F_SETFL, LibC.fcntl(fd, LibC::F_GETFL, 0) | LibC::O_NONBLOCK)
     buffer = Bytes.new(65536)
@@ -441,17 +444,139 @@ require "./spec_helper"
     SerialPort::Readiness::Owner.new(port, port.@open_generation)
   end
 
+  # Whether waits can watch several descriptors at once, reusing pollers.
+  private def multi_target? : Bool
+    !SerialPort::Readiness::Poller::SINGLE_TARGET
+  end
+
+  private def slot_poller(port : SerialPort::Port | SerialPort::EventSet)
+    port.@readiness_slot.@poller
+  end
+
+  private def poller_closed?(poller : SerialPort::Readiness::Poller) : Bool
+    poller.@io.try(&.closed?) || false
+  end
+
+  describe SerialPort::Readiness, "poller reuse" do
+    it "reuses one poller across a port's waits and closes it with the port" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        port.read_some(4, 20.milliseconds).should be_empty
+        first = slot_poller(port).should_not be_nil
+        deliver(writer, "a", 20.milliseconds)
+        port.read_some(4, 2.seconds).should eq("a".to_slice)
+        port.wait_result(:rx_ready, 20.milliseconds).timeout?.should be_true
+        slot_poller(port).should be(first)
+
+        port.close
+        slot_poller(port).should be_nil
+        poller_closed?(first).should be_true
+
+        port.open(:read)
+        port.read_some(4, 20.milliseconds).should be_empty
+        slot_poller(port).should_not be(first)
+        port.close
+      end
+    end
+
+    it "closes a port's poller only once the wait woken by closing returns" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      IO.pipe do |reader, _|
+        port = PipePort.new(reader).tap(&.open(:read))
+        retiring = false
+        poller_open = false
+        spawn do
+          sleep 30.milliseconds
+          port.close
+          retiring = port.@readiness_slot.@retiring
+          poller_open = slot_poller(port).try { |poller| !poller_closed?(poller) } || false
+        end
+        expect_raises(SerialPort::ClosedError) { port.read_some(4) }
+        retiring.should be_true
+        poller_open.should be_true
+        slot_poller(port).should be_nil
+      end
+    end
+
+    it "alternates directions on one descriptor with the same poller" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      UNIXSocket.pair do |local, remote|
+        port = PipePort.new(local).tap(&.open(:read_write))
+        poller = nil
+        2.times do
+          fill(port)
+          spawn do
+            sleep 30.milliseconds
+            drain(remote)
+          end
+          port.write_up_to(Bytes.new(1024, 1_u8), 2.seconds).should eq(1024)
+          drain(remote)
+
+          deliver(remote, "x", 20.milliseconds)
+          port.read_some(4, 2.seconds).should eq("x".to_slice)
+          poller ||= slot_poller(port)
+          slot_poller(port).should be(poller)
+        end
+        port.close
+      end
+    end
+
+    it "reuses one poller across an event set's waits and closes it with the set" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        set = SerialPort::EventSet.new
+        set.add(port, :rx_ready)
+        set.wait_result(20.milliseconds).should be_empty
+        poller = slot_poller(set).should_not be_nil
+        deliver(writer, "a", 20.milliseconds)
+        set.wait_result(2.seconds)[port].rx_ready?.should be_true
+        slot_poller(set).should be(poller)
+        set.close
+        slot_poller(set).should be_nil
+        port.close
+      end
+    end
+
+    it "does not return early for events left from an earlier wait" do
+      IO.pipe do |reader, writer|
+        owner = live_owner
+        target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
+        writer.write("a".to_slice)
+        writer.flush
+        SerialPort::Readiness.wait(target, 2.seconds).should be_true
+        reader.read(Bytes.new(1))
+
+        elapsed = Time.measure { SerialPort::Readiness.wait(target, 100.milliseconds).should be_false }
+        elapsed.should be >= 95.milliseconds
+
+        deliver(writer, "b", 30.milliseconds)
+        elapsed = Time.measure { SerialPort::Readiness.wait(target, 2.seconds).should be_true }
+        elapsed.should be < 1.second
+        owner.port.close
+      end
+    end
+  end
+
   describe SerialPort::Readiness do
     it "skips the wait when the owner's connection changed before it registered" do
       IO.pipe do |reader, _|
         port = TestPort.new.tap(&.open(:read))
         owner = live_owner(port)
         port.close
-        target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
+        target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
         Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }.should be < 100.milliseconds
+        # A poller built for the closed connection is not kept.
+        slot_poller(port).should be_nil
 
         port.open(:read)
         Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }.should be < 100.milliseconds
+        slot_poller(port).should be_nil
         port.close
       end
     end
@@ -460,7 +585,7 @@ require "./spec_helper"
       port = TestPort.new.tap(&.open(:read))
       owner = live_owner(port)
       port.close
-      target = SerialPort::Readiness::Target.new(1_000_000, false, owner)
+      target = SerialPort::Readiness::Target.new(1_000_000, :read, owner)
       log = SerialPort::Log
       backend, level = log.backend, log.level
       output = IO::Memory.new
@@ -478,7 +603,7 @@ require "./spec_helper"
 
     it "polls instead when descriptors cannot be watched, logging it once" do
       # Far above any descriptor this process opens.
-      target = SerialPort::Readiness::Target.new(1_000_000, false, live_owner)
+      target = SerialPort::Readiness::Target.new(1_000_000, :read, live_owner)
       log = SerialPort::Log
       backend, level = log.backend, log.level
       output = IO::Memory.new
@@ -501,7 +626,7 @@ require "./spec_helper"
     it "bounds an indefinite suspension, so readiness is polled again" do
       IO.pipe do |reader, _|
         owner = live_owner
-        target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
+        target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
         elapsed = Time.measure { SerialPort::Readiness.wait(target, nil) }
         elapsed.should be >= SerialPort::Readiness::MAX_SUSPENSION - 50.milliseconds
         elapsed.should be < SerialPort::Readiness::MAX_SUSPENSION + 500.milliseconds
@@ -509,20 +634,22 @@ require "./spec_helper"
     end
 
     it "watches pipe descriptors with a private poller" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
       IO.pipe do |reader, writer|
         owner = live_owner
         targets = [
-          SerialPort::Readiness::Target.new(reader.fd, false, owner),
-          SerialPort::Readiness::Target.new(writer.fd, true, owner),
+          SerialPort::Readiness::Target.new(reader.fd, :read, owner),
+          SerialPort::Readiness::Target.new(writer.fd, :write, owner),
         ]
-        SerialPort::Readiness::Poller.new(targets).close
+        SerialPort::Readiness::Poller.new.tap(&.arm(targets)).close
       end
     end
 
     it "reports whether an event ended the wait" do
       IO.pipe do |reader, writer|
         owner = live_owner
-        target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
+        target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
         SerialPort::Readiness.wait(target, 20.milliseconds).should be_false
         writer.write("a".to_slice)
         writer.flush
@@ -536,7 +663,7 @@ require "./spec_helper"
       IO.pipe do |reader, writer|
         owner = live_owner
         deliver(writer, "a", 20.milliseconds)
-        target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
+        target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
         elapsed = Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }
         elapsed.should be < 1.second
       end
@@ -547,8 +674,8 @@ require "./spec_helper"
         owner = live_owner
         LibC.fcntl(writer.fd, LibC::F_SETFL, LibC.fcntl(writer.fd, LibC::F_GETFL, 0) | LibC::O_NONBLOCK)
         targets = [
-          SerialPort::Readiness::Target.new(writer.fd, false, owner),
-          SerialPort::Readiness::Target.new(writer.fd, true, owner),
+          SerialPort::Readiness::Target.new(writer.fd, :read, owner),
+          SerialPort::Readiness::Target.new(writer.fd, :write, owner),
         ]
         # The writer has space, so the write direction wakes the wait at once.
         elapsed = Time.measure { SerialPort::Readiness.wait_any(targets, 2.seconds) }
@@ -562,7 +689,7 @@ require "./spec_helper"
         woke = Channel(SerialPort::Readiness::Owner).new(3)
         {cancelled, cancelled, other}.each do |owner|
           spawn do
-            target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
+            target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
             SerialPort::Readiness.wait(target, 300.milliseconds)
             woke.send(owner)
           end

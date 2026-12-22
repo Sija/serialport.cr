@@ -6,17 +6,18 @@ module SerialPort
       # readiness direction that the event loop can wait for.
       ERROR_POLL_INTERVAL = 10.milliseconds
 
-      # Waits for *mask* on the borrowed descriptor. The block runs after
-      # every wakeup, before polling again, to reject a replaced connection.
+      # Waits for *mask* on the borrowed descriptor, reusing the poller of the
+      # owner's port. The block runs after every wakeup, before polling again,
+      # to reject a replaced connection.
       def self.wait(fd : LibC::Int, mask : Event, timeout : Time::Span?, owner : Readiness::Owner, & : ->) : Nil
         single = StaticArray[descriptor(fd, mask)]
-        wait(single.to_slice, StaticArray[owner], timeout) { yield }
+        wait(single.to_slice, StaticArray[owner], timeout, owner.port.readiness_slot) { yield }
       end
 
       def self.wait_result(fd : LibC::Int, mask : Event, timeout : Time::Span?, owner : Readiness::Owner, & : ->) : WaitStatus
         single = StaticArray[descriptor(fd, mask)]
         descriptors = single.to_slice
-        count = poll_count(descriptors, StaticArray[owner], timeout) { yield }
+        count = poll_count(descriptors, StaticArray[owner], timeout, owner.port.readiness_slot) { yield }
         each_ready(descriptors, count) { |entry| return status(entry) }
         WaitStatus::None
       end
@@ -41,9 +42,9 @@ module SerialPort
       end
 
       # *owners* holds the owner of each descriptor, by index, so closing
-      # that owner can cancel the wait.
-      def self.wait(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(Readiness::Owner), timeout : Time::Span?, & : ->) : Nil
-        each_ready(descriptors, poll_count(descriptors, owners, timeout) { yield }) { }
+      # that owner can cancel the wait. *slot* keeps the poller between waits.
+      def self.wait(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(Readiness::Owner), timeout : Time::Span?, slot : Readiness::Slot? = nil, & : ->) : Nil
+        each_ready(descriptors, poll_count(descriptors, owners, timeout, slot) { yield }) { }
       end
 
       # Returns the number of ready descriptors, or zero on timeout.
@@ -51,7 +52,7 @@ module SerialPort
       # Each poll is nonblocking. Between polls only the calling fiber is
       # suspended, until a descriptor may be ready, so other fibers keep
       # running. poll overwrites revents on every call; fd and events are inputs.
-      def self.poll_count(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(Readiness::Owner), timeout : Time::Span?, & : ->) : Int32
+      def self.poll_count(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(Readiness::Owner), timeout : Time::Span?, slot : Readiness::Slot? = nil, & : ->) : Int32
         # Convert once. The budget starts after setup and rounds up to whole
         # milliseconds, so a sub-millisecond wait still gets one tick.
         deadline = Deadline.new(Timeout.to_ms(timeout).milliseconds) if timeout
@@ -63,7 +64,7 @@ module SerialPort
           remaining = deadline.try(&.remaining?)
           return 0 if deadline && remaining.nil?
 
-          suspend(descriptors, owners, remaining)
+          suspend(descriptors, owners, remaining, slot)
           yield
         end
       end
@@ -79,15 +80,15 @@ module SerialPort
         end
       end
 
-      private def self.suspend(descriptors, owners : Indexable(Readiness::Owner), timeout : Time::Span?) : Nil
-        targets = [] of Readiness::Target
+      private def self.suspend(descriptors, owners : Indexable(Readiness::Owner), timeout : Time::Span?, slot : Readiness::Slot?) : Nil
+        targets = Array(Readiness::Target).new(descriptors.size)
         error_only = false
 
         descriptors.each_with_index do |entry, index|
           read = (entry.events & LibPoll::POLLIN) != 0
           write = (entry.events & LibPoll::POLLOUT) != 0
-          targets << Readiness::Target.new(entry.fd, false, owners[index]) if read
-          targets << Readiness::Target.new(entry.fd, true, owners[index]) if write
+          targets << Readiness::Target.new(entry.fd, :read, owners[index]) if read
+          targets << Readiness::Target.new(entry.fd, :write, owners[index]) if write
           error_only ||= !(read || write)
         end
 
@@ -98,7 +99,7 @@ module SerialPort
         if targets.empty?
           sleep(timeout || ERROR_POLL_INTERVAL)
         else
-          Readiness.wait_any(targets, timeout)
+          Readiness.wait_any(targets, timeout, slot)
         end
         nil
       end

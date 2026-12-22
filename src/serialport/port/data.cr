@@ -92,7 +92,7 @@ module SerialPort
           else
             # A wait that times out (including the periodic re-poll) is not
             # an event, so the next empty attempt does not count as a stall.
-            woke = Readiness.wait(Readiness::Target.new(fd, write, owner), remaining)
+            woke = Readiness.wait(Readiness::Target.new(fd, write ? Readiness::Interest::Write : Readiness::Interest::Read, owner), remaining)
           end
           check_connection!(generation, operation)
         rescue ex : NativeError | ClosedError

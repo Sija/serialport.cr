@@ -14,13 +14,15 @@ module SerialPort
   # Suspends only the calling fiber until a descriptor may be ready, so other
   # fibers on the same thread keep running.
   #
-  # Each wait builds a private kqueue or epoll instance that watches the
-  # borrowed descriptors, and asks Crystal's event loop to wait until that
-  # instance becomes readable. The event loop only ever sees the instance,
-  # which the waiting fiber alone creates and closes, never a descriptor
-  # owned by libserialport. Cancellation fires a user event inside the
-  # instance, under the registry lock, and the waiter unregisters before it
-  # closes the instance, so a cancel never touches a closed descriptor.
+  # A wait uses a private kqueue or epoll instance that watches the borrowed
+  # descriptors, and asks Crystal's event loop to wait until that instance
+  # becomes readable. The event loop only ever sees the instance, never a
+  # descriptor owned by libserialport. Ports and event sets keep their
+  # instance in a `Slot` and reuse it across waits, so the event loop keeps
+  # it registered; a wait changes what it watches only when needed.
+  # Cancellation fires a user event inside the instance, under the registry
+  # lock, and the waiter unregisters before the instance can be closed, so a
+  # cancel never touches a closed descriptor.
   #
   # Before Crystal 1.22, where `EV_RECEIPT` appeared in its bindings, the
   # kqueue event loop could not register a kqueue, since it also asks for
@@ -44,7 +46,13 @@ module SerialPort
       end
     end
 
-    record Target, fd : LibC::Int, write : Bool, owner : Owner
+    # What a wait watches a descriptor for.
+    enum Interest
+      Read
+      Write
+    end
+
+    record Target, fd : LibC::Int, interest : Interest, owner : Owner
 
     # Upper bound for one wait when no poller can watch the descriptors, so a
     # failure to register them degrades to polling instead of spinning.
@@ -59,12 +67,47 @@ module SerialPort
     @@pending = Hash(UInt64, Array(Poller)).new
     @@lock = Mutex.new
 
+    # Holds a poller reused across the waits of one port or event set. The
+    # registry lock guards every field; a busy slot belongs to one waiter.
+    class Slot
+      protected property poller : Poller?
+      # Distinct owners, in order, that the poller was built for.
+      protected property owners = [] of Owner
+      protected property? busy = false
+      protected property? retiring = false
+
+      # Whether the poller was built for the owners of *targets*. Another
+      # connection may reuse descriptor numbers, so it needs a new poller.
+      protected def built_for?(targets : Indexable(Target)) : Bool
+        index = 0
+        targets.each do |target|
+          next if index.positive? && owners[index - 1] == target.owner
+          return false unless owners[index]? == target.owner
+          index += 1
+        end
+        index == owners.size
+      end
+
+      protected def build_for(targets : Indexable(Target)) : Nil
+        owners.clear
+        targets.each do |target|
+          owners << target.owner unless owners.last? == target.owner
+        end
+      end
+
+      protected def discard : Nil
+        poller.try(&.close)
+        self.poller = nil
+      end
+    end
+
     # Waits for *target* until it may be ready, the timeout expires or its
-    # owner cancels its waits. `nil` waits indefinitely. Returns `false` only
-    # if the wait ended without any event: on timeout, or at once for an
-    # owner whose connection changed.
+    # owner cancels its waits, reusing the poller of the target's port.
+    # `nil` waits indefinitely. Returns `false` only if the wait ended
+    # without any event: on timeout, or at once for an owner whose
+    # connection changed.
     def self.wait(target : Target, timeout : Time::Span?) : Bool
-      wait_any(StaticArray[target], timeout)
+      wait_any(StaticArray[target], timeout, target.owner.port.readiness_slot)
     end
 
     # Waits until any target may be ready, the timeout expires or an owner
@@ -72,43 +115,58 @@ module SerialPort
     # the check runs under the registry lock that `cancel` takes, so a wait
     # either sees the change or is registered in time to be cancelled.
     #
+    # Reuses the poller kept in *slot*, unless another wait is using it.
     # Like `wait`, returns `false` only if the wait ended without any event.
     # Polling fallbacks return `true`: a target may be ready.
-    def self.wait_any(targets : Indexable(Target), timeout : Time::Span?) : Bool
+    def self.wait_any(targets : Indexable(Target), timeout : Time::Span?, slot : Slot? = nil) : Bool
       raise ::ArgumentError.new("No readiness targets") if targets.empty?
 
-      {% if (flag?(:darwin) || flag?(:bsd)) && !LibC.has_constant?(:EV_RECEIPT) %}
+      if Poller::SINGLE_TARGET
         if targets.size > 1
           sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
           return true
         end
-      {% end %}
+        slot = nil
+      end
 
+      poller, owned = slot ? acquire(slot, targets) : {nil, false}
+      kept = slot if owned
       begin
-        poller = Poller.new(targets)
+        poller = armed(poller, targets, kept)
+        return false unless register(poller, targets)
+        begin
+          poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
+        ensure
+          unregister(poller, targets)
+        end
       rescue error : OSError
         # A port closed meanwhile can leave a stale descriptor: no fallback.
         return false unless targets.all?(&.owner.live?)
         fallback(timeout, error)
-        return true
-      end
-
-      begin
-        return false unless register(poller, targets)
-        poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
+        true
       ensure
-        unregister(poller, targets)
-        poller.close
+        if kept
+          release(kept)
+        else
+          poller.try(&.close)
+        end
       end
     end
 
-    # Wakes every fiber waiting on behalf of *port*. Call it after the port
-    # leaves its connection, so waits registering later see the change. The
-    # descriptors they borrowed are left untouched.
+    # Wakes every fiber waiting on behalf of *port* and retires the port's
+    # poller. Call it after the port leaves its connection, so waits
+    # registering later see the change. The descriptors they borrowed are
+    # left untouched.
     def self.cancel(port : Port) : Nil
       @@lock.synchronize do
         @@pending.delete(port.object_id).try &.each(&.trigger)
+        retire_locked(port.readiness_slot)
       end
+    end
+
+    # Closes the poller kept in *slot*, once no wait is using it.
+    def self.retire(slot : Slot) : Nil
+      @@lock.synchronize { retire_locked(slot) }
     end
 
     # Sleeps for at most `FALLBACK_INTERVAL`, when no poller can be used.
@@ -120,6 +178,62 @@ module SerialPort
         end
       end
       sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
+    end
+
+    # Returns *poller*, or a new one kept in *kept*, watching *targets*. On
+    # failure the poller is closed (and dropped from *kept*) before raising.
+    private def self.armed(poller : Poller?, targets : Indexable(Target), kept : Slot?) : Poller
+      unless poller
+        poller = Poller.new
+        kept.try(&.poller = poller)
+      end
+      poller.arm(targets)
+      poller
+    rescue error : OSError
+      if kept
+        kept.discard
+      else
+        poller.try(&.close)
+      end
+      raise error
+    end
+
+    # Claims *slot* for one wait. Returns its poller (or `nil` to build one)
+    # and whether the slot was claimed; a busy slot is left to its waiter.
+    private def self.acquire(slot : Slot, targets : Indexable(Target)) : {Poller?, Bool}
+      @@lock.synchronize do
+        return {nil, false} if slot.busy?
+
+        slot.busy = true
+        unless slot.built_for?(targets)
+          slot.discard
+          slot.build_for(targets)
+        end
+        {slot.poller, true}
+      end
+    end
+
+    # Frees *slot*. Its poller is closed if retired meanwhile, or if an owner
+    # left its connection: a close that found the slot empty cannot retire a
+    # poller built after it.
+    private def self.release(slot : Slot) : Nil
+      @@lock.synchronize do
+        slot.busy = false
+        if slot.retiring? || !slot.owners.all?(&.live?)
+          slot.retiring = false
+          slot.discard
+          slot.owners.clear
+        end
+      end
+    end
+
+    private def self.retire_locked(slot : Slot) : Nil
+      if slot.busy?
+        slot.retiring = true
+      else
+        slot.discard
+        slot.owners.clear
+      end
     end
 
     # Returns `false`, registering nothing, if an owner's connection changed.
@@ -145,11 +259,26 @@ module SerialPort
       end
     end
 
+    # What a poller watches one descriptor for.
+    @[Flags]
+    enum Watch : UInt8
+      Read
+      Write
+
+      def self.for(targets : Indexable(Target)) : Hash(LibC::Int, Watch)
+        watches = Hash(LibC::Int, Watch).new(Watch::None)
+        targets.each do |target|
+          watches[target.fd] |= target.interest.write? ? Write : Read
+        end
+        watches
+      end
+    end
+
     # A private kqueue or epoll instance watching borrowed descriptors, with
-    # a user event for cancellation. Level-triggered, so readiness that
-    # predates the wait still wakes it. Construction raises `OSError` when
-    # the platform cannot watch the descriptors (for example, a regular file
-    # under epoll).
+    # a user event for cancellation. Level-triggered for readiness, so
+    # readiness that predates a wait still wakes it. `arm` changes what it
+    # watches and raises `OSError` when the platform cannot watch a
+    # descriptor (for example, a regular file under epoll).
     class Poller
       def self.check!(result : LibC::Int) : LibC::Int
         return result unless result == -1
@@ -158,9 +287,13 @@ module SerialPort
         raise OSError.new(error.message, error.value)
       end
 
-      @io : IO::FileDescriptor
+      # Events retrieved at most per drain; any pending event ends a wait.
+      private DRAIN_CAPACITY = 8
 
-      {% if (flag?(:darwin) || flag?(:bsd)) && !LibC.has_constant?(:EV_RECEIPT) %}
+      {% if (flag?(:darwin) || flag?(:bsd)) && !(LibC.has_constant?(:EV_RECEIPT) && LibC.has_constant?(:EVFILT_USER)) %}
+        # Hands the event loop a duplicate of one descriptor instead.
+        SINGLE_TARGET = true
+
         {%
           dupfd_cloexec = if flag?(:darwin)
                             67
@@ -174,11 +307,17 @@ module SerialPort
         %}
         F_DUPFD_CLOEXEC = {{ dupfd_cloexec }}
 
-        @write : Bool
+        @io : IO::FileDescriptor?
+        @interest = Interest::Read
 
-        def initialize(targets : Indexable(Target))
+        def initialize
+        end
+
+        def arm(targets : Indexable(Target)) : Nil
+          raise ::ArgumentError.new("A duplicate watches one descriptor") unless targets.size == 1
+
           target = targets.first
-          @write = target.write
+          @interest = target.interest
           # Atomically close-on-exec, so a concurrent exec cannot inherit it.
           fd = Poller.check!(LibC.fcntl(target.fd, F_DUPFD_CLOEXEC, 0))
           @io = IO::FileDescriptor.new(handle: fd, close_on_finalize: true)
@@ -190,21 +329,22 @@ module SerialPort
         end
 
         def close : Nil
-          @io.close
+          @io.try(&.close)
         rescue
           # The duplicate is private; a failed close cannot affect any port.
         end
 
         # Returns `false` on timeout.
         def wait(timeout : Time::Span?) : Bool
-          return true if @io.closed?
+          io = @io
+          return true if io.nil? || io.closed?
 
-          if @write
-            @io.write_timeout = timeout
-            Crystal::EventLoop.current.wait_writable(@io)
+          if @interest.write?
+            io.write_timeout = timeout
+            Crystal::EventLoop.current.wait_writable(io)
           else
-            @io.read_timeout = timeout
-            Crystal::EventLoop.current.wait_readable(@io)
+            io.read_timeout = timeout
+            Crystal::EventLoop.current.wait_readable(io)
           end
           true
         rescue IO::TimeoutError
@@ -212,133 +352,221 @@ module SerialPort
           false
         rescue error
           # A cancelled wait, or a duplicate the event loop rejected.
-          Readiness.fallback(timeout, error) unless @io.closed?
+          Readiness.fallback(timeout, error) unless io.nil? || io.closed?
           true
         end
-      {% elsif flag?(:darwin) || flag?(:bsd) %}
-        CANCEL_IDENTIFIER = 0
+      {% else %}
+        SINGLE_TARGET = false
 
-        {% unless LibC.has_constant?(:EVFILT_USER) %}
-          # Without user events, cancellation writes to a pipe instead.
-          @wake = StaticArray(LibC::Int, 2).new(-1)
-        {% end %}
+        @io : IO::FileDescriptor
+        @watches = Hash(LibC::Int, Watch).new
 
-        def initialize(targets : Indexable(Target))
-          {% if LibC.has_method?(:kqueue1) %}
-            fd = Poller.check!(LibC.kqueue1(LibC::O_CLOEXEC))
-          {% else %}
-            fd = Poller.check!(LibC.kqueue)
-            # A kqueue is not inherited across fork; mark it anyway.
-            LibC.fcntl(fd, LibC::F_SETFD, LibC::FD_CLOEXEC)
-          {% end %}
-          @io = IO::FileDescriptor.new(handle: fd, close_on_finalize: true)
+        {% if flag?(:darwin) || flag?(:bsd) %}
+          CANCEL_IDENTIFIER = 0
 
-          begin
-            changes = Array(LibC::Kevent).new(targets.size + 1)
-            {% if LibC.has_constant?(:EVFILT_USER) %}
-              changes << kevent(CANCEL_IDENTIFIER, LibC::EVFILT_USER, LibC::EV_ADD | LibC::EV_CLEAR)
+          # Reused change and receipt buffers; a poller serves one wait at a time.
+          @changes = [] of LibC::Kevent
+          @receipts = [] of LibC::Kevent
+
+          def initialize
+            {% if LibC.has_method?(:kqueue1) %}
+              fd = Poller.check!(LibC.kqueue1(LibC::O_CLOEXEC))
             {% else %}
-              Poller.check!(LibC.pipe2(@wake, LibC::O_CLOEXEC | LibC::O_NONBLOCK))
-              changes << kevent(@wake[0], LibC::EVFILT_READ, LibC::EV_ADD)
+              fd = Poller.check!(LibC.kqueue)
+              # A kqueue is not inherited across fork; mark it anyway.
+              LibC.fcntl(fd, LibC::F_SETFD, LibC::FD_CLOEXEC)
             {% end %}
-            targets.each do |target|
-              filter = target.write ? LibC::EVFILT_WRITE : LibC::EVFILT_READ
-              changes << kevent(target.fd, filter, LibC::EV_ADD)
-            end
-            Poller.check!(LibC.kevent(fd, changes.to_unsafe, changes.size, nil, 0, nil))
-          rescue ex
-            close
-            raise ex
-          end
-        end
+            @io = IO::FileDescriptor.new(handle: fd, close_on_finalize: true)
 
-        def trigger : Nil
-          {% if LibC.has_constant?(:EVFILT_USER) %}
+            begin
+              change = kevent(CANCEL_IDENTIFIER, LibC::EVFILT_USER, LibC::EV_ADD | LibC::EV_CLEAR)
+              Poller.check!(LibC.kevent(fd, pointerof(change), 1, nil, 0, nil))
+            rescue ex
+              close
+              raise ex
+            end
+          end
+
+          # Re-arms readiness watches on every wait, deleting and re-adding
+          # them in one change list. Deleting drops events left from earlier
+          # waits, so a new event always reaches the event loop, without
+          # retrieving events: on macOS, retrieving events from a kqueue
+          # delays the next wakeup through the event loop by about 12 µs.
+          def arm(targets : Indexable(Target)) : Nil
+            watches = Watch.for(targets)
+            changes = @changes.clear
+            @watches.each do |fd, watch|
+              filter_changes(changes, fd, watch, watches.fetch(fd, Watch::None))
+            end
+            watches.each do |fd, watch|
+              filter_changes(changes, fd, Watch::None, watch) unless @watches.has_key?(fd)
+            end
+            @watches = watches unless watches == @watches
+            return if changes.empty?
+
+            receipts = @receipts
+            (changes.size - receipts.size).times { receipts << LibC::Kevent.new }
+            begin
+              count = Poller.check!(LibC.kevent(@io.fd, changes.to_unsafe, changes.size, receipts.to_unsafe, changes.size, nil))
+              count.times do |index|
+                receipt = receipts.unsafe_fetch(index)
+                next unless receipt.flags.bits_set?(LibC::EV_ERROR) && receipt.data != 0
+                # A closed descriptor has already left the instance.
+                next if receipt.data.in?(Errno::ENOENT.value, Errno::EBADF.value) && deleting?(changes, receipt)
+
+                error = Errno.new(receipt.data.to_i32)
+                raise OSError.new(error.message, error.value)
+              end
+            rescue ex
+              # The watched set is unknown now: rebuild from scratch next time.
+              @watches = Hash(LibC::Int, Watch).new
+              raise ex
+            end
+          end
+
+          def trigger : Nil
             change = kevent(CANCEL_IDENTIFIER, LibC::EVFILT_USER, 0, LibC::NOTE_TRIGGER)
             LibC.kevent(@io.fd, pointerof(change), 1, nil, 0, nil)
-          {% else %}
-            byte = 1_u8
-            LibC.write(@wake[1], pointerof(byte), 1)
-          {% end %}
-        end
-
-        def close : Nil
-          {% unless LibC.has_constant?(:EVFILT_USER) %}
-            @wake.each { |end_fd| LibC.close(end_fd) unless end_fd == -1 }
-            @wake = StaticArray(LibC::Int, 2).new(-1)
-          {% end %}
-          @io.close
-        rescue
-          # The instance is private; a failed close cannot affect any port.
-        end
-
-        private def kevent(ident, filter, flags, fflags = 0) : LibC::Kevent
-          event = LibC::Kevent.new
-          event.ident = typeof(event.ident).new(ident)
-          event.filter = filter
-          event.flags = flags
-          event.fflags = typeof(event.fflags).new(fflags)
-          event
-        end
-      {% elsif flag?(:linux) || flag?(:solaris) %}
-        @cancel : LibC::Int
-
-        def initialize(targets : Indexable(Target))
-          fd = Poller.check!(LibC.epoll_create1(LibC::EPOLL_CLOEXEC))
-          @io = IO::FileDescriptor.new(handle: fd, close_on_finalize: true)
-          @cancel = LibC.eventfd(0, LibC::EFD_CLOEXEC)
-
-          begin
-            Poller.check!(@cancel)
-            control(@cancel, LibC::EPOLLIN)
-            # epoll accepts each descriptor once: combine both directions.
-            masks = Hash(LibC::Int, UInt32).new(0_u32)
-            targets.each do |target|
-              masks[target.fd] |= target.write ? LibC::EPOLLOUT : LibC::EPOLLIN
-            end
-            masks.each { |target_fd, events| control(target_fd, events) }
-          rescue ex
-            close
-            raise ex
           end
-        end
 
-        def trigger : Nil
-          value = 1_u64
-          LibC.write(@cancel, pointerof(value), sizeof(UInt64))
-        end
-
-        def close : Nil
-          LibC.close(@cancel) unless @cancel == -1
-          @cancel = -1
-          begin
+          def close : Nil
             @io.close
           rescue
             # The instance is private; a failed close cannot affect any port.
           end
-        end
 
-        private def control(target_fd : LibC::Int, events : UInt32) : Nil
-          event = LibC::EpollEvent.new(events: events)
-          event.data.fd = target_fd
-          Poller.check!(LibC.epoll_ctl(@io.fd, LibC::EPOLL_CTL_ADD, target_fd, pointerof(event)))
-        end
-      {% else %}
-        def initialize(targets : Indexable(Target))
-          raise OSError.new("No readiness poller on this platform", Errno::ENOSYS.value)
-        end
+          # Re-arming already drops events left from earlier waits.
+          private def drain : Bool
+            false
+          end
 
-        def trigger : Nil
-        end
+          # Appends the changes from *before* to *after* for one descriptor,
+          # re-arming filters that stay watched.
+          private def filter_changes(changes : Array(LibC::Kevent), fd : LibC::Int, before : Watch, after : Watch) : Nil
+            changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_DELETE | LibC::EV_RECEIPT) if before.read?
+            changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_ADD | LibC::EV_RECEIPT) if after.read?
+            changes << kevent(fd, LibC::EVFILT_WRITE, LibC::EV_DELETE | LibC::EV_RECEIPT) if before.write?
+            changes << kevent(fd, LibC::EVFILT_WRITE, LibC::EV_ADD | LibC::EV_RECEIPT) if after.write?
+          end
 
-        def close : Nil
-        end
-      {% end %}
+          private def deleting?(changes : Array(LibC::Kevent), receipt : LibC::Kevent) : Bool
+            changes.any? do |change|
+              change.ident == receipt.ident && change.filter == receipt.filter &&
+                change.flags.bits_set?(LibC::EV_DELETE)
+            end
+          end
 
-      {% unless (flag?(:darwin) || flag?(:bsd)) && !LibC.has_constant?(:EV_RECEIPT) %}
+          private def kevent(ident, filter, flags, fflags = 0) : LibC::Kevent
+            event = LibC::Kevent.new
+            event.ident = typeof(event.ident).new(ident)
+            event.filter = filter
+            event.flags = flags
+            event.fflags = typeof(event.fflags).new(fflags)
+            event
+          end
+        {% elsif flag?(:linux) || flag?(:solaris) %}
+          @cancel : LibC::Int
+
+          def initialize
+            fd = Poller.check!(LibC.epoll_create1(LibC::EPOLL_CLOEXEC))
+            @io = IO::FileDescriptor.new(handle: fd, close_on_finalize: true)
+            @cancel = LibC.eventfd(0, LibC::EFD_CLOEXEC)
+
+            begin
+              Poller.check!(@cancel)
+              control(LibC::EPOLL_CTL_ADD, @cancel, LibC::EPOLLIN)
+            rescue ex
+              close
+              raise ex
+            end
+          end
+
+          def arm(targets : Indexable(Target)) : Nil
+            watches = Watch.for(targets)
+            return if watches == @watches
+
+            begin
+              @watches.each do |fd, watch|
+                next if watches.has_key?(fd)
+                # A closed descriptor has already left the instance.
+                LibC.epoll_ctl(@io.fd, LibC::EPOLL_CTL_DEL, fd, nil)
+              end
+              watches.each do |fd, watch|
+                if before = @watches[fd]?
+                  control(LibC::EPOLL_CTL_MOD, fd, mask(watch)) unless before == watch
+                else
+                  control(LibC::EPOLL_CTL_ADD, fd, mask(watch))
+                end
+              end
+              @watches = watches
+            rescue ex
+              # The watched set is unknown now: rebuild from scratch next time.
+              @watches = Hash(LibC::Int, Watch).new
+              raise ex
+            end
+          end
+
+          def trigger : Nil
+            value = 1_u64
+            LibC.write(@cancel, pointerof(value), sizeof(UInt64))
+          end
+
+          def close : Nil
+            LibC.close(@cancel) unless @cancel == -1
+            @cancel = -1
+            begin
+              @io.close
+            rescue
+              # The instance is private; a failed close cannot affect any port.
+            end
+          end
+
+          # Retrieves pending events without waiting. Returns whether any was.
+          private def drain : Bool
+            events = uninitialized LibC::EpollEvent[DRAIN_CAPACITY]
+            LibC.epoll_wait(@io.fd, events.to_unsafe, DRAIN_CAPACITY, 0) > 0
+          end
+
+          private def mask(watch : Watch) : UInt32
+            events = 0_u32
+            events |= LibC::EPOLLIN if watch.read?
+            events |= LibC::EPOLLOUT if watch.write?
+            events
+          end
+
+          private def control(operation : LibC::Int, target_fd : LibC::Int, events : UInt32) : Nil
+            event = LibC::EpollEvent.new(events: events)
+            event.data.fd = target_fd
+            Poller.check!(LibC.epoll_ctl(@io.fd, operation, target_fd, pointerof(event)))
+          end
+        {% else %}
+          def initialize
+            raise OSError.new("No readiness poller on this platform", Errno::ENOSYS.value)
+          end
+
+          def arm(targets : Indexable(Target)) : Nil
+          end
+
+          def trigger : Nil
+          end
+
+          def close : Nil
+          end
+
+          private def drain : Bool
+            false
+          end
+        {% end %}
+
         # Suspends the calling fiber until the instance reports an event or
         # the timeout expires. Returns `false` on timeout.
+        #
+        # Pending events are retrieved first: a reused instance may hold
+        # events from earlier waits, which would otherwise keep it from
+        # signalling new ones to the event loop.
         def wait(timeout : Time::Span?) : Bool
+          return true if drain
+
           @io.read_timeout = timeout
           Crystal::EventLoop.current.wait_readable(@io)
           true

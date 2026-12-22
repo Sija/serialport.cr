@@ -47,6 +47,8 @@ module SerialPort
     {% if flag?(:unix) %}
       @descriptors = [] of LibPoll::Descriptor
       @closed = true
+      # The poller reused by this set's waits.
+      @readiness_slot = Readiness::Slot.new
     {% else %}
       @ptr = Pointer(LibSerialPort::EventSet).null
     {% end %}
@@ -267,6 +269,7 @@ module SerialPort
       {% if flag?(:unix) %}
         @descriptors = [] of LibPoll::Descriptor
         @closed = true
+        Readiness.retire(@readiness_slot)
       {% else %}
         LibSerialPort.free_event_set(@ptr)
         @ptr = Pointer(LibSerialPort::EventSet).null
@@ -364,7 +367,7 @@ module SerialPort
         validate_wait!(timeout)
 
         {% if flag?(:unix) %}
-          EventWait.wait(@descriptors, Owners.new(@registrations), timeout) { validate_registrations! }
+          EventWait.wait(@descriptors, Owners.new(@registrations), timeout, @readiness_slot) { validate_registrations! }
         {% else %}
           EventWait.wait(@ptr, timeout)
         {% end %}
@@ -403,7 +406,7 @@ module SerialPort
         callbacks = results && results.class != Hash(Port, WaitStatus)
         results.clear if results && !results.empty?
         validate_registrations! if callbacks
-        count = EventWait.poll_count(@descriptors, Owners.new(@registrations), timeout) { validate_registrations! }
+        count = EventWait.poll_count(@descriptors, Owners.new(@registrations), timeout, @readiness_slot) { validate_registrations! }
         # A capacity hint forces a larger backing allocation for a single key.
         capacity = count > 1 ? count : 0
         result = results || Hash(Port, WaitStatus).new(initial_capacity: capacity).compare_by_identity
