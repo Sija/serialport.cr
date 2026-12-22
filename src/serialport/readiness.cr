@@ -30,7 +30,8 @@ module SerialPort
   # There, a wait on one descriptor hands the event loop a close-on-exec
   # duplicate that only the waiting fiber uses, and cancellation closes it,
   # which Crystal supports while a fiber waits on it. A wait on several
-  # descriptors polls every `FALLBACK_INTERVAL` instead.
+  # descriptors, or for errors only, polls every `FALLBACK_INTERVAL` instead:
+  # a read wait on the duplicate would end at once while input is pending.
   #
   # A wakeup is only a hint: callers must check the actual state with a
   # nonblocking operation or a zero-timeout poll.
@@ -124,7 +125,7 @@ module SerialPort
       raise ::ArgumentError.new("No readiness targets") if targets.empty?
 
       if Poller::SINGLE_TARGET
-        if targets.size > 1
+        unless duplicable?(targets)
           sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
           return true
         end
@@ -182,6 +183,13 @@ module SerialPort
       sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
     end
 
+    # Whether a duplicate can watch *targets*: one direction of one
+    # descriptor. A read wait on a duplicate would end at once for an
+    # error-only target with input pending.
+    private def self.duplicable?(targets : Indexable(Target)) : Bool
+      targets.size == 1 && !targets.first.interest.error?
+    end
+
     # Returns *poller*, or a new one kept in *kept*, watching *targets*. On
     # failure the poller is closed (and dropped from *kept*) before raising.
     private def self.armed(poller : Poller?, targets : Indexable(Target), kept : Slot?) : Poller
@@ -215,13 +223,14 @@ module SerialPort
       end
     end
 
-    # Frees *slot*. Its poller is closed if retired meanwhile, or if an owner
-    # left its connection: a close that found the slot empty cannot retire a
-    # poller built after it.
+    # Frees *slot*. Its poller is closed if retired meanwhile, if it was
+    # triggered (its cancel event stays pending), or if an owner left its
+    # connection: a close that found the slot empty cannot retire a poller
+    # built after it.
     private def self.release(slot : Slot) : Nil
       @@lock.synchronize do
         slot.busy = false
-        if slot.retiring? || !slot.owners.all?(&.live?)
+        if slot.retiring? || slot.poller.try(&.triggered?) || !slot.owners.all?(&.live?)
           slot.retiring = false
           slot.discard
           slot.owners.clear
@@ -288,7 +297,8 @@ module SerialPort
     # a user event for cancellation. Level-triggered for readiness, so
     # readiness that predates a wait still wakes it. `arm` changes what it
     # watches and raises `OSError` when the platform cannot watch a
-    # descriptor (for example, a regular file under epoll).
+    # descriptor (for example, a regular file under epoll); what it watches
+    # is unknown then, so the caller closes it.
     class Poller
       def self.check!(result : LibC::Int) : LibC::Int
         return result unless result == -1
@@ -299,6 +309,11 @@ module SerialPort
 
       # Events retrieved at most per drain; any pending event ends a wait.
       private DRAIN_CAPACITY = 8
+
+      # Whether `trigger` was called: the cancel event stays pending, so a
+      # triggered poller must not serve another wait. Guarded by the
+      # registry lock, which `trigger` is called under.
+      getter? triggered = false
 
       {% if (flag?(:darwin) || flag?(:bsd)) && !(LibC.has_constant?(:EV_RECEIPT) && LibC.has_constant?(:EVFILT_USER)) %}
         # Hands the event loop a duplicate of one descriptor instead.
@@ -335,6 +350,7 @@ module SerialPort
 
         # Closing the duplicate resumes the fiber waiting on it.
         def trigger : Nil
+          @triggered = true
           close
         end
 
@@ -353,7 +369,6 @@ module SerialPort
             io.write_timeout = timeout
             Crystal::EventLoop.current.wait_writable(io)
           else
-            # Errors and hangups also wake a read wait.
             io.read_timeout = timeout
             Crystal::EventLoop.current.wait_readable(io)
           end
@@ -426,25 +441,20 @@ module SerialPort
 
             receipts = @receipts
             (changes.size - receipts.size).times { receipts << LibC::Kevent.new }
-            begin
-              count = Poller.check!(LibC.kevent(@io.fd, changes.to_unsafe, changes.size, receipts.to_unsafe, changes.size, nil))
-              count.times do |index|
-                receipt = receipts.unsafe_fetch(index)
-                next unless receipt.flags.bits_set?(LibC::EV_ERROR) && receipt.data != 0
-                # A closed descriptor has already left the instance.
-                next if receipt.data.in?(Errno::ENOENT.value, Errno::EBADF.value) && deleting?(changes, receipt)
+            count = Poller.check!(LibC.kevent(@io.fd, changes.to_unsafe, changes.size, receipts.to_unsafe, changes.size, nil))
+            count.times do |index|
+              receipt = receipts.unsafe_fetch(index)
+              next unless receipt.flags.bits_set?(LibC::EV_ERROR) && receipt.data != 0
+              # A closed descriptor has already left the instance.
+              next if receipt.data.in?(Errno::ENOENT.value, Errno::EBADF.value) && deleting?(changes, receipt)
 
-                error = Errno.new(receipt.data.to_i32)
-                raise OSError.new(error.message, error.value)
-              end
-            rescue ex
-              # The watched set is unknown now: rebuild from scratch next time.
-              @watches = Hash(LibC::Int, Watch).new
-              raise ex
+              error = Errno.new(receipt.data.to_i32)
+              raise OSError.new(error.message, error.value)
             end
           end
 
           def trigger : Nil
+            @triggered = true
             change = kevent(CANCEL_IDENTIFIER, LibC::EVFILT_USER, 0, LibC::NOTE_TRIGGER)
             LibC.kevent(@io.fd, pointerof(change), 1, nil, 0, nil)
           end
@@ -534,28 +544,23 @@ module SerialPort
             watches = Watch.for(targets)
             return if watches == @watches
 
-            begin
-              @watches.each do |fd, watch|
-                next if watches.has_key?(fd)
-                # A closed descriptor has already left the instance.
-                LibC.epoll_ctl(@io.fd, LibC::EPOLL_CTL_DEL, fd, nil)
-              end
-              watches.each do |fd, watch|
-                if before = @watches[fd]?
-                  control(LibC::EPOLL_CTL_MOD, fd, mask(watch)) unless before == watch
-                else
-                  control(LibC::EPOLL_CTL_ADD, fd, mask(watch))
-                end
-              end
-              @watches = watches
-            rescue ex
-              # The watched set is unknown now: rebuild from scratch next time.
-              @watches = Hash(LibC::Int, Watch).new
-              raise ex
+            @watches.each do |fd, watch|
+              next if watches.has_key?(fd)
+              # A closed descriptor has already left the instance.
+              LibC.epoll_ctl(@io.fd, LibC::EPOLL_CTL_DEL, fd, nil)
             end
+            watches.each do |fd, watch|
+              if before = @watches[fd]?
+                control(LibC::EPOLL_CTL_MOD, fd, mask(watch)) unless before == watch
+              else
+                control(LibC::EPOLL_CTL_ADD, fd, mask(watch))
+              end
+            end
+            @watches = watches
           end
 
           def trigger : Nil
+            @triggered = true
             value = 1_u64
             LibC.write(@cancel, pointerof(value), sizeof(UInt64))
           end

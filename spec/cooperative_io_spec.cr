@@ -543,6 +543,27 @@ require "socket"
       end
     end
 
+    it "replaces a poller whose cancel event fired" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      IO.pipe do |reader, _|
+        port = PipePort.new(reader).tap(&.open(:read))
+        port.read_some(4, 20.milliseconds).should be_empty
+        triggered = slot_poller(port).should_not be_nil
+        triggered.trigger
+
+        # The wakeup it causes is spurious: the read waits again on a new one.
+        port.read_some(4, 20.milliseconds).should be_empty
+        poller_closed?(triggered).should be_true
+        replacement = slot_poller(port).should_not be_nil
+        replacement.should_not be(triggered)
+        elapsed = Time.measure { port.read_some(4, 100.milliseconds).should be_empty }
+        elapsed.should be >= 95.milliseconds
+        slot_poller(port).should be(replacement)
+        port.close
+      end
+    end
+
     it "does not return early for events left from an earlier wait" do
       IO.pipe do |reader, writer|
         owner = live_owner
@@ -600,6 +621,23 @@ require "socket"
         status = SerialPort::WaitStatus::None
         elapsed = Time.measure { status = port.wait_result(:error, 150.milliseconds) }
         elapsed.should be >= 145.milliseconds unless status.hangup?
+        port.close
+      end
+    end
+
+    it "does not spin on an error-only wait while input is pending" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        writer.write(Bytes.new(64, 1_u8))
+        writer.flush
+        owner = SerialPort::Readiness::Owner.new(port, port.@open_generation)
+        descriptors = StaticArray[SerialPort::EventWait.descriptor(reader.fd, :error)]
+        wakeups = 0
+        SerialPort::EventWait.poll_count(descriptors.to_slice, StaticArray[owner], 200.milliseconds, port.@readiness_slot) do
+          wakeups += 1
+        end
+        # At most one wakeup per polling interval.
+        wakeups.should be <= 25
         port.close
       end
     end
