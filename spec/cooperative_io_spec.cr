@@ -5,6 +5,8 @@ require "./spec_helper"
   # and waits use real descriptors and the real event loop.
   private class PipePort < TestPort
     getter requests = [] of Int32
+    # When set, the next native transfers fail with EIO.
+    property? failing = false
 
     def initialize(io : IO::FileDescriptor)
       super()
@@ -29,6 +31,10 @@ require "./spec_helper"
 
     # Mirror libserialport: EAGAIN is no progress, other failures SP_ERR_FAIL.
     private def native_result(count) : Int32
+      if failing?
+        Errno.value = Errno::EIO
+        return SerialPort::ReturnCode::ErrFail.value
+      end
       return count.to_i32 unless count == -1
       Errno.value == Errno::EAGAIN ? 0 : SerialPort::ReturnCode::ErrFail.value
     end
@@ -65,6 +71,15 @@ require "./spec_helper"
   private def fill(port : SerialPort::Port) : Nil
     chunk = Bytes.new(4096)
     while port.write_nonblock(chunk).positive?
+    end
+  end
+
+  # Empties the pipe without waiting, so its writer sees space again.
+  private def drain(reader : IO::FileDescriptor) : Nil
+    fd = reader.fd
+    LibC.fcntl(fd, LibC::F_SETFL, LibC.fcntl(fd, LibC::F_GETFL, 0) | LibC::O_NONBLOCK)
+    buffer = Bytes.new(65536)
+    while LibC.read(fd, buffer, buffer.size) > 0
     end
   end
 
@@ -147,6 +162,39 @@ require "./spec_helper"
       end
     end
 
+    it "returns the received prefix when an error follows progress" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        spawn do
+          writer.write("ab".to_slice)
+          writer.flush
+          sleep 20.milliseconds
+          port.failing = true
+          writer.write("c".to_slice)
+          writer.flush
+        end
+        port.read_up_to(4).should eq("ab".to_slice)
+        error = expect_raises(SerialPort::OSError) { port.read_up_to(4) }
+        error.os_error_code.should eq(Errno::EIO.value)
+        port.failing = false
+        port.close
+      end
+    end
+
+    it "returns the received prefix when another fiber closes the port after progress" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        spawn do
+          writer.write("ab".to_slice)
+          writer.flush
+          sleep 20.milliseconds
+          port.close
+        end
+        port.read_up_to(4, 2.seconds).should eq("ab".to_slice)
+        port.closed?.should be_true
+      end
+    end
+
     it "passes oversized counts and native errors through on the first attempt" do
       IO.pipe do |reader, writer|
         port = PipePort.new(reader).tap(&.open(:read))
@@ -174,6 +222,25 @@ require "./spec_helper"
         end
         data = Bytes.new(1024, 7_u8)
         other_fiber_ticks { port.write_up_to(data, 2.seconds).should eq(1024) }.should be >= 3
+        port.close
+      end
+    end
+
+    it "returns the accepted count when an error follows progress" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(writer).tap(&.open(:write))
+        fill(port)
+        spawn do
+          sleep 20.milliseconds
+          drain(reader)
+          sleep 20.milliseconds
+          port.failing = true
+          drain(reader)
+        end
+        accepted = port.write_up_to(Bytes.new(256 * 1024))
+        accepted.should be > 0
+        accepted.should be < 256 * 1024
+        port.failing = false
         port.close
       end
     end

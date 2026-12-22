@@ -488,7 +488,9 @@ these limits raise `ArgumentError`.
   must still be valid. Empty reads return an empty slice or zero.
 - On POSIX, a transfer that stops making progress after a hangup returns
   the bytes received so far. Without any progress it raises
-  `SerialPort::OSError` with `EIO`.
+  `SerialPort::OSError` with `EIO`. Likewise, a native error or a close
+  from another fiber after some progress returns the bytes transferred so
+  far, and the error surfaces on the next call.
 - `drain` blocks the calling thread on every platform.
 
 </details>

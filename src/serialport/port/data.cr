@@ -36,6 +36,10 @@ module SerialPort
       # running. *ms* is zero for an indefinite transfer. With *partial*, any
       # progress completes the transfer. The block performs one nonblocking
       # attempt at the given offset and returns its checked byte count.
+      #
+      # A native error or a closed connection after some progress returns the
+      # bytes already transferred, so they are not lost; the error surfaces on
+      # the next call instead.
       private def cooperative_transfer(size : Int32, ms : UInt32, *, write : Bool, partial : Bool, & : Int32 -> Int32) : Int32
         generation = open_generation
         deadline = Deadline.new(ms.milliseconds) unless ms.zero?
@@ -71,6 +75,9 @@ module SerialPort
           end
           check_connection!(generation, operation)
           woke = true
+        rescue ex : NativeError | ClosedError
+          raise ex unless done.positive?
+          return done
         end
       end
 
