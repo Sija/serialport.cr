@@ -7,6 +7,9 @@ require "./spec_helper"
     getter requests = [] of Int32
     # When set, the next native transfers fail with EIO.
     property? failing = false
+    # When set, native transfers report no progress, like a device at EOF
+    # that stays readable without a hangup.
+    property? stuck = false
 
     def initialize(io : IO::FileDescriptor)
       super()
@@ -21,6 +24,7 @@ require "./spec_helper"
 
     private def native_nonblocking_read(ptr, size)
       @requests << size.to_i
+      return 0 if stuck?
       native_result(LibC.read(@fd, ptr, size))
     end
 
@@ -31,6 +35,7 @@ require "./spec_helper"
 
     # Mirror libserialport: EAGAIN is no progress, other failures SP_ERR_FAIL.
     private def native_result(count) : Int32
+      return 0 if stuck?
       if failing?
         Errno.value = Errno::EIO
         return SerialPort::ReturnCode::ErrFail.value
@@ -158,6 +163,22 @@ require "./spec_helper"
         error = expect_raises(SerialPort::OSError, "Device disconnected") { port.read_up_to(4) }
         error.os_error_code.should eq(Errno::EIO.value)
         expect_raises(SerialPort::OSError, "Device disconnected") { port.read_some(4, 1.second) }
+        port.close
+      end
+    end
+
+    it "reports a disconnect when the device stays readable without delivering data" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        writer.write("ab".to_slice)
+        writer.flush
+        port.stuck = true
+        elapsed = Time.measure do
+          expect_raises(SerialPort::OSError, "Device disconnected") { port.read_some(4, 2.seconds) }
+        end
+        elapsed.should be < 1.second
+        port.stuck = false
+        port.read_some(4, 1.second).should eq("ab".to_slice)
         port.close
       end
     end

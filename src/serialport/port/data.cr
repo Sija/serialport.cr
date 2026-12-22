@@ -31,6 +31,11 @@ module SerialPort
     end
 
     {% if flag?(:unix) %}
+      # Consecutive wakeups that report readiness yet transfer nothing before
+      # a transfer is treated as disconnected, as some devices signal EOF
+      # without a hangup.
+      private STALL_LIMIT = 8
+
       # Transfers through nonblocking native calls. While waiting for the
       # device, only the calling fiber is suspended, so other fibers keep
       # running. *ms* is zero for an indefinite transfer. With *partial*, any
@@ -47,6 +52,7 @@ module SerialPort
         done = 0
         fd = nil
         woke = false
+        stalls = 0
 
         loop do
           count = yield done
@@ -58,7 +64,9 @@ module SerialPort
           if stalled
             # A wakeup without progress: confirm a hangup instead of spinning.
             status = EventWait.poll_status(fd, write ? Event::TxReady : Event::RxReady)
-            if status.hangup? || status.error?
+            ready = write ? status.tx_ready? : status.rx_ready?
+            stalls = ready ? stalls + 1 : 0
+            if status.hangup? || status.error? || stalls >= STALL_LIMIT
               return done if done.positive?
               raise OSError.new("Device disconnected", Errno::EIO.value)
             end
@@ -68,7 +76,7 @@ module SerialPort
           return done if deadline && remaining.nil?
 
           if stalled
-            # Readiness raced with another consumer; back off briefly.
+            # Readiness raced with another consumer or reported EOF; back off briefly.
             sleep(remaining ? Math.min(remaining, 1.millisecond) : 1.millisecond)
           else
             Readiness.wait(Readiness::Target.new(fd, write, object_id), remaining)

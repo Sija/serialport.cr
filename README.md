@@ -486,8 +486,9 @@ these limits raise `ArgumentError`.
   Bound lengths from the wire before allocating a buffer.
 - Zero-length transfers skip I/O, even on a closed port. An explicit timeout
   must still be valid. Empty reads return an empty slice or zero.
-- On POSIX, a transfer that stops making progress after a hangup returns
-  the bytes received so far. Without any progress it raises
+- On POSIX, a transfer that stops making progress after a hangup, or
+  that keeps waking ready yet transfers nothing (EOF without a hangup),
+  returns the bytes received so far. Without any progress it raises
   `SerialPort::OSError` with `EIO`. Likewise, a native error or a close
   from another fiber after some progress returns the bytes transferred so
   far, and the error surfaces on the next call.
