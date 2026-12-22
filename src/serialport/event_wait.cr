@@ -100,6 +100,7 @@ module SerialPort
         else
           Readiness.wait_any(targets, timeout)
         end
+        nil
       end
 
       # Only consume the descriptors reported by this poll.

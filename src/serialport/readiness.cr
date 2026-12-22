@@ -59,8 +59,10 @@ module SerialPort
     @@lock = Mutex.new
 
     # Waits for *target* until it may be ready, the timeout expires or its
-    # owner cancels its waits. `nil` waits indefinitely.
-    def self.wait(target : Target, timeout : Time::Span?) : Nil
+    # owner cancels its waits. `nil` waits indefinitely. Returns `false` only
+    # if the wait ended without any event: on timeout, or at once for an
+    # owner whose connection changed.
+    def self.wait(target : Target, timeout : Time::Span?) : Bool
       wait_any(StaticArray[target], timeout)
     end
 
@@ -68,13 +70,16 @@ module SerialPort
     # cancels its waits. Returns at once if an owner's connection changed:
     # the check runs under the registry lock that `cancel` takes, so a wait
     # either sees the change or is registered in time to be cancelled.
-    def self.wait_any(targets : Indexable(Target), timeout : Time::Span?) : Nil
+    #
+    # Like `wait`, returns `false` only if the wait ended without any event.
+    # Polling fallbacks return `true`: a target may be ready.
+    def self.wait_any(targets : Indexable(Target), timeout : Time::Span?) : Bool
       raise ::ArgumentError.new("No readiness targets") if targets.empty?
 
       {% if (flag?(:darwin) || flag?(:bsd)) && !LibC.has_constant?(:EV_RECEIPT) %}
         if targets.size > 1
           sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
-          return
+          return true
         end
       {% end %}
 
@@ -82,14 +87,14 @@ module SerialPort
         poller = Poller.new(targets)
       rescue error : OSError
         # A port closed meanwhile can leave a stale descriptor: no fallback.
-        fallback(timeout, error) if targets.all?(&.owner.live?)
-        return
+        return false unless targets.all?(&.owner.live?)
+        fallback(timeout, error)
+        return true
       end
 
       begin
-        if register(poller, targets)
-          poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
-        end
+        return false unless register(poller, targets)
+        poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
       ensure
         unregister(poller, targets)
         poller.close
@@ -189,8 +194,9 @@ module SerialPort
           # The duplicate is private; a failed close cannot affect any port.
         end
 
-        def wait(timeout : Time::Span?) : Nil
-          return if @io.closed?
+        # Returns `false` on timeout.
+        def wait(timeout : Time::Span?) : Bool
+          return true if @io.closed?
 
           if @write
             @io.write_timeout = timeout
@@ -199,11 +205,14 @@ module SerialPort
             @io.read_timeout = timeout
             Crystal::EventLoop.current.wait_readable(@io)
           end
+          true
         rescue IO::TimeoutError
           # The caller observes the expired deadline.
+          false
         rescue error
           # A cancelled wait, or a duplicate the event loop rejected.
           Readiness.fallback(timeout, error) unless @io.closed?
+          true
         end
       {% elsif flag?(:darwin) || flag?(:bsd) %}
         CANCEL_IDENTIFIER = 0
@@ -327,15 +336,18 @@ module SerialPort
 
       {% unless (flag?(:darwin) || flag?(:bsd)) && !LibC.has_constant?(:EV_RECEIPT) %}
         # Suspends the calling fiber until the instance reports an event or
-        # the timeout expires.
-        def wait(timeout : Time::Span?) : Nil
+        # the timeout expires. Returns `false` on timeout.
+        def wait(timeout : Time::Span?) : Bool
           @io.read_timeout = timeout
           Crystal::EventLoop.current.wait_readable(@io)
+          true
         rescue IO::TimeoutError
           # The caller observes the expired deadline.
+          false
         rescue error
           # The event loop rejected the instance: degrade to polling.
           Readiness.fallback(timeout, error)
+          true
         end
       {% end %}
     end

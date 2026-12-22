@@ -61,9 +61,9 @@ module SerialPort
           return done if done == size || (partial && done.positive?)
 
           fd ||= open_handle
-          stalled = woke && count.zero?
-          if stalled
-            # A wakeup without progress: confirm a hangup instead of spinning.
+          back_off = false
+          if woke && count.zero?
+            # An event without progress: confirm a hangup instead of spinning.
             status = EventWait.poll_status(fd, write ? Event::TxReady : Event::RxReady)
             ready = write ? status.tx_ready? : status.rx_ready?
             stalls = ready ? stalls + 1 : 0
@@ -71,19 +71,25 @@ module SerialPort
               return done if done.positive?
               raise OSError.new("Device disconnected", Errno::EIO.value)
             end
+            # Ready without progress may be EOF: back off briefly and retry.
+            # Otherwise another consumer took the data; wait again.
+            back_off = ready
+          else
+            stalls = 0
           end
 
           remaining = deadline.try(&.remaining?)
           return done if deadline && remaining.nil?
 
-          if stalled
-            # Readiness raced with another consumer or reported EOF; back off briefly.
+          if back_off
             sleep(remaining ? Math.min(remaining, 1.millisecond) : 1.millisecond)
+            woke = true
           else
-            Readiness.wait(Readiness::Target.new(fd, write, owner), remaining)
+            # A wait that times out (including the periodic re-poll) is not
+            # an event, so the next empty attempt does not count as a stall.
+            woke = Readiness.wait(Readiness::Target.new(fd, write, owner), remaining)
           end
           check_connection!(generation, operation)
-          woke = true
         rescue ex : NativeError | ClosedError
           raise ex unless done.positive?
           return done

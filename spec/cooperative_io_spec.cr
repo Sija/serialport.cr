@@ -183,6 +183,17 @@ require "./spec_helper"
       end
     end
 
+    it "keeps waiting after a periodic re-poll instead of polling every millisecond" do
+      IO.pipe do |reader, _|
+        port = PipePort.new(reader).tap(&.open(:read))
+        idle = SerialPort::Readiness::MAX_SUSPENSION + 300.milliseconds
+        port.read_some(4, idle).should be_empty
+        # One attempt up front and one after each capped suspension.
+        port.requests.size.should be <= 4
+        port.close
+      end
+    end
+
     it "returns the received prefix when an error follows progress" do
       IO.pipe do |reader, writer|
         port = PipePort.new(reader).tap(&.open(:read))
@@ -477,6 +488,19 @@ require "./spec_helper"
           SerialPort::Readiness::Target.new(writer.fd, true, owner),
         ]
         SerialPort::Readiness::Poller.new(targets).close
+      end
+    end
+
+    it "reports whether an event ended the wait" do
+      IO.pipe do |reader, writer|
+        owner = live_owner
+        target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
+        SerialPort::Readiness.wait(target, 20.milliseconds).should be_false
+        writer.write("a".to_slice)
+        writer.flush
+        SerialPort::Readiness.wait(target, 2.seconds).should be_true
+        owner.port.close
+        SerialPort::Readiness.wait(target, 2.seconds).should be_false
       end
     end
 
