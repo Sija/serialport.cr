@@ -38,6 +38,12 @@ module SerialPort
     # failure to register them degrades to polling instead of spinning.
     FALLBACK_INTERVAL = 10.milliseconds
 
+    # Longest single suspension. Callers poll again after every wakeup, so a
+    # readiness change the poller misses delays them by at most this long.
+    MAX_SUSPENSION = 1.second
+
+    @@fallback_reported = Atomic(Bool).new(false)
+
     @@pending = Hash(UInt64, Array(Poller)).new
     @@lock = Mutex.new
 
@@ -59,14 +65,16 @@ module SerialPort
         end
       {% end %}
 
-      unless poller = Poller.open(targets)
-        fallback(timeout)
+      begin
+        poller = Poller.new(targets)
+      rescue error : OSError
+        fallback(timeout, error)
         return
       end
 
       begin
         register(poller, targets)
-        poller.wait(timeout)
+        poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
       ensure
         unregister(poller, targets)
         poller.close
@@ -82,7 +90,13 @@ module SerialPort
     end
 
     # Sleeps for at most `FALLBACK_INTERVAL`, when no poller can be used.
-    def self.fallback(timeout : Time::Span?) : Nil
+    # The first fallback in the process is logged.
+    def self.fallback(timeout : Time::Span?, error : Exception) : Nil
+      unless @@fallback_reported.swap(true)
+        Log.warn(exception: error) do
+          "Cannot wait for descriptor readiness; polling every #{FALLBACK_INTERVAL.total_milliseconds.to_i} ms instead"
+        end
+      end
       sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
     end
 
@@ -107,16 +121,10 @@ module SerialPort
 
     # A private kqueue or epoll instance watching borrowed descriptors, with
     # a user event for cancellation. Level-triggered, so readiness that
-    # predates the wait still wakes it.
+    # predates the wait still wakes it. Construction raises `OSError` when
+    # the platform cannot watch the descriptors (for example, a regular file
+    # under epoll).
     class Poller
-      # Builds a poller watching *targets*, or returns `nil` when the
-      # platform cannot watch them (for example, a regular file under epoll).
-      def self.open(targets : Indexable(Target)) : Poller?
-        new(targets)
-      rescue OSError
-        nil
-      end
-
       def self.check!(result : LibC::Int) : LibC::Int
         return result unless result == -1
 
@@ -173,9 +181,9 @@ module SerialPort
           end
         rescue IO::TimeoutError
           # The caller observes the expired deadline.
-        rescue
+        rescue error
           # A cancelled wait, or a duplicate the event loop rejected.
-          Readiness.fallback(timeout) unless @io.closed?
+          Readiness.fallback(timeout, error) unless @io.closed?
         end
       {% elsif flag?(:darwin) || flag?(:bsd) %}
         CANCEL_IDENTIFIER = 0
@@ -305,9 +313,9 @@ module SerialPort
           Crystal::EventLoop.current.wait_readable(@io)
         rescue IO::TimeoutError
           # The caller observes the expired deadline.
-        rescue
+        rescue error
           # The event loop rejected the instance: degrade to polling.
-          Readiness.fallback(timeout)
+          Readiness.fallback(timeout, error)
         end
       {% end %}
     end

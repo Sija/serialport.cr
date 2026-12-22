@@ -390,15 +390,52 @@ require "./spec_helper"
       end
     end
   end
+
+  module SerialPort::Readiness
+    def self.reset_fallback_report : Nil
+      @@fallback_reported.set(false)
+    end
+  end
+
   describe SerialPort::Readiness do
+    it "polls instead when descriptors cannot be watched, logging it once" do
+      # Far above any descriptor this process opens.
+      target = SerialPort::Readiness::Target.new(1_000_000, false, 6_u64)
+      log = SerialPort::Log
+      backend, level = log.backend, log.level
+      output = IO::Memory.new
+      begin
+        log.backend = Log::IOBackend.new(output, dispatcher: :sync)
+        log.level = :warn
+        SerialPort::Readiness.reset_fallback_report
+        2.times do
+          elapsed = Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }
+          elapsed.should be >= 5.milliseconds
+          elapsed.should be < 1.second
+        end
+        output.to_s.scan(/polling every 10 ms/).size.should eq(1)
+      ensure
+        log.backend = backend
+        log.level = level
+      end
+    end
+
+    it "bounds an indefinite suspension, so readiness is polled again" do
+      IO.pipe do |reader, _|
+        target = SerialPort::Readiness::Target.new(reader.fd, false, 7_u64)
+        elapsed = Time.measure { SerialPort::Readiness.wait(target, nil) }
+        elapsed.should be >= SerialPort::Readiness::MAX_SUSPENSION - 50.milliseconds
+        elapsed.should be < SerialPort::Readiness::MAX_SUSPENSION + 500.milliseconds
+      end
+    end
+
     it "watches pipe descriptors with a private poller" do
       IO.pipe do |reader, writer|
         targets = [
           SerialPort::Readiness::Target.new(reader.fd, false, 1_u64),
           SerialPort::Readiness::Target.new(writer.fd, true, 1_u64),
         ]
-        poller = SerialPort::Readiness::Poller.open(targets).should_not be_nil
-        poller.close
+        SerialPort::Readiness::Poller.new(targets).close
       end
     end
 
