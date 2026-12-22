@@ -356,14 +356,16 @@ module SerialPort
     # Both return normally. Follow with nonblocking I/O.
     # A stale registration closes the set and raises `ClosedError`.
     def wait(timeout : Time::Span? = nil) : Nil
-      check_idle!
-      validate_wait!(timeout)
+      # Other fibers run during a POSIX wait; keep them from changing the set.
+      without_reentry do
+        validate_wait!(timeout)
 
-      {% if flag?(:unix) %}
-        EventWait.wait(@descriptors, Owners.new(@registrations), timeout) { validate_registrations! }
-      {% else %}
-        EventWait.wait(@ptr, timeout)
-      {% end %}
+        {% if flag?(:unix) %}
+          EventWait.wait(@descriptors, Owners.new(@registrations), timeout) { validate_registrations! }
+        {% else %}
+          EventWait.wait(@ptr, timeout)
+        {% end %}
+      end
     end
 
     # Blocks until an observed event or timeout. Returns an independent,
@@ -375,8 +377,7 @@ module SerialPort
     # Supported on POSIX. Other platforms raise `UnsupportedOperationError`
     # without waiting; use `wait` for portable notification without status.
     def wait_result(timeout : Time::Span? = nil) : Hash(Port, WaitStatus)
-      check_idle!
-      collect_results(nil, timeout)
+      without_reentry { collect_results(nil, timeout) }
     end
 
     # Like `wait_result`, but reuses an identity-keyed hash. Returns the same

@@ -263,6 +263,28 @@ require "./spec_helper"
       end
     end
 
+    it "rejects registration from another fiber while a wait is pending" do
+      IO.pipe do |first, _|
+        IO.pipe do |second, _|
+          ports = [first, second].map { |io| PipePort.new(io).tap(&.open(:read)) }
+          SerialPort::EventSet.open(ports[0], :rx_ready) do |set|
+            outcome = Channel(Exception?).new(1)
+            spawn do
+              sleep 10.milliseconds
+              set.add(ports[1], :rx_ready)
+              outcome.send(nil)
+            rescue ex
+              outcome.send(ex)
+            end
+            set.wait(60.milliseconds)
+            outcome.receive.should be_a(SerialPort::InvalidStateError)
+            set.size.should eq(1)
+          end
+          ports.each(&.close)
+        end
+      end
+    end
+
     it "closes the set when a registered port closes during an indefinite wait" do
       IO.pipe do |first, _|
         IO.pipe do |second, _|
