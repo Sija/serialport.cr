@@ -1,0 +1,87 @@
+--- a/serialport.c
++++ b/serialport.c
+@@ -2161,7 +2161,13 @@
+ 
+ 	if (config->rts >= 0 || config->cts >= 0) {
+ 		if (data->termiox_supported) {
+-			data->rts_flow = data->cts_flow = 0;
++			/* CRTSCTS also enables both signals, independently of termiox. */
++			if (data->term.c_cflag & CRTSCTS)
++				data->rts_flow = data->cts_flow = 1;
++			if (config->rts >= 0)
++				data->rts_flow = 0;
++			if (config->cts >= 0)
++				data->cts_flow = 0;
+ 			switch (config->rts) {
+ 			case SP_RTS_OFF:
+ 			case SP_RTS_ON:
+@@ -2179,44 +2185,39 @@
+ 				data->cts_flow = 1;
+ 
+ 			if (data->rts_flow && data->cts_flow)
+-				data->term.c_iflag |= CRTSCTS;
++				data->term.c_cflag |= CRTSCTS;
+ 			else
+-				data->term.c_iflag &= ~CRTSCTS;
++				data->term.c_cflag &= ~CRTSCTS;
+ 		} else {
+-			/* Asymmetric use of RTS/CTS not supported. */
+-			if (data->term.c_iflag & CRTSCTS) {
+-				/* Flow control can only be disabled for both RTS & CTS together. */
+-				if (config->rts >= 0 && config->rts != SP_RTS_FLOW_CONTROL) {
+-					if (config->cts != SP_CTS_IGNORE)
+-						RETURN_ERROR(SP_ERR_SUPP, "RTS & CTS flow control must be disabled together");
+-				}
+-				if (config->cts >= 0 && config->cts != SP_CTS_FLOW_CONTROL) {
+-					if (config->rts <= 0 || config->rts == SP_RTS_FLOW_CONTROL)
+-						RETURN_ERROR(SP_ERR_SUPP, "RTS & CTS flow control must be disabled together");
+-				}
+-			} else {
+-				/* Flow control can only be enabled for both RTS & CTS together. */
+-				if (((config->rts == SP_RTS_FLOW_CONTROL) && (config->cts != SP_CTS_FLOW_CONTROL)) ||
+-					((config->cts == SP_CTS_FLOW_CONTROL) && (config->rts != SP_RTS_FLOW_CONTROL)))
+-					RETURN_ERROR(SP_ERR_SUPP, "RTS & CTS flow control must be enabled together");
+-			}
+-
+-			if (config->rts >= 0) {
+-				if (config->rts == SP_RTS_FLOW_CONTROL) {
+-					data->term.c_iflag |= CRTSCTS;
+-				} else {
+-					controlbits = TIOCM_RTS;
+-					if (ioctl(port->fd, config->rts == SP_RTS_ON ? TIOCMBIS : TIOCMBIC,
+-							&controlbits) < 0)
+-						RETURN_FAIL("Setting RTS signal level failed");
+-				}
++			/* Omitted fields keep their current setting. Without termiox,
++			 * both lines must use the same flow-control setting. */
++			int current_flow = (data->term.c_cflag & CRTSCTS) != 0;
++			int rts_flow = config->rts < 0 ? current_flow : config->rts == SP_RTS_FLOW_CONTROL;
++			int cts_flow = config->cts < 0 ? current_flow : config->cts == SP_CTS_FLOW_CONTROL;
++
++			if (rts_flow != cts_flow)
++				RETURN_ERROR(SP_ERR_SUPP, "RTS & CTS flow control must be enabled or disabled together");
++
++			if (rts_flow)
++				data->term.c_cflag |= CRTSCTS;
++			else
++				data->term.c_cflag &= ~CRTSCTS;
++
++			if (config->rts >= 0 && !rts_flow) {
++				controlbits = TIOCM_RTS;
++				if (ioctl(port->fd, config->rts == SP_RTS_ON ? TIOCMBIS : TIOCMBIC,
++						&controlbits) < 0)
++					RETURN_FAIL("Setting RTS signal level failed");
+ 			}
+ 		}
+ 	}
+ 
+ 	if (config->dtr >= 0 || config->dsr >= 0) {
+ 		if (data->termiox_supported) {
+-			data->dtr_flow = data->dsr_flow = 0;
++			if (config->dtr >= 0)
++				data->dtr_flow = 0;
++			if (config->dsr >= 0)
++				data->dsr_flow = 0;
+ 			switch (config->dtr) {
+ 			case SP_DTR_OFF:
+ 			case SP_DTR_ON:

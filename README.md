@@ -59,6 +59,24 @@ shards install
 > takes ownership of that descriptor, so it cannot safely close it.
 > Avoid retrying in a loop: each failed lock attempt leaks another descriptor.
 
+<details>
+<summary>Build libserialport with the optional native patches</summary>
+
+The shard does not modify your system library. To build the patched 0.1.2
+release, run `git apply /path/to/serialport.cr/patches/*.patch` in a clean
+[0.1.2 checkout](https://github.com/sigrokproject/libserialport/tree/bc8f88ef3399b76da7992a99badebada419d0e19)
+before building it. Apply the patches in filename order. They address POSIX
+hardware flow control and disconnected reads, and failed native opens.
+
+For 0.1.1, apply `posix-disconnected-read.patch` and
+`termiox-handshake.patch`, followed by `patches/0.1.1/*.patch`. The
+version-specific patches preserve OS errors across native debug callbacks
+and use a monotonic clock for POSIX timeouts. Stock 0.1.1 measures blocking
+transfers against the wall clock, so a clock adjustment can change how long
+a transfer waits.
+
+</details>
+
 ## Find your port
 
 Save this as `ports.cr`. It lists device names without opening any ports.
