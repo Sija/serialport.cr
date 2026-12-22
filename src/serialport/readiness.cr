@@ -22,8 +22,9 @@ module SerialPort
   # instance, under the registry lock, and the waiter unregisters before it
   # closes the instance, so a cancel never touches a closed descriptor.
   #
-  # Before `EV_RECEIPT` appeared in its bindings, Crystal's kqueue event
-  # loop could not register a kqueue, since it also asks for write events.
+  # Before Crystal 1.22, where `EV_RECEIPT` appeared in its bindings, the
+  # kqueue event loop could not register a kqueue, since it also asks for
+  # write events and failed the whole registration when they were refused.
   # There, a wait on one descriptor hands the event loop a close-on-exec
   # duplicate that only the waiting fiber uses, and cancellation closes it,
   # which Crystal supports while a fiber waits on it. A wait on several
