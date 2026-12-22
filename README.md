@@ -709,11 +709,13 @@ the ports are still open.
   before waiting. A native registration failure closes the set.
 - POSIX waits suspend only the calling fiber. They measure a monotonic deadline
   that starts after setup and rounds up to milliseconds. Invalid descriptors
-  raise `SerialPort::OSError`. Error-only selections are polled every 10
-  milliseconds. Closing a registered port wakes the wait, which raises
-  `SerialPort::ClosedError`. On macOS and the BSDs, Crystal versions before
-  1.22 poll waits on more than one descriptor every 10 milliseconds,
-  including a single port waiting for both `:rx_ready` and `:tx_ready`.
+  raise `SerialPort::OSError`. Error-only selections sleep until the system
+  signals an error or a hangup; on macOS and the BSDs, ttys also wake them
+  briefly once per arrival of data. Closing a registered port wakes the
+  wait, which raises `SerialPort::ClosedError`. On macOS and the BSDs,
+  Crystal versions before 1.22 poll waits on more than one descriptor every
+  10 milliseconds, including a single port waiting for both `:rx_ready`
+  and `:tx_ready`.
   Readiness is polled again at least once a second. If a descriptor cannot
   be watched, waits poll every 10 milliseconds instead and the first such
   fallback logs a warning to the `serialport` log source.

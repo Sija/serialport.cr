@@ -50,6 +50,8 @@ module SerialPort
     enum Interest
       Read
       Write
+      # Errors and hangups only, without a readiness direction.
+      Error
     end
 
     record Target, fd : LibC::Int, interest : Interest, owner : Owner
@@ -264,12 +266,20 @@ module SerialPort
     enum Watch : UInt8
       Read
       Write
+      # Errors and hangups, when watching no direction.
+      Hangup
 
       def self.for(targets : Indexable(Target)) : Hash(LibC::Int, Watch)
         watches = Hash(LibC::Int, Watch).new(Watch::None)
         targets.each do |target|
-          watches[target.fd] |= target.interest.write? ? Write : Read
+          watches[target.fd] |= case target.interest
+                                in .read?  then Read
+                                in .write? then Write
+                                in .error? then Hangup
+                                end
         end
+        # Watching a direction also reports errors and hangups.
+        watches.transform_values! { |watch| watch & (Read | Write) == None ? watch : watch & ~Hangup }
         watches
       end
     end
@@ -343,6 +353,7 @@ module SerialPort
             io.write_timeout = timeout
             Crystal::EventLoop.current.wait_writable(io)
           else
+            # Errors and hangups also wake a read wait.
             io.read_timeout = timeout
             Crystal::EventLoop.current.wait_readable(io)
           end
@@ -367,6 +378,10 @@ module SerialPort
           # Reused change and receipt buffers; a poller serves one wait at a time.
           @changes = [] of LibC::Kevent
           @receipts = [] of LibC::Kevent
+          @hangups = false
+
+          # Read filter flag: wake only when this many bytes are buffered.
+          NOTE_LOWAT = 0x0001_u32
 
           def initialize
             {% if LibC.has_method?(:kqueue1) %}
@@ -392,6 +407,10 @@ module SerialPort
           # waits, so a new event always reaches the event loop, without
           # retrieving events: on macOS, retrieving events from a kqueue
           # delays the next wakeup through the event loop by about 12 µs.
+          #
+          # Error-only watches stay registered: re-adding one fires at once on
+          # a tty with buffered data. A wait including one retrieves pending
+          # events instead (see `drain`).
           def arm(targets : Indexable(Target)) : Nil
             watches = Watch.for(targets)
             changes = @changes.clear
@@ -402,6 +421,7 @@ module SerialPort
               filter_changes(changes, fd, Watch::None, watch) unless @watches.has_key?(fd)
             end
             @watches = watches unless watches == @watches
+            @hangups = watches.any? { |_, watch| watch.hangup? }
             return if changes.empty?
 
             receipts = @receipts
@@ -435,18 +455,46 @@ module SerialPort
             # The instance is private; a failed close cannot affect any port.
           end
 
-          # Re-arming already drops events left from earlier waits.
+          # Retrieves pending events without waiting, when watching for
+          # hangups: an edge-triggered event left from an earlier wait would
+          # keep new ones from reaching the event loop. Returns whether any
+          # event was pending.
           private def drain : Bool
-            false
+            return false unless @hangups
+
+            events = uninitialized LibC::Kevent[DRAIN_CAPACITY]
+            zero = LibC::Timespec.new
+            LibC.kevent(@io.fd, nil, 0, events.to_unsafe, DRAIN_CAPACITY, pointerof(zero)) > 0
           end
 
           # Appends the changes from *before* to *after* for one descriptor,
-          # re-arming filters that stay watched.
+          # re-arming readiness filters that stay watched.
           private def filter_changes(changes : Array(LibC::Kevent), fd : LibC::Int, before : Watch, after : Watch) : Nil
-            changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_DELETE | LibC::EV_RECEIPT) if before.read?
-            changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_ADD | LibC::EV_RECEIPT) if after.read?
+            mode_before = read_mode(before)
+            mode_after = read_mode(after)
+            unless mode_before == :hangup && mode_after == :hangup
+              changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_DELETE | LibC::EV_RECEIPT) unless mode_before.nil?
+              case mode_after
+              when :level
+                changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_ADD | LibC::EV_RECEIPT)
+              when :hangup
+                # Edge-triggered with an unreachable low-water mark: hangups
+                # and errors wake it; where the low-water mark is ignored (as
+                # on ttys), so does each new arrival, once.
+                changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_ADD | LibC::EV_CLEAR | LibC::EV_RECEIPT, NOTE_LOWAT, Int32::MAX)
+              end
+            end
+
             changes << kevent(fd, LibC::EVFILT_WRITE, LibC::EV_DELETE | LibC::EV_RECEIPT) if before.write?
             changes << kevent(fd, LibC::EVFILT_WRITE, LibC::EV_ADD | LibC::EV_RECEIPT) if after.write?
+          end
+
+          private def read_mode(watch : Watch) : Symbol?
+            if watch.read?
+              :level
+            elsif watch.hangup?
+              :hangup
+            end
           end
 
           private def deleting?(changes : Array(LibC::Kevent), receipt : LibC::Kevent) : Bool
@@ -456,12 +504,13 @@ module SerialPort
             end
           end
 
-          private def kevent(ident, filter, flags, fflags = 0) : LibC::Kevent
+          private def kevent(ident, filter, flags, fflags = 0, data = 0) : LibC::Kevent
             event = LibC::Kevent.new
             event.ident = typeof(event.ident).new(ident)
             event.filter = filter
             event.flags = flags
             event.fflags = typeof(event.fflags).new(fflags)
+            event.data = typeof(event.data).new(data)
             event
           end
         {% elsif flag?(:linux) || flag?(:solaris) %}
@@ -527,6 +576,7 @@ module SerialPort
             LibC.epoll_wait(@io.fd, events.to_unsafe, DRAIN_CAPACITY, 0) > 0
           end
 
+          # Errors and hangups are always reported, even with no direction.
           private def mask(watch : Watch) : UInt32
             events = 0_u32
             events |= LibC::EPOLLIN if watch.read?

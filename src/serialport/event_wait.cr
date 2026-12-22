@@ -2,10 +2,6 @@ module SerialPort
   # :nodoc:
   module EventWait
     {% if flag?(:unix) %}
-      # Longest pause between polls of an error-only selection: errors have no
-      # readiness direction that the event loop can wait for.
-      ERROR_POLL_INTERVAL = 10.milliseconds
-
       # Waits for *mask* on the borrowed descriptor, reusing the poller of the
       # owner's port. The block runs after every wakeup, before polling again,
       # to reject a replaced connection.
@@ -82,26 +78,17 @@ module SerialPort
 
       private def self.suspend(descriptors, owners : Indexable(Readiness::Owner), timeout : Time::Span?, slot : Readiness::Slot?) : Nil
         targets = Array(Readiness::Target).new(descriptors.size)
-        error_only = false
 
         descriptors.each_with_index do |entry, index|
           read = (entry.events & LibPoll::POLLIN) != 0
           write = (entry.events & LibPoll::POLLOUT) != 0
           targets << Readiness::Target.new(entry.fd, :read, owners[index]) if read
           targets << Readiness::Target.new(entry.fd, :write, owners[index]) if write
-          error_only ||= !(read || write)
+          # Errors have no readiness direction: watch for errors and hangups.
+          targets << Readiness::Target.new(entry.fd, :error, owners[index]) unless read || write
         end
 
-        if error_only
-          timeout = timeout ? Math.min(timeout, ERROR_POLL_INTERVAL) : ERROR_POLL_INTERVAL
-        end
-
-        if targets.empty?
-          sleep(timeout || ERROR_POLL_INTERVAL)
-        else
-          Readiness.wait_any(targets, timeout, slot)
-        end
-        nil
+        Readiness.wait_any(targets, timeout, slot)
       end
 
       # Only consume the descriptors reported by this poll.

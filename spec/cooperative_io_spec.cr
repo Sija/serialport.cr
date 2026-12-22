@@ -334,7 +334,7 @@ require "socket"
       end
     end
 
-    it "polls error-only selections periodically without blocking the thread" do
+    it "waits on error-only selections without blocking the thread" do
       IO.pipe do |reader, _|
         port = PipePort.new(reader).tap(&.open(:read))
         elapsed = Time::Span.zero
@@ -559,6 +559,87 @@ require "socket"
         elapsed = Time.measure { SerialPort::Readiness.wait(target, 2.seconds).should be_true }
         elapsed.should be < 1.second
         owner.port.close
+      end
+    end
+  end
+
+  describe SerialPort::Readiness, "error-only selections" do
+    it "wakes on a hangup without waking for data" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      IO.pipe do |reader, writer|
+        owner = live_owner
+        target = SerialPort::Readiness::Target.new(reader.fd, :error, owner)
+        writer.write("a".to_slice)
+        writer.flush
+        # Pipes honor the low-water mark, so data alone never wakes the wait.
+        elapsed = Time.measure { SerialPort::Readiness.wait(target, 100.milliseconds).should be_false }
+        elapsed.should be >= 95.milliseconds
+
+        spawn do
+          sleep 30.milliseconds
+          writer.close
+        end
+        elapsed = Time.measure { SerialPort::Readiness.wait(target, 2.seconds).should be_true }
+        elapsed.should be < 1.second
+        owner.port.close
+      end
+    end
+
+    it "waits out an error-only port wait instead of polling, with or without a hangup" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        writer.write("a".to_slice)
+        writer.flush
+        elapsed = Time.measure { port.wait_result(:error, 100.milliseconds).timeout?.should be_true }
+        elapsed.should be >= 95.milliseconds
+
+        # Whether poll reports the hangup without input requested varies
+        # (macOS does not); either way, the wait must not end early.
+        writer.close
+        status = SerialPort::WaitStatus::None
+        elapsed = Time.measure { status = port.wait_result(:error, 150.milliseconds) }
+        elapsed.should be >= 145.milliseconds unless status.hangup?
+        port.close
+      end
+    end
+
+    it "mixes readiness and error-only registrations in one event set" do
+      IO.pipe do |data_reader, data_writer|
+        IO.pipe do |error_reader, error_writer|
+          data_port = PipePort.new(data_reader).tap(&.open(:read))
+          error_port = PipePort.new(error_reader).tap(&.open(:read))
+          set = SerialPort::EventSet.new
+          set.add(data_port, :rx_ready)
+          set.add(error_port, :error)
+
+          deliver(data_writer, "a", 20.milliseconds)
+          set.wait_result(2.seconds).keys.should eq([data_port])
+          data_reader.read(Bytes.new(1))
+          elapsed = Time.measure { set.wait_result(100.milliseconds).should be_empty }
+          elapsed.should be >= 95.milliseconds
+
+          # A hangup on the error-only port wakes the wait; poll may not
+          # report it, and then the wait goes on without spinning.
+          error_writer.close
+          results = {} of SerialPort::Port => SerialPort::WaitStatus
+          elapsed = Time.measure { results = set.wait_result(150.milliseconds) }
+          if results.empty?
+            elapsed.should be >= 145.milliseconds
+          else
+            results[error_port].hangup?.should be_true
+          end
+
+          # Readiness still wakes the set after the error-only event.
+          deliver(data_writer, "b", 30.milliseconds)
+          elapsed = Time.measure do
+            set.wait_result(2.seconds)[data_port].rx_ready?.should be_true
+          end
+          elapsed.should be < 1.second
+          set.close
+          data_port.close
+          error_port.close
+        end
       end
     end
   end
