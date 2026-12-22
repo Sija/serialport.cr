@@ -469,6 +469,8 @@ end
 > `SerialPort::TransferTimeoutError` instead of returning `nil`.
 
 Without a timeout, a short exact transfer raises `SerialPort::IncompleteTransferError`.
+So does one cut short by an error after some progress, with or without a
+timeout; the error is its `cause`.
 The shard does not retry. [Check progress before retrying](#check-transfer-progress).
 
 <details>
@@ -491,7 +493,8 @@ these limits raise `ArgumentError`.
   returns the bytes received so far. Without any progress it raises
   `SerialPort::OSError` with `EIO`. Likewise, a native error or a close
   from another fiber after some progress returns the bytes transferred so
-  far, and the error surfaces on the next call.
+  far. Exact transfers then raise `IncompleteTransferError` with that
+  error as `cause`, and a persistent error surfaces on the next call.
 - `drain` blocks the calling thread on every platform.
 
 </details>
@@ -906,7 +909,7 @@ separately. The names below are in the `SerialPort` namespace.
 | Rescue | When |
 | --- | --- |
 | `TransferTimeoutError` | A timed exact transfer fell short. |
-| `IncompleteTransferError` | An exact transfer without a timeout fell short. |
+| `IncompleteTransferError` | An exact transfer without a timeout fell short, or an error cut one short after some progress (see `cause`). |
 | `DeadlineExceededError` | The shared budget expired before the next operation. Check `duration` and `elapsed`. |
 | `InvalidStateError` | The operation conflicts with the mode or current state. Includes `ClosedError` and `ConfigurationConflictError`. |
 | `UnsupportedOperationError` | The wrapper doesn't support the requested operation. |

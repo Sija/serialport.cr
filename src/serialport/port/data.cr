@@ -1,5 +1,8 @@
 module SerialPort
   class Port
+    # The error that cut the last cooperative transfer short after progress.
+    @interruption : (NativeError | ClosedError)?
+
     private def perform_read(count : Int32, & : Bytes -> Int32) : Bytes
       return Bytes.empty if count.zero?
 
@@ -43,9 +46,11 @@ module SerialPort
       # attempt at the given offset and returns its checked byte count.
       #
       # A native error or a closed connection after some progress returns the
-      # bytes already transferred, so they are not lost; the error surfaces on
-      # the next call instead.
+      # bytes already transferred, so they are not lost. The error is kept for
+      # an exact transfer to report as its cause, and a persistent one
+      # surfaces again on the next call.
       private def cooperative_transfer(size : Int32, ms : UInt32, *, write : Bool, partial : Bool, & : Int32 -> Int32) : Int32
+        @interruption = nil
         generation = open_generation
         deadline = Deadline.new(ms.milliseconds) unless ms.zero?
         operation = write ? "writing" : "reading"
@@ -92,6 +97,7 @@ module SerialPort
           check_connection!(generation, operation)
         rescue ex : NativeError | ClosedError
           raise ex unless done.positive?
+          @interruption = ex
           return done
         end
       end

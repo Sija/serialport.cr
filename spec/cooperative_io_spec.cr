@@ -213,6 +213,34 @@ require "./spec_helper"
       end
     end
 
+    it "reports an exact read cut short by an error as incomplete, with the error as cause" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        spawn do
+          writer.write("ab".to_slice)
+          writer.flush
+          sleep 20.milliseconds
+          port.failing = true
+          writer.write("c".to_slice)
+          writer.flush
+        end
+        # A finite timeout that never expires: the error, not time, ends it.
+        error = expect_raises(SerialPort::IncompleteTransferError) { port.read_fully(4, 5.seconds) }
+        error.partial.should eq("ab".to_slice)
+        cause = error.cause.should be_a(SerialPort::OSError)
+        cause.os_error_code.should eq(Errno::EIO.value)
+
+        # The error does not leak into a later timeout.
+        port.failing = false
+        expect_raises(SerialPort::TransferTimeoutError) do
+          writer.write("d".to_slice)
+          writer.flush
+          port.read_fully(4, 50.milliseconds)
+        end
+        port.close
+      end
+    end
+
     it "returns the received prefix when another fiber closes the port after progress" do
       IO.pipe do |reader, writer|
         port = PipePort.new(reader).tap(&.open(:read))

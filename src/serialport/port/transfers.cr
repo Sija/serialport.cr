@@ -11,7 +11,8 @@ module SerialPort
     # Reads exactly *count* bytes, returning nil only if a finite timeout
     # expires without receiving any data. Returns an empty slice for a
     # zero-length request. Partial reads raise `TransferTimeoutError`, and
-    # short indefinite reads raise `IncompleteTransferError`. Both retain
+    # short indefinite reads (or reads cut short by an error, its `cause`)
+    # raise `IncompleteTransferError`. Both retain
     # the received prefix in `partial`.
     def read_fully?(count : Int32, timeout : Time::Span? = nil) : Bytes?
       data = read_up_to(count, timeout)
@@ -86,6 +87,7 @@ module SerialPort
     end
 
     # Never retry a short exact transfer; only a finite wait can time out.
+    # A transfer cut short by an error did not time out: report that error.
     private def raise_transfer_failure(operation : TransferFailure::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil)
       progress = {
         operation:   operation,
@@ -93,7 +95,10 @@ module SerialPort
         expected:    expected,
         partial:     partial,
       }
-      if timeout
+      cause = @interruption.tap { @interruption = nil } if transferred.positive?
+      if cause
+        raise IncompleteTransferError.new(**progress, cause: cause)
+      elsif timeout
         raise TransferTimeoutError.new(**progress)
       else
         raise IncompleteTransferError.new(**progress)
