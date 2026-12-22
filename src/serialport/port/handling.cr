@@ -192,6 +192,10 @@ module SerialPort
     end
 
     # Closes the connection synchronously. Returns `false` if already closed.
+    #
+    # On POSIX, fibers waiting on this port wake and raise `ClosedError` (or
+    # return their progress). Closing from another thread can race with a
+    # native call in progress on the descriptor: stop such I/O first.
     def close : Bool
       return false if closed?
 
