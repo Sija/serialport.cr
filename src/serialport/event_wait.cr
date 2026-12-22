@@ -8,12 +8,12 @@ module SerialPort
 
       # Waits for *mask* on the borrowed descriptor. The block runs after
       # every wakeup, before polling again, to reject a replaced connection.
-      def self.wait(fd : LibC::Int, mask : Event, timeout : Time::Span?, owner : UInt64, & : ->) : Nil
+      def self.wait(fd : LibC::Int, mask : Event, timeout : Time::Span?, owner : Readiness::Owner, & : ->) : Nil
         single = StaticArray[descriptor(fd, mask)]
         wait(single.to_slice, StaticArray[owner], timeout) { yield }
       end
 
-      def self.wait_result(fd : LibC::Int, mask : Event, timeout : Time::Span?, owner : UInt64, & : ->) : WaitStatus
+      def self.wait_result(fd : LibC::Int, mask : Event, timeout : Time::Span?, owner : Readiness::Owner, & : ->) : WaitStatus
         single = StaticArray[descriptor(fd, mask)]
         descriptors = single.to_slice
         count = poll_count(descriptors, StaticArray[owner], timeout) { yield }
@@ -42,7 +42,7 @@ module SerialPort
 
       # *owners* holds the owner of each descriptor, by index, so closing
       # that owner can cancel the wait.
-      def self.wait(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(UInt64), timeout : Time::Span?, & : ->) : Nil
+      def self.wait(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(Readiness::Owner), timeout : Time::Span?, & : ->) : Nil
         each_ready(descriptors, poll_count(descriptors, owners, timeout) { yield }) { }
       end
 
@@ -51,7 +51,7 @@ module SerialPort
       # Each poll is nonblocking. Between polls only the calling fiber is
       # suspended, until a descriptor may be ready, so other fibers keep
       # running. poll overwrites revents on every call; fd and events are inputs.
-      def self.poll_count(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(UInt64), timeout : Time::Span?, & : ->) : Int32
+      def self.poll_count(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(Readiness::Owner), timeout : Time::Span?, & : ->) : Int32
         # Convert once. The budget starts after setup and rounds up to whole
         # milliseconds, so a sub-millisecond wait still gets one tick.
         deadline = Deadline.new(Timeout.to_ms(timeout).milliseconds) if timeout
@@ -79,7 +79,7 @@ module SerialPort
         end
       end
 
-      private def self.suspend(descriptors, owners : Indexable(UInt64), timeout : Time::Span?) : Nil
+      private def self.suspend(descriptors, owners : Indexable(Readiness::Owner), timeout : Time::Span?) : Nil
         targets = [] of Readiness::Target
         error_only = false
 

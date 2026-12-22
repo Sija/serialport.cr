@@ -32,7 +32,18 @@ module SerialPort
   # A wakeup is only a hint: callers must check the actual state with a
   # nonblocking operation or a zero-timeout poll.
   module Readiness
-    record Target, fd : LibC::Int, write : Bool, owner : UInt64
+    # The port a wait serves, on the connection it started with.
+    record Owner, port : Port, generation : UInt64 do
+      def key : UInt64
+        port.object_id
+      end
+
+      def live? : Bool
+        port.same_connection?(generation)
+      end
+    end
+
+    record Target, fd : LibC::Int, write : Bool, owner : Owner
 
     # Upper bound for one wait when no poller can watch the descriptors, so a
     # failure to register them degrades to polling instead of spinning.
@@ -54,7 +65,9 @@ module SerialPort
     end
 
     # Waits until any target may be ready, the timeout expires or an owner
-    # cancels its waits.
+    # cancels its waits. Returns at once if an owner's connection changed:
+    # the check runs under the registry lock that `cancel` takes, so a wait
+    # either sees the change or is registered in time to be cancelled.
     def self.wait_any(targets : Indexable(Target), timeout : Time::Span?) : Nil
       raise ::ArgumentError.new("No readiness targets") if targets.empty?
 
@@ -68,24 +81,27 @@ module SerialPort
       begin
         poller = Poller.new(targets)
       rescue error : OSError
-        fallback(timeout, error)
+        # A port closed meanwhile can leave a stale descriptor: no fallback.
+        fallback(timeout, error) if targets.all?(&.owner.live?)
         return
       end
 
       begin
-        register(poller, targets)
-        poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
+        if register(poller, targets)
+          poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
+        end
       ensure
         unregister(poller, targets)
         poller.close
       end
     end
 
-    # Wakes every fiber waiting on behalf of *owner*. The descriptors they
-    # borrowed are left untouched.
-    def self.cancel(owner : UInt64) : Nil
+    # Wakes every fiber waiting on behalf of *port*. Call it after the port
+    # leaves its connection, so waits registering later see the change. The
+    # descriptors they borrowed are left untouched.
+    def self.cancel(port : Port) : Nil
       @@lock.synchronize do
-        @@pending.delete(owner).try &.each(&.trigger)
+        @@pending.delete(port.object_id).try &.each(&.trigger)
       end
     end
 
@@ -100,21 +116,25 @@ module SerialPort
       sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
     end
 
-    private def self.register(poller : Poller, targets : Indexable(Target)) : Nil
+    # Returns `false`, registering nothing, if an owner's connection changed.
+    private def self.register(poller : Poller, targets : Indexable(Target)) : Bool
       @@lock.synchronize do
+        return false unless targets.all?(&.owner.live?)
+
         targets.each do |target|
-          pollers = @@pending[target.owner] ||= [] of Poller
+          pollers = @@pending[target.owner.key] ||= [] of Poller
           pollers << poller unless pollers.includes?(poller)
         end
+        true
       end
     end
 
     private def self.unregister(poller : Poller, targets : Indexable(Target)) : Nil
       @@lock.synchronize do
         targets.each do |target|
-          next unless pollers = @@pending[target.owner]?
+          next unless pollers = @@pending[target.owner.key]?
           pollers.delete(poller)
-          @@pending.delete(target.owner) if pollers.empty?
+          @@pending.delete(target.owner.key) if pollers.empty?
         end
       end
     end

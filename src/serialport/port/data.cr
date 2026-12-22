@@ -51,6 +51,7 @@ module SerialPort
         operation = write ? "writing" : "reading"
         done = 0
         fd = nil
+        owner = Readiness::Owner.new(self, generation)
         woke = false
         stalls = 0
 
@@ -79,7 +80,7 @@ module SerialPort
             # Readiness raced with another consumer or reported EOF; back off briefly.
             sleep(remaining ? Math.min(remaining, 1.millisecond) : 1.millisecond)
           else
-            Readiness.wait(Readiness::Target.new(fd, write, object_id), remaining)
+            Readiness.wait(Readiness::Target.new(fd, write, owner), remaining)
           end
           check_connection!(generation, operation)
           woke = true
@@ -263,7 +264,7 @@ module SerialPort
 
       {% if flag?(:unix) %}
         generation = open_generation
-        EventWait.wait(open_handle, events, timeout, object_id) do
+        EventWait.wait(open_handle, events, timeout, Readiness::Owner.new(self, generation)) do
           check_connection!(generation, "waiting for events")
         end
       {% else %}
@@ -286,7 +287,7 @@ module SerialPort
 
       {% if flag?(:unix) %}
         generation = open_generation
-        EventWait.wait_result(open_handle, events, timeout, object_id) do
+        EventWait.wait_result(open_handle, events, timeout, Readiness::Owner.new(self, generation)) do
           check_connection!(generation, "waiting for events")
         end
       {% else %}

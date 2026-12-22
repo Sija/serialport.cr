@@ -1,3 +1,5 @@
+require "./readiness"
+
 module SerialPort
   # A reusable set of events on open ports.
   #
@@ -26,7 +28,7 @@ module SerialPort
       # The owner of each descriptor, by index, so closing a registered port
       # can cancel a pending wait.
       private struct Owners
-        include Indexable(UInt64)
+        include Indexable(Readiness::Owner)
 
         def initialize(@registrations : Array(Registration))
         end
@@ -35,8 +37,9 @@ module SerialPort
           @registrations.size
         end
 
-        def unsafe_fetch(index : Int) : UInt64
-          @registrations.unsafe_fetch(index).port.object_id
+        def unsafe_fetch(index : Int) : Readiness::Owner
+          registration = @registrations.unsafe_fetch(index)
+          Readiness::Owner.new(registration.port, registration.generation)
         end
       end
     {% end %}

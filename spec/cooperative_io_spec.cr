@@ -397,10 +397,49 @@ require "./spec_helper"
     end
   end
 
+  # An owner on the current connection of a newly opened port.
+  private def live_owner(port = TestPort.new.tap(&.open(:read))) : SerialPort::Readiness::Owner
+    SerialPort::Readiness::Owner.new(port, port.@open_generation)
+  end
+
   describe SerialPort::Readiness do
+    it "skips the wait when the owner's connection changed before it registered" do
+      IO.pipe do |reader, _|
+        port = TestPort.new.tap(&.open(:read))
+        owner = live_owner(port)
+        port.close
+        target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
+        Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }.should be < 100.milliseconds
+
+        port.open(:read)
+        Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }.should be < 100.milliseconds
+        port.close
+      end
+    end
+
+    it "does not report a polling fallback for a stale owner" do
+      port = TestPort.new.tap(&.open(:read))
+      owner = live_owner(port)
+      port.close
+      target = SerialPort::Readiness::Target.new(1_000_000, false, owner)
+      log = SerialPort::Log
+      backend, level = log.backend, log.level
+      output = IO::Memory.new
+      begin
+        log.backend = Log::IOBackend.new(output, dispatcher: :sync)
+        log.level = :warn
+        SerialPort::Readiness.reset_fallback_report
+        Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }.should be < 5.milliseconds
+        output.to_s.should be_empty
+      ensure
+        log.backend = backend
+        log.level = level
+      end
+    end
+
     it "polls instead when descriptors cannot be watched, logging it once" do
       # Far above any descriptor this process opens.
-      target = SerialPort::Readiness::Target.new(1_000_000, false, 6_u64)
+      target = SerialPort::Readiness::Target.new(1_000_000, false, live_owner)
       log = SerialPort::Log
       backend, level = log.backend, log.level
       output = IO::Memory.new
@@ -422,7 +461,8 @@ require "./spec_helper"
 
     it "bounds an indefinite suspension, so readiness is polled again" do
       IO.pipe do |reader, _|
-        target = SerialPort::Readiness::Target.new(reader.fd, false, 7_u64)
+        owner = live_owner
+        target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
         elapsed = Time.measure { SerialPort::Readiness.wait(target, nil) }
         elapsed.should be >= SerialPort::Readiness::MAX_SUSPENSION - 50.milliseconds
         elapsed.should be < SerialPort::Readiness::MAX_SUSPENSION + 500.milliseconds
@@ -431,9 +471,10 @@ require "./spec_helper"
 
     it "watches pipe descriptors with a private poller" do
       IO.pipe do |reader, writer|
+        owner = live_owner
         targets = [
-          SerialPort::Readiness::Target.new(reader.fd, false, 1_u64),
-          SerialPort::Readiness::Target.new(writer.fd, true, 1_u64),
+          SerialPort::Readiness::Target.new(reader.fd, false, owner),
+          SerialPort::Readiness::Target.new(writer.fd, true, owner),
         ]
         SerialPort::Readiness::Poller.new(targets).close
       end
@@ -441,8 +482,9 @@ require "./spec_helper"
 
     it "wakes on readiness well before the timeout" do
       IO.pipe do |reader, writer|
+        owner = live_owner
         deliver(writer, "a", 20.milliseconds)
-        target = SerialPort::Readiness::Target.new(reader.fd, false, 2_u64)
+        target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
         elapsed = Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }
         elapsed.should be < 1.second
       end
@@ -450,10 +492,11 @@ require "./spec_helper"
 
     it "watches both directions of one descriptor" do
       IO.pipe do |reader, writer|
+        owner = live_owner
         LibC.fcntl(writer.fd, LibC::F_SETFL, LibC.fcntl(writer.fd, LibC::F_GETFL, 0) | LibC::O_NONBLOCK)
         targets = [
-          SerialPort::Readiness::Target.new(writer.fd, false, 3_u64),
-          SerialPort::Readiness::Target.new(writer.fd, true, 3_u64),
+          SerialPort::Readiness::Target.new(writer.fd, false, owner),
+          SerialPort::Readiness::Target.new(writer.fd, true, owner),
         ]
         # The writer has space, so the write direction wakes the wait at once.
         elapsed = Time.measure { SerialPort::Readiness.wait_any(targets, 2.seconds) }
@@ -463,8 +506,9 @@ require "./spec_helper"
 
     it "wakes every wait of an owner on cancel, leaving other owners waiting" do
       IO.pipe do |reader, _|
-        woke = Channel(UInt64).new(3)
-        {4_u64, 4_u64, 5_u64}.each do |owner|
+        cancelled, other = live_owner, live_owner
+        woke = Channel(SerialPort::Readiness::Owner).new(3)
+        {cancelled, cancelled, other}.each do |owner|
           spawn do
             target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
             SerialPort::Readiness.wait(target, 300.milliseconds)
@@ -472,13 +516,13 @@ require "./spec_helper"
           end
         end
         sleep 20.milliseconds
-        SerialPort::Readiness.cancel(4_u64)
+        SerialPort::Readiness.cancel(cancelled.port)
         elapsed = Time.measure do
-          woke.receive.should eq(4_u64)
-          woke.receive.should eq(4_u64)
+          woke.receive.should eq(cancelled)
+          woke.receive.should eq(cancelled)
         end
         elapsed.should be < 200.milliseconds
-        woke.receive.should eq(5_u64)
+        woke.receive.should eq(other)
       end
     end
   end

@@ -201,7 +201,8 @@ module SerialPort
 
       {% if flag?(:unix) %}
         # Wake fibers waiting on this connection; they observe the change.
-        Readiness.cancel(object_id)
+        # After the state change, so waits registering later skip waiting.
+        Readiness.cancel(self)
       {% end %}
 
       SerialPort.check! native_close
