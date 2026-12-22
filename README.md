@@ -708,7 +708,9 @@ the ports are still open.
   that starts after setup and rounds up to milliseconds. Invalid descriptors
   raise `SerialPort::OSError`. Error-only selections are polled every 10
   milliseconds. Closing a registered port wakes the wait, which raises
-  `SerialPort::ClosedError`.
+  `SerialPort::ClosedError`. On macOS and the BSDs, Crystal versions whose
+  event loop cannot watch a kqueue (such as 1.19) poll waits on several
+  ports every 10 milliseconds.
 - Windows allows 64 wait handles per set. RX and error share a handle; TX uses
   another. Exceeding the limit raises `ArgumentError` without changing the set.
 

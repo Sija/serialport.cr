@@ -2,6 +2,7 @@
 
 {% if flag?(:darwin) || flag?(:bsd) %}
   require "c/sys/event"
+  require "c/fcntl"
 {% elsif flag?(:linux) || flag?(:solaris) %}
   require "c/sys/epoll"
   require "c/sys/eventfd"
@@ -20,6 +21,13 @@ module SerialPort
   # owned by libserialport. Cancellation fires a user event inside the
   # instance, under the registry lock, and the waiter unregisters before it
   # closes the instance, so a cancel never touches a closed descriptor.
+  #
+  # Before `EV_RECEIPT` appeared in its bindings, Crystal's kqueue event
+  # loop could not register a kqueue, since it also asks for write events.
+  # There, a wait on one descriptor hands the event loop a close-on-exec
+  # duplicate that only the waiting fiber uses, and cancellation closes it,
+  # which Crystal supports while a fiber waits on it. A wait on several
+  # descriptors polls every `FALLBACK_INTERVAL` instead.
   #
   # A wakeup is only a hint: callers must check the actual state with a
   # nonblocking operation or a zero-timeout poll.
@@ -43,6 +51,13 @@ module SerialPort
     # cancels its waits.
     def self.wait_any(targets : Indexable(Target), timeout : Time::Span?) : Nil
       raise ::ArgumentError.new("No readiness targets") if targets.empty?
+
+      {% if (flag?(:darwin) || flag?(:bsd)) && !LibC.has_constant?(:EV_RECEIPT) %}
+        if targets.size > 1
+          sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
+          return
+        end
+      {% end %}
 
       unless poller = Poller.open(targets)
         fallback(timeout)
@@ -111,7 +126,58 @@ module SerialPort
 
       @io : IO::FileDescriptor
 
-      {% if flag?(:darwin) || flag?(:bsd) %}
+      {% if (flag?(:darwin) || flag?(:bsd)) && !LibC.has_constant?(:EV_RECEIPT) %}
+        {%
+          dupfd_cloexec = if flag?(:darwin)
+                            67
+                          elsif flag?(:freebsd) || flag?(:dragonfly)
+                            17
+                          elsif flag?(:netbsd)
+                            12
+                          elsif flag?(:openbsd)
+                            10
+                          end
+        %}
+        F_DUPFD_CLOEXEC = {{ dupfd_cloexec }}
+
+        @write : Bool
+
+        def initialize(targets : Indexable(Target))
+          target = targets.first
+          @write = target.write
+          # Atomically close-on-exec, so a concurrent exec cannot inherit it.
+          fd = Poller.check!(LibC.fcntl(target.fd, F_DUPFD_CLOEXEC, 0))
+          @io = IO::FileDescriptor.new(handle: fd, close_on_finalize: true)
+        end
+
+        # Closing the duplicate resumes the fiber waiting on it.
+        def trigger : Nil
+          close
+        end
+
+        def close : Nil
+          @io.close
+        rescue
+          # The duplicate is private; a failed close cannot affect any port.
+        end
+
+        def wait(timeout : Time::Span?) : Nil
+          return if @io.closed?
+
+          if @write
+            @io.write_timeout = timeout
+            Crystal::EventLoop.current.wait_writable(@io)
+          else
+            @io.read_timeout = timeout
+            Crystal::EventLoop.current.wait_readable(@io)
+          end
+        rescue IO::TimeoutError
+          # The caller observes the expired deadline.
+        rescue
+          # A cancelled wait, or a duplicate the event loop rejected.
+          Readiness.fallback(timeout) unless @io.closed?
+        end
+      {% elsif flag?(:darwin) || flag?(:bsd) %}
         CANCEL_IDENTIFIER = 0
 
         {% unless LibC.has_constant?(:EVFILT_USER) %}
@@ -231,17 +297,19 @@ module SerialPort
         end
       {% end %}
 
-      # Suspends the calling fiber until the instance reports an event or
-      # the timeout expires.
-      def wait(timeout : Time::Span?) : Nil
-        @io.read_timeout = timeout
-        Crystal::EventLoop.current.wait_readable(@io)
-      rescue IO::TimeoutError
-        # The caller observes the expired deadline.
-      rescue
-        # The event loop rejected the instance: degrade to polling.
-        Readiness.fallback(timeout)
-      end
+      {% unless (flag?(:darwin) || flag?(:bsd)) && !LibC.has_constant?(:EV_RECEIPT) %}
+        # Suspends the calling fiber until the instance reports an event or
+        # the timeout expires.
+        def wait(timeout : Time::Span?) : Nil
+          @io.read_timeout = timeout
+          Crystal::EventLoop.current.wait_readable(@io)
+        rescue IO::TimeoutError
+          # The caller observes the expired deadline.
+        rescue
+          # The event loop rejected the instance: degrade to polling.
+          Readiness.fallback(timeout)
+        end
+      {% end %}
     end
   end
 end
