@@ -390,4 +390,59 @@ require "./spec_helper"
       end
     end
   end
+  describe SerialPort::Readiness do
+    it "watches pipe descriptors with a private poller" do
+      IO.pipe do |reader, writer|
+        targets = [
+          SerialPort::Readiness::Target.new(reader.fd, false, 1_u64),
+          SerialPort::Readiness::Target.new(writer.fd, true, 1_u64),
+        ]
+        poller = SerialPort::Readiness::Poller.open(targets).should_not be_nil
+        poller.close
+      end
+    end
+
+    it "wakes on readiness well before the timeout" do
+      IO.pipe do |reader, writer|
+        deliver(writer, "a", 20.milliseconds)
+        target = SerialPort::Readiness::Target.new(reader.fd, false, 2_u64)
+        elapsed = Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }
+        elapsed.should be < 1.second
+      end
+    end
+
+    it "watches both directions of one descriptor" do
+      IO.pipe do |reader, writer|
+        LibC.fcntl(writer.fd, LibC::F_SETFL, LibC.fcntl(writer.fd, LibC::F_GETFL, 0) | LibC::O_NONBLOCK)
+        targets = [
+          SerialPort::Readiness::Target.new(writer.fd, false, 3_u64),
+          SerialPort::Readiness::Target.new(writer.fd, true, 3_u64),
+        ]
+        # The writer has space, so the write direction wakes the wait at once.
+        elapsed = Time.measure { SerialPort::Readiness.wait_any(targets, 2.seconds) }
+        elapsed.should be < 1.second
+      end
+    end
+
+    it "wakes every wait of an owner on cancel, leaving other owners waiting" do
+      IO.pipe do |reader, _|
+        woke = Channel(UInt64).new(3)
+        {4_u64, 4_u64, 5_u64}.each do |owner|
+          spawn do
+            target = SerialPort::Readiness::Target.new(reader.fd, false, owner)
+            SerialPort::Readiness.wait(target, 300.milliseconds)
+            woke.send(owner)
+          end
+        end
+        sleep 20.milliseconds
+        SerialPort::Readiness.cancel(4_u64)
+        elapsed = Time.measure do
+          woke.receive.should eq(4_u64)
+          woke.receive.should eq(4_u64)
+        end
+        elapsed.should be < 200.milliseconds
+        woke.receive.should eq(5_u64)
+      end
+    end
+  end
 {% end %}
