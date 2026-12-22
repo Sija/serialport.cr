@@ -78,13 +78,6 @@ jobs:
       - name: Run specs (release)
         run: crystal spec --order random --release
 
-      - name: Exercise interrupted POSIX waits in a separate process
-        if: matrix.crystal != 'nightly'
-        run: |
-          cc -pthread -c spec/native/interrupt_poll.c -o "$RUNNER_TEMP/interrupt.o"
-          crystal build spec/support/interrupt_poll.cr --link-flags="$RUNNER_TEMP/interrupt.o -pthread" -o "$RUNNER_TEMP/interrupt"
-          "$RUNNER_TEMP/interrupt"
-
   test-windows:
     runs-on: windows-2022
     timeout-minutes: 15

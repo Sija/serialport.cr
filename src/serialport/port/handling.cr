@@ -199,6 +199,11 @@ module SerialPort
       @state = State::CloseFailed
       @mode = nil
 
+      {% if flag?(:unix) %}
+        # Wake fibers waiting on this connection; they observe the change.
+        Readiness.cancel(object_id)
+      {% end %}
+
       SerialPort.check! native_close
       @state = State::Closed
 

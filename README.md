@@ -699,9 +699,11 @@ the ports are still open.
 
 - Combine event flags in one registration per port. Register at least one port
   before waiting. A native registration failure closes the set.
-- POSIX waits retry interrupted polls against a monotonic deadline. The polling
-  budget starts after setup, rounds up to milliseconds, and invalid descriptors
-  raise `SerialPort::OSError`.
+- POSIX waits suspend only the calling fiber. They measure a monotonic deadline
+  that starts after setup and rounds up to milliseconds. Invalid descriptors
+  raise `SerialPort::OSError`. Error-only selections are polled every 10
+  milliseconds. Closing a registered port wakes the wait, which raises
+  `SerialPort::ClosedError`.
 - Windows allows 64 wait handles per set. RX and error share a handle; TX uses
   another. Exceeding the limit raises `ArgumentError` without changing the set.
 

@@ -2,15 +2,30 @@ module SerialPort
   # :nodoc:
   module EventWait
     {% if flag?(:unix) %}
-      def self.wait(fd : LibC::Int, mask : Event, timeout : Time::Span?) : Nil
+      # Longest pause between polls of an error-only selection: errors have no
+      # readiness direction that the event loop can wait for.
+      ERROR_POLL_INTERVAL = 10.milliseconds
+
+      # Waits for *mask* on the borrowed descriptor. The block runs after
+      # every wakeup, before polling again, to reject a replaced connection.
+      def self.wait(fd : LibC::Int, mask : Event, timeout : Time::Span?, owner : UInt64, & : ->) : Nil
         single = StaticArray[descriptor(fd, mask)]
-        wait(single.to_slice, timeout)
+        wait(single.to_slice, StaticArray[owner], timeout) { yield }
       end
 
-      def self.wait_result(fd : LibC::Int, mask : Event, timeout : Time::Span?) : WaitStatus
+      def self.wait_result(fd : LibC::Int, mask : Event, timeout : Time::Span?, owner : UInt64, & : ->) : WaitStatus
         single = StaticArray[descriptor(fd, mask)]
         descriptors = single.to_slice
-        each_ready(descriptors, poll_count(descriptors, timeout)) { |entry| return status(entry) }
+        count = poll_count(descriptors, StaticArray[owner], timeout) { yield }
+        each_ready(descriptors, count) { |entry| return status(entry) }
+        WaitStatus::None
+      end
+
+      # Polls the descriptor once without waiting and returns its status.
+      def self.poll_status(fd : LibC::Int, mask : Event) : WaitStatus
+        single = StaticArray[descriptor(fd, mask)]
+        descriptors = single.to_slice
+        each_ready(descriptors, poll_now(descriptors)) { |entry| return status(entry) }
         WaitStatus::None
       end
 
@@ -25,27 +40,69 @@ module SerialPort
         LibPoll::Descriptor.new(fd: fd, events: events)
       end
 
-      # In 0.1.2 sp_wait truncates a sub-millisecond remainder after EINTR
-      # to zero, then passes -1 (infinite) to poll. Control that timeout here.
-      # poll overwrites revents on every call; fd and events are inputs.
-      def self.wait(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), timeout : Time::Span?) : Nil
-        each_ready(descriptors, poll_count(descriptors, timeout)) { }
+      # *owners* holds the owner of each descriptor, by index, so closing
+      # that owner can cancel the wait.
+      def self.wait(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(UInt64), timeout : Time::Span?, & : ->) : Nil
+        each_ready(descriptors, poll_count(descriptors, owners, timeout) { yield }) { }
       end
 
-      def self.poll_count(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), timeout : Time::Span?) : Int32
-        count = LibPoll::Count.new(descriptors.size)
+      # Returns the number of ready descriptors, or zero on timeout.
+      #
+      # Each poll is nonblocking. Between polls only the calling fiber is
+      # suspended, until a descriptor may be ready, so other fibers keep
+      # running. poll overwrites revents on every call; fd and events are inputs.
+      def self.poll_count(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(UInt64), timeout : Time::Span?, & : ->) : Int32
+        # Convert once. The budget starts after setup and rounds up to whole
+        # milliseconds, so a sub-millisecond wait still gets one tick.
+        deadline = Deadline.new(Timeout.to_ms(timeout).milliseconds) if timeout
 
-        # A fresh sub-millisecond wait gets one poll tick, even if its
-        # original duration is shorter than a clock query.
-        deadline = Deadline.new(Math.max(timeout, 1.millisecond)) if timeout
+        loop do
+          count = poll_now(descriptors)
+          return count if count.positive?
 
-        EventWait.poll_until_ready(deadline) do |ms|
-          LibPoll.poll(descriptors, count, ms)
+          remaining = deadline.try(&.remaining?)
+          return 0 if deadline && remaining.nil?
+
+          suspend(descriptors, owners, remaining)
+          yield
         end
       end
 
-      # Only consume the descriptors reported by this poll. The deadline can
-      # expire before polling, leaving old revents in the descriptor array.
+      def self.poll_now(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor)) : Int32
+        count = LibPoll::Count.new(descriptors.size)
+        loop do
+          result = LibPoll.poll(descriptors, count, 0)
+          return result unless result.negative?
+
+          error = Errno.value
+          raise OSError.new(error.message, error.value) unless error == Errno::EINTR
+        end
+      end
+
+      private def self.suspend(descriptors, owners : Indexable(UInt64), timeout : Time::Span?) : Nil
+        targets = [] of Readiness::Target
+        error_only = false
+
+        descriptors.each_with_index do |entry, index|
+          read = (entry.events & LibPoll::POLLIN) != 0
+          write = (entry.events & LibPoll::POLLOUT) != 0
+          targets << Readiness::Target.new(entry.fd, false, owners[index]) if read
+          targets << Readiness::Target.new(entry.fd, true, owners[index]) if write
+          error_only ||= !(read || write)
+        end
+
+        if error_only
+          timeout = timeout ? Math.min(timeout, ERROR_POLL_INTERVAL) : ERROR_POLL_INTERVAL
+        end
+
+        if targets.empty?
+          sleep(timeout || ERROR_POLL_INTERVAL)
+        else
+          Readiness.wait_any(targets, timeout)
+        end
+      end
+
+      # Only consume the descriptors reported by this poll.
       def self.each_ready(descriptors, remaining : Int32, &) : Nil
         return if remaining.zero?
 
@@ -70,30 +127,6 @@ module SerialPort
       private def self.raise_invalid_descriptor! : NoReturn
         error = Errno::EBADF
         raise OSError.new(error.message, error.value)
-      end
-
-      def self.poll_ms(remaining : Time::Span) : Int32
-        # Only positive remainders reach poll.
-        Timeout.to_ms(Math.min(remaining, Int32::MAX.milliseconds)).to_i
-      end
-
-      def self.poll_until_ready(deadline, & : Int32 -> Int32) : Int32
-        loop do
-          if deadline
-            return 0 unless remaining = deadline.remaining?
-            ms = poll_ms(remaining)
-          else
-            ms = -1
-          end
-
-          case result = yield ms
-          when .positive?
-            return result
-          when .negative?
-            error = Errno.value
-            raise OSError.new(error.message, error.value) unless error == Errno::EINTR
-          end
-        end
       end
     {% else %}
       def self.wait(set : LibSerialPort::EventSet*, timeout : Time::Span?) : Nil

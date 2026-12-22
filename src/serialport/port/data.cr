@@ -187,13 +187,17 @@ module SerialPort
       LibSerialPort.blocking_write(self, ptr, size, ms)
     end
 
-    # Blocks until an event or timeout. Check readiness with a nonblocking
+    # Waits until an event or timeout. Check readiness with a nonblocking
     # operation afterwards because the native API does not distinguish them.
+    # On POSIX only the calling fiber waits; elsewhere the thread blocks.
     def wait(events : Event, timeout : Time::Span? = nil) : Nil
       validate_wait!(events, timeout)
 
       {% if flag?(:unix) %}
-        EventWait.wait(open_handle, events, timeout)
+        generation = open_generation
+        EventWait.wait(open_handle, events, timeout, object_id) do
+          check_connection!(generation, "waiting for events")
+        end
       {% else %}
         SerialPort.check! LibSerialPort.new_event_set(out set)
         begin
@@ -213,7 +217,10 @@ module SerialPort
       validate_wait!(events, timeout)
 
       {% if flag?(:unix) %}
-        EventWait.wait_result(open_handle, events, timeout)
+        generation = open_generation
+        EventWait.wait_result(open_handle, events, timeout, object_id) do
+          check_connection!(generation, "waiting for events")
+        end
       {% else %}
         raise UnsupportedOperationError.new("Wait status is unavailable on this platform")
       {% end %}

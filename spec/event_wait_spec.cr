@@ -102,19 +102,6 @@ require "./spec_helper"
     end
   end
 
-  private class PollClock
-    def initialize(@remaining : Time::Span)
-    end
-
-    def advance(elapsed : Time::Span)
-      @remaining -= elapsed
-    end
-
-    def remaining? : Time::Span?
-      @remaining if @remaining.positive?
-    end
-  end
-
   describe SerialPort::EventWait do
     it "maps all observed readiness and terminal flags independently" do
       entry = SerialPort::EventWait.descriptor(0, :rx_ready)
@@ -127,104 +114,6 @@ require "./spec_helper"
       status.timeout?.should be_false
       entry.revents = 0_i16
       SerialPort::EventWait.status(entry).timeout?.should be_true
-    end
-
-    it "rounds a positive remainder up and caps long poll intervals" do
-      SerialPort::EventWait.poll_ms(1.nanosecond).should eq(1)
-      SerialPort::EventWait.poll_ms(1.millisecond + 1.nanosecond).should eq(2)
-      SerialPort::EventWait.poll_ms(UInt32::MAX.milliseconds).should eq(Int32::MAX)
-    end
-
-    it "charges time elapsed before the first poll against the deadline" do
-      clock = PollClock.new(10.milliseconds)
-      clock.advance(9.milliseconds + 1.nanosecond)
-      intervals = [] of Int32
-      ready = SerialPort::EventWait.poll_until_ready(clock) do |ms|
-        intervals << ms
-        3
-      end
-      ready.should eq(3)
-      intervals.should eq([1])
-    end
-
-    it "skips polling when the deadline has already expired" do
-      clock = PollClock.new(1.millisecond)
-      clock.advance(1.millisecond)
-      ready = SerialPort::EventWait.poll_until_ready(clock) do
-        fail "polled after expiration"
-      end
-      ready.should eq(0)
-    end
-
-    it "rounds up the remaining fraction after repeated interruptions until ready" do
-      budget = 3.milliseconds + 1.nanosecond
-      clock = PollClock.new(budget)
-      intervals = [] of Int32
-      SerialPort::EventWait.poll_until_ready(clock) do |ms|
-        intervals << ms
-        if intervals.size <= 3
-          clock.advance(1.millisecond)
-          Errno.value = Errno::EINTR
-          -1
-        else
-          1
-        end
-      end
-      intervals.should eq([4, 3, 2, 1])
-    end
-
-    it "stops when repeated interruptions consume the original timeout" do
-      budget = 3.milliseconds
-      clock = PollClock.new(budget)
-      intervals = [] of Int32
-      SerialPort::EventWait.poll_until_ready(clock) do |ms|
-        intervals << ms
-        fail "restarted expired wait" if intervals.size > 3
-        clock.advance(1.millisecond)
-        Errno.value = Errno::EINTR
-        -1
-      end
-      intervals.should eq([3, 2, 1])
-    end
-
-    it "consumes two capped intervals and the final millisecond exactly once" do
-      budget = UInt32::MAX.milliseconds
-      clock = PollClock.new(budget)
-      intervals = [] of Int32
-      SerialPort::EventWait.poll_until_ready(clock) do |ms|
-        intervals << ms
-        fail "restarted expired wait" if intervals.size > 3
-        clock.advance(ms.milliseconds)
-        0
-      end
-      intervals.should eq([Int32::MAX, Int32::MAX, 1])
-    end
-
-    it "retries indefinite waits with the same infinite interval" do
-      intervals = [] of Int32
-      SerialPort::EventWait.poll_until_ready(nil) do |ms|
-        intervals << ms
-        fail "indefinite wait did not return on readiness" if intervals.size > 3
-        if intervals.size < 3
-          Errno.value = Errno::EINTR
-          -1
-        else
-          1
-        end
-      end
-      intervals.should eq([-1, -1, -1])
-    end
-
-    it "propagates poll failures other than interruption" do
-      {SerialPort::Deadline.new(1.second), nil}.each do |deadline|
-        error = expect_raises(SerialPort::OSError) do
-          SerialPort::EventWait.poll_until_ready(deadline) do
-            Errno.value = Errno::EIO
-            -1
-          end
-        end
-        error.os_error_code.should eq(Errno::EIO.value)
-      end
     end
   end
 {% end %}

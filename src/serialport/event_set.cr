@@ -23,6 +23,25 @@ module SerialPort
     end
 
     {% if flag?(:unix) %}
+      # The owner of each descriptor, by index, so closing a registered port
+      # can cancel a pending wait.
+      private struct Owners
+        include Indexable(UInt64)
+
+        def initialize(@registrations : Array(Registration))
+        end
+
+        def size : Int32
+          @registrations.size
+        end
+
+        def unsafe_fetch(index : Int) : UInt64
+          @registrations.unsafe_fetch(index).port.object_id
+        end
+      end
+    {% end %}
+
+    {% if flag?(:unix) %}
       @descriptors = [] of LibPoll::Descriptor
       @closed = true
     {% else %}
@@ -332,7 +351,8 @@ module SerialPort
       raise ClosedError.new("Event set is closed") if closed?
     end
 
-    # Blocks the calling thread until readiness or timeout (`nil` is indefinite).
+    # Waits until readiness or timeout (`nil` is indefinite). On POSIX only
+    # the calling fiber waits; elsewhere the calling thread blocks.
     # Both return normally. Follow with nonblocking I/O.
     # A stale registration closes the set and raises `ClosedError`.
     def wait(timeout : Time::Span? = nil) : Nil
@@ -340,7 +360,7 @@ module SerialPort
       validate_wait!(timeout)
 
       {% if flag?(:unix) %}
-        EventWait.wait(@descriptors, timeout)
+        EventWait.wait(@descriptors, Owners.new(@registrations), timeout) { validate_registrations! }
       {% else %}
         EventWait.wait(@ptr, timeout)
       {% end %}
@@ -379,7 +399,7 @@ module SerialPort
         callbacks = results && results.class != Hash(Port, WaitStatus)
         results.clear if results && !results.empty?
         validate_registrations! if callbacks
-        count = EventWait.poll_count(@descriptors, timeout)
+        count = EventWait.poll_count(@descriptors, Owners.new(@registrations), timeout) { validate_registrations! }
         # A capacity hint forces a larger backing allocation for a single key.
         capacity = count > 1 ? count : 0
         result = results || Hash(Port, WaitStatus).new(initial_capacity: capacity).compare_by_identity

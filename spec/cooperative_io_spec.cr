@@ -1,0 +1,146 @@
+require "./spec_helper"
+
+{% if flag?(:unix) %}
+  # Routes the native nonblocking calls to one end of a pipe, so transfers
+  # and waits use real descriptors and the real event loop.
+  private class PipePort < TestPort
+    getter requests = [] of Int32
+
+    def initialize(io : IO::FileDescriptor)
+      super()
+      @fd = io.fd
+      LibC.fcntl(@fd, LibC::F_SETFL, LibC.fcntl(@fd, LibC::F_GETFL, 0) | LibC::O_NONBLOCK)
+    end
+
+    private def native_get_handle(result : Handle*) : SerialPort::ReturnCode
+      result.value = @fd
+      SerialPort::ReturnCode::Ok
+    end
+
+    private def native_nonblocking_read(ptr, size)
+      @requests << size.to_i
+      native_result(LibC.read(@fd, ptr, size))
+    end
+
+    private def native_nonblocking_write(ptr, size)
+      @requests << size.to_i
+      native_result(LibC.write(@fd, ptr, size))
+    end
+
+    # Mirror libserialport: EAGAIN is no progress, other failures SP_ERR_FAIL.
+    private def native_result(count) : Int32
+      return count.to_i32 unless count == -1
+      Errno.value == Errno::EAGAIN ? 0 : SerialPort::ReturnCode::ErrFail.value
+    end
+  end
+
+  # Counts how often another fiber runs while the block executes.
+  private def other_fiber_ticks(&) : Int32
+    ticks = 0
+    running = true
+    spawn do
+      while running
+        sleep 5.milliseconds
+        ticks += 1
+      end
+    end
+    Fiber.yield
+    begin
+      yield
+    ensure
+      running = false
+    end
+    ticks
+  end
+
+  private def deliver(writer : IO, data : String, after : Time::Span) : Nil
+    spawn do
+      sleep after
+      writer.write(data.to_slice)
+      writer.flush
+    end
+  end
+
+  describe SerialPort::Port, "cooperative POSIX waits" do
+    it "lets other fibers run during wait and wait_result" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        other_fiber_ticks { port.wait(:rx_ready, 60.milliseconds) }.should be >= 5
+        deliver(writer, "a", 40.milliseconds)
+        status = SerialPort::WaitStatus::None
+        other_fiber_ticks { status = port.wait_result(:rx_ready, 2.seconds) }.should be >= 3
+        status.rx_ready?.should be_true
+        port.close
+      end
+    end
+
+    it "polls error-only selections periodically without blocking the thread" do
+      IO.pipe do |reader, _|
+        port = PipePort.new(reader).tap(&.open(:read))
+        elapsed = Time::Span.zero
+        ticks = other_fiber_ticks do
+          elapsed = Time.measure { port.wait_result(:error, 60.milliseconds).timeout?.should be_true }
+        end
+        elapsed.should be >= 55.milliseconds
+        ticks.should be >= 5
+        port.close
+      end
+    end
+
+    it "wakes fibers waiting indefinitely when another fiber closes the port" do
+      IO.pipe do |reader, _|
+        port = PipePort.new(reader).tap(&.open(:read))
+        spawn do
+          sleep 30.milliseconds
+          port.close
+        end
+        expect_raises(SerialPort::ClosedError, "waiting for events") { port.wait(:rx_ready) }
+
+        port.open(:read)
+        spawn do
+          sleep 30.milliseconds
+          port.close
+        end
+        expect_raises(SerialPort::ClosedError, "waiting for events") { port.wait_result(:rx_ready) }
+      end
+    end
+  end
+
+  describe SerialPort::EventSet, "cooperative POSIX waits" do
+    it "lets other fibers run while waiting on several ports" do
+      IO.pipe do |first, _|
+        IO.pipe do |second, second_writer|
+          ports = [first, second].map { |io| PipePort.new(io).tap(&.open(:read)) }
+          SerialPort::EventSet.open do |set|
+            ports.each { |port| set.add(port, :rx_ready) }
+            other_fiber_ticks { set.wait(60.milliseconds) }.should be >= 5
+
+            deliver(second_writer, "x", 40.milliseconds)
+            results = {} of SerialPort::Port => SerialPort::WaitStatus
+            other_fiber_ticks { results = set.wait_result(2.seconds) }.should be >= 3
+            results.keys.should eq([ports[1]])
+            results[ports[1]].rx_ready?.should be_true
+          end
+          ports.each(&.close)
+        end
+      end
+    end
+
+    it "closes the set when a registered port closes during an indefinite wait" do
+      IO.pipe do |first, _|
+        IO.pipe do |second, _|
+          ports = [first, second].map { |io| PipePort.new(io).tap(&.open(:read)) }
+          set = SerialPort::EventSet.new
+          ports.each { |port| set.add(port, :rx_ready) }
+          spawn do
+            sleep 30.milliseconds
+            ports[0].close
+          end
+          expect_raises(SerialPort::ClosedError) { set.wait }
+          set.closed?.should be_true
+          ports[1].close
+        end
+      end
+    end
+  end
+{% end %}
