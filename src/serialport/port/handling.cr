@@ -94,8 +94,14 @@ module SerialPort
       raise InvalidStateError.new("Port is not writable")
     end
 
+    # Reads the state before the generation, which `open` publishes first, so
+    # another thread reopening the port cannot pair the new state with the
+    # previous generation.
     protected def same_connection?(generation : UInt64) : Bool
-      open? && open_generation == generation
+      return false unless open?
+
+      Atomic.fence(:acquire)
+      open_generation == generation
     end
 
     private def check_connection!(generation : UInt64, operation : String) : Nil
