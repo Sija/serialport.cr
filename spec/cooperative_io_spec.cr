@@ -67,13 +67,22 @@ require "socket"
 
     private def native_nonblocking_read(ptr, size)
       @requests << size.to_i
-      return 0 if stuck?
-      native_result(LibC.read(@fd, ptr, capped(size)), write: false)
+      injected(write: false) || native_result(LibC.read(@fd, ptr, capped(size)))
     end
 
     private def native_nonblocking_write(ptr, size)
       @requests << size.to_i
-      native_result(LibC.write(@fd, ptr, capped(size)), write: true)
+      injected(write: true) || native_result(LibC.write(@fd, ptr, capped(size)))
+    end
+
+    # The result of an injected stall or failure, decided before the native
+    # call, so that call never moves bytes it does not report.
+    private def injected(*, write : Bool) : Int32?
+      return 0 if stuck?
+      return unless failing? || (write && writes_failing?)
+
+      Errno.value = Errno::EIO
+      SerialPort::ReturnCode::ErrFail.value
     end
 
     private def capped(size)
@@ -81,12 +90,7 @@ require "socket"
     end
 
     # Mirror libserialport: EAGAIN is no progress, other failures SP_ERR_FAIL.
-    private def native_result(count, *, write : Bool) : Int32
-      return 0 if stuck?
-      if failing? || (write && writes_failing?)
-        Errno.value = Errno::EIO
-        return SerialPort::ReturnCode::ErrFail.value
-      end
+    private def native_result(count) : Int32
       return Errno.value == Errno::EAGAIN ? 0 : SerialPort::ReturnCode::ErrFail.value if count == -1
 
       @transferred += count
@@ -130,11 +134,10 @@ require "socket"
   # Waits until the block holds, failing the spec if it does not within
   # *limit*, so a spec can order steps on observed progress.
   private def wait_until(limit : Time::Span = 2.seconds, & : -> Bool) : Nil
-    elapsed = Time::Span.zero
+    deadline = Time.instant + limit
     until yield
-      fail "Condition not met within #{limit}" if elapsed >= limit
+      fail "Condition not met within #{limit}" if Time.instant >= deadline
       sleep 1.millisecond
-      elapsed += 1.millisecond
     end
   end
 
@@ -153,12 +156,16 @@ require "socket"
     end
   end
 
-  # Empties the pipe without waiting, so its writer sees space again.
-  private def drain(reader : IO::FileDescriptor | Socket) : Nil
+  # Empties the pipe without waiting, so its writer sees space again, and
+  # returns what it held.
+  private def drain(reader : IO::FileDescriptor | Socket) : String
     fd = reader.fd
     LibC.fcntl(fd, LibC::F_SETFL, LibC.fcntl(fd, LibC::F_GETFL, 0) | LibC::O_NONBLOCK)
     buffer = Bytes.new(65536)
-    while LibC.read(fd, buffer, buffer.size) > 0
+    String.build do |held|
+      while (count = LibC.read(fd, buffer, buffer.size)) > 0
+        held.write(buffer[0, count])
+      end
     end
   end
 
@@ -335,14 +342,16 @@ require "socket"
         # A finite timeout that never expires: the error, not time, ends it.
         expect_cut_short_by_eio("ab") { port.read_fully(4, 5.seconds) }
 
-        # The error does not leak into a later timeout.
+        # The error does not leak into a later timeout, and the failed reads
+        # consumed nothing: "c" is still there.
         port.failing_after = nil
         port.failing = false
-        expect_raises(SerialPort::TransferTimeoutError) do
+        error = expect_raises(SerialPort::TransferTimeoutError) do
           writer.write("d".to_slice)
           writer.flush
           port.read_fully(4, 50.milliseconds)
         end
+        error.partial.should eq("cd".to_slice)
         port.close
       end
     end
@@ -375,12 +384,13 @@ require "socket"
       end
 
       it "reports an exact write{{ timeout ? " with a timeout".id : "".id }} cut short by a device that stops accepting as incomplete, with the disconnect as cause" do
-        IO.pipe do |_, writer|
+        IO.pipe do |reader, writer|
           port = PipePort.new(writer).tap(&.open(:write))
           # Writable throughout, yet every write after "ab" accepts nothing.
           port.limit = 2
           port.stuck_after = 2
           expect_cut_short_by_eio(2) { port.write_fully("abcd", {{ timeout }}) }
+          drain(reader).should eq("ab")
           port.close
         end
       end
@@ -1218,7 +1228,8 @@ require "socket"
             woke.send(owner)
           end
         end
-        sleep 20.milliseconds
+        # Cancel triggers only the waits registered by then.
+        wait_until { cancelled.port.@readiness_slot.@waiters.size == 2 }
         SerialPort::Readiness.cancel(cancelled.port)
         elapsed = Time.measure do
           woke.receive.should eq(cancelled)
