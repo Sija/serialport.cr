@@ -47,8 +47,14 @@ module SerialPort
 
     # Identifies the current connection, unique across all ports in the
     # process, so a kept poller can recognize a connection without holding
-    # its port. Zero until the first open.
-    protected getter open_generation = 0_u64
+    # its port. Zero until the first open. Atomic, so a thread checking the
+    # connection never sees a half-written value where 64-bit stores are
+    # not single instructions; the fences around `@state` order it.
+    @open_generation = Atomic(UInt64).new(0_u64)
+
+    protected def open_generation : UInt64
+      @open_generation.get(:relaxed)
+    end
 
     # The last generation handed out by `open`, across all ports.
     @@last_generation = Atomic(UInt64).new(0_u64)
@@ -172,7 +178,7 @@ module SerialPort
       SerialPort.check! native_open(mode)
       @mode = mode
       @break_state = BreakState::Inactive
-      @open_generation = Port.next_generation
+      @open_generation.set(Port.next_generation, :relaxed)
       # Publish the connection before the state (see `check_access!`).
       Atomic.fence(:release)
       @state = State::Open

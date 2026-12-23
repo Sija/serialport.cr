@@ -88,7 +88,7 @@ describe SerialPort::Port, "configuration callback reentry" do
   it "does not restore the original settings onto a connection replaced by a getter" do
     port = ConfigReentryPort.new
     port.open
-    first = port.@open_generation
+    first = port.@open_generation.get
     original = ReentrantConfig.new(baud_rate: 9600)
     port.snapshot = original
     expect_raises(SerialPort::ClosedError, "Port connection changed") do

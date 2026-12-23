@@ -652,7 +652,7 @@ require "socket"
 
   # An owner on the current connection of a newly opened port.
   private def live_owner(port = TestPort.new.tap(&.open(:read))) : SerialPort::Readiness::Owner
-    SerialPort::Readiness::Owner.new(port, port.@open_generation)
+    SerialPort::Readiness::Owner.new(port, port.@open_generation.get)
   end
 
   # Whether waits can watch several descriptors at once, reusing pollers.
@@ -938,7 +938,7 @@ require "socket"
         port = PipePort.new(reader).tap(&.open(:read))
         writer.write(Bytes.new(64, 1_u8))
         writer.flush
-        owner = SerialPort::Readiness::Owner.new(port, port.@open_generation)
+        owner = SerialPort::Readiness::Owner.new(port, port.@open_generation.get)
         descriptors = StaticArray[SerialPort::EventWait.descriptor(reader.fd, :error)]
         wakeups = 0
         SerialPort::EventWait.poll_count(descriptors.to_slice, StaticArray[owner], 200.milliseconds, port.@readiness_slot) do
@@ -966,7 +966,7 @@ require "socket"
           end
         end
 
-        owner = SerialPort::Readiness::Owner.new(port, port.@open_generation)
+        owner = SerialPort::Readiness::Owner.new(port, port.@open_generation.get)
         descriptors = StaticArray[SerialPort::EventWait.descriptor(terminal.fd, :error)]
         wakeups = 0
         SerialPort::EventWait.poll_count(descriptors.to_slice, StaticArray[owner], 250.milliseconds, port.@readiness_slot) do
