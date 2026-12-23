@@ -624,6 +624,18 @@ require "socket"
     def self.reset_fallback_report : Nil
       @@fallback_reported.set(false)
     end
+
+    @@polls = Atomic(Int32).new(0)
+
+    # How many polling intervals waits have slept, in total.
+    def self.polls : Int32
+      @@polls.get
+    end
+
+    private def self.poll_interval(timeout : Time::Span?) : Nil
+      @@polls.add(1)
+      previous_def
+    end
   end
 
   # An owner on the current connection of a newly opened port.
@@ -1031,9 +1043,9 @@ require "socket"
           SerialPort::Readiness::Target.new(reader.fd, :read, owner),
           SerialPort::Readiness::Target.new(writer.fd, :write, owner),
         ]
-        woke = true
-        Time.measure { woke = SerialPort::Readiness.wait_any(targets, 2.seconds) }.should be < 5.milliseconds
-        woke.should be_false
+        polls = SerialPort::Readiness.polls
+        SerialPort::Readiness.wait_any(targets, 2.seconds).should be_false
+        SerialPort::Readiness.polls.should eq(polls)
       end
     end
 
@@ -1049,7 +1061,9 @@ require "socket"
         log.backend = Log::IOBackend.new(output, dispatcher: :sync)
         log.level = :warn
         SerialPort::Readiness.reset_fallback_report
-        Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }.should be < 5.milliseconds
+        polls = SerialPort::Readiness.polls
+        SerialPort::Readiness.wait(target, 2.seconds).should be_false
+        SerialPort::Readiness.polls.should eq(polls)
         output.to_s.should be_empty
       ensure
         log.backend = backend
@@ -1067,11 +1081,13 @@ require "socket"
         log.backend = Log::IOBackend.new(output, dispatcher: :sync)
         log.level = :warn
         SerialPort::Readiness.reset_fallback_report
+        polls = SerialPort::Readiness.polls
         2.times do
           elapsed = Time.measure { SerialPort::Readiness.wait(target, 2.seconds) }
           elapsed.should be >= 5.milliseconds
           elapsed.should be < 1.second
         end
+        SerialPort::Readiness.polls.should eq(polls + 2)
         output.to_s.scan(/polling every 10 ms/).size.should eq(1)
       ensure
         log.backend = backend

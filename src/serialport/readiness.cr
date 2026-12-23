@@ -165,7 +165,7 @@ module SerialPort
       kept = slot
       if Poller::SINGLE_TARGET
         unless duplicable?(targets)
-          sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
+          poll_interval(timeout)
           return true
         end
         kept = nil
@@ -231,6 +231,12 @@ module SerialPort
           "Cannot wait for descriptor readiness; polling every #{FALLBACK_INTERVAL.total_milliseconds.to_i} ms instead"
         end
       end
+      poll_interval(timeout)
+    end
+
+    # Sleeps for one polling interval, capped at *timeout*: every wait
+    # that polls instead of watching descriptors does.
+    private def self.poll_interval(timeout : Time::Span?) : Nil
       sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
     end
 
