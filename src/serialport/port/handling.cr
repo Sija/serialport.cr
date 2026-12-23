@@ -45,7 +45,13 @@ module SerialPort
       mode.try(&.write?) || false
     end
 
+    # Identifies the current connection, unique across all ports in the
+    # process, so a kept poller can recognize a connection without holding
+    # its port. Zero until the first open.
     protected getter open_generation = 0_u64
+
+    # The last generation handed out by `open`, across all ports.
+    @@last_generation = Atomic(UInt64).new(0_u64)
 
     # Whether this port currently owns an open connection.
     def open? : Bool
@@ -92,6 +98,11 @@ module SerialPort
       check_open!
       raise InvalidStateError.new("Port is not readable") if read && !current.try(&.read?)
       raise InvalidStateError.new("Port is not writable")
+    end
+
+    # Always called on `Port` itself, so subclasses share one sequence.
+    protected def self.next_generation : UInt64
+      @@last_generation.add(1, :relaxed) &+ 1
     end
 
     # Reads the state before the generation, which `open` publishes first, so
@@ -161,7 +172,7 @@ module SerialPort
       SerialPort.check! native_open(mode)
       @mode = mode
       @break_state = BreakState::Inactive
-      @open_generation &+= 1
+      @open_generation = Port.next_generation
       # Publish the connection before the state (see `check_access!`).
       Atomic.fence(:release)
       @state = State::Open

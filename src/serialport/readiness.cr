@@ -36,7 +36,9 @@ module SerialPort
   # A wakeup is only a hint: callers must check the actual state with a
   # nonblocking operation or a zero-timeout poll.
   module Readiness
-    # The port a wait serves, on the connection it started with.
+    # The port a wait serves, on the connection it started with. Only a wait
+    # holds one: a kept poller remembers the generation alone, so it never
+    # keeps a port from being collected.
     record Owner, port : Port, generation : UInt64 do
       def live? : Bool
         port.same_connection?(generation)
@@ -83,8 +85,10 @@ module SerialPort
       # One kept poller; a busy lease belongs to one waiter.
       class Lease
         protected property poller : Poller?
-        # Distinct owners, in order, that the poller was built for.
-        protected getter owners = [] of Owner
+        # Generations of the distinct owners, in order, that the poller was
+        # built for. Generations are unique across ports, and holding no
+        # port leaves a dropped one collectable.
+        protected getter generations = [] of UInt64
         protected property? busy = false
         protected property? retiring = false
 
@@ -93,24 +97,26 @@ module SerialPort
         protected def built_for?(targets : Indexable(Target)) : Bool
           index = 0
           targets.each do |target|
-            next if index.positive? && owners[index - 1] == target.owner
-            return false unless owners[index]? == target.owner
+            generation = target.owner.generation
+            next if index.positive? && generations[index - 1] == generation
+            return false unless generations[index]? == generation
             index += 1
           end
-          index == owners.size
+          index == generations.size
         end
 
         protected def build_for(targets : Indexable(Target)) : Nil
           discard
           targets.each do |target|
-            owners << target.owner unless owners.last? == target.owner
+            generation = target.owner.generation
+            generations << generation unless generations.last? == generation
           end
         end
 
         protected def discard : Nil
           poller.try(&.close)
           self.poller = nil
-          owners.clear
+          generations.clear
         end
       end
 
@@ -259,7 +265,10 @@ module SerialPort
 
         unless targets.all?(&.owner.live?)
           # Pollers built for a connection that ended are of no further use.
-          slot.leases.each { |lease| lease.discard unless lease.busy? || lease.owners.all?(&.live?) }
+          slot.leases.each do |lease|
+            next if lease.busy?
+            lease.discard if targets.any? { |target| !target.owner.live? && lease.generations.includes?(target.owner.generation) }
+          end
           return
         end
 
@@ -281,7 +290,8 @@ module SerialPort
           unregister_locked(poller, targets, slot) if poller && registered
           if lease
             lease.busy = false
-            if !armed || lease.retiring? || lease.poller.try(&.triggered?) || !lease.owners.all?(&.live?)
+            # The lease was built for the owners of *targets*.
+            if !armed || lease.retiring? || lease.poller.try(&.triggered?) || !targets.all?(&.owner.live?)
               lease.retiring = false
               lease.discard
             end

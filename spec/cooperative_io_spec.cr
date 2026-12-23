@@ -591,6 +591,43 @@ require "socket"
     end
   end
 
+  # Counts collected instances, so a spec can tell whether the garbage
+  # collector finalized ports dropped while still open.
+  private class CollectedPipePort < PipePort
+    @@finalized = Atomic(Int32).new(0)
+
+    def self.finalized : Int32
+      @@finalized.get
+    end
+
+    def finalize
+      @@finalized.add(1)
+      super
+    end
+  end
+
+  # Opens *count* ports, gives each a wait that keeps its poller, and drops
+  # them, leaving no reference on this fiber's stack.
+  @[NoInline]
+  private def drop_waited_ports(count : Int32) : Nil
+    count.times do
+      IO.pipe do |reader, _|
+        port = CollectedPipePort.new(reader).tap(&.open(:read))
+        port.read_some(4, 1.millisecond).should be_empty
+      end
+    end
+  end
+
+  describe SerialPort::Port, "garbage collection" do
+    it "finalizes ports dropped open after a wait kept their poller" do
+      before = CollectedPipePort.finalized
+      drop_waited_ports(10)
+      6.times { GC.collect }
+      # The stack is scanned conservatively, so a stray word may keep one.
+      (CollectedPipePort.finalized - before).should be >= 8
+    end
+  end
+
   module SerialPort::Readiness
     def self.reset_fallback_report : Nil
       @@fallback_reported.set(false)
