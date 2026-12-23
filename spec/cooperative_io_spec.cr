@@ -449,8 +449,12 @@ require "socket"
     !SerialPort::Readiness::Poller::SINGLE_TARGET
   end
 
+  private def slot_pollers(port : SerialPort::Port | SerialPort::EventSet)
+    port.@readiness_slot.@leases.compact_map(&.@poller)
+  end
+
   private def slot_poller(port : SerialPort::Port | SerialPort::EventSet)
-    port.@readiness_slot.@poller
+    slot_pollers(port).first?
   end
 
   private def poller_closed?(poller : SerialPort::Readiness::Poller) : Bool
@@ -491,7 +495,7 @@ require "socket"
         spawn do
           sleep 30.milliseconds
           port.close
-          retiring = port.@readiness_slot.@retiring
+          retiring = port.@readiness_slot.@leases.any?(&.@retiring)
           poller_open = slot_poller(port).try { |poller| !poller_closed?(poller) } || false
         end
         expect_raises(SerialPort::ClosedError) { port.read_some(4) }
@@ -522,6 +526,39 @@ require "socket"
           slot_poller(port).should be(poller)
         end
         port.close
+      end
+    end
+
+    it "keeps a poller for each of two concurrent waits on a port" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      UNIXSocket.pair do |local, remote|
+        port = PipePort.new(local).tap(&.open(:read_write))
+        received = Channel(Bytes).new
+        spawn { received.send(port.read_some(4, 2.seconds)) }
+        # The reader may run on another thread: wait until it is waiting.
+        200.times { slot_poller(port) ? break : sleep(1.millisecond) }
+        reader_poller = slot_poller(port).should_not be_nil
+
+        writer_pollers = 2.times.map do
+          fill(port)
+          spawn do
+            sleep 30.milliseconds
+            drain(remote)
+          end
+          port.write_up_to(Bytes.new(1024, 1_u8), 2.seconds).should eq(1024)
+          drain(remote)
+          slot_pollers(port).should contain(reader_poller)
+          (slot_pollers(port) - [reader_poller]).first?
+        end.to_a
+        writer_pollers.first.should_not be_nil
+        writer_pollers.uniq.size.should eq(1)
+
+        remote.write("x".to_slice)
+        received.receive.should eq("x".to_slice)
+        port.close
+        slot_pollers(port).should be_empty
+        poller_closed?(reader_poller).should be_true
       end
     end
 
