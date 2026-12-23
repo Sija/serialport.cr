@@ -19,6 +19,20 @@ private class LookupPort < SerialPort::Port
   end
 end
 
+# Closes itself while an access check reads its mode, as a close from
+# another thread can between the state and mode checks.
+private class ClosingOnModePort < TestPort
+  property? close_on_mode = false
+
+  def mode : SerialPort::Mode?
+    if close_on_mode?
+      self.close_on_mode = false
+      close
+    end
+    super
+  end
+end
+
 private class FailedOpenPort < TestPort
   private def native_open(mode)
     SerialPort::ReturnCode::ErrArg
@@ -240,6 +254,18 @@ describe SerialPort::Port do
     port.mode.should eq(SerialPort::Mode::Write)
     port.finalize
     port.mode.should be_nil
+  end
+
+  it "reports a port closed during an access check as closed" do
+    port = ClosingOnModePort.new
+    port.open(:read)
+    # Another thread closes the port after the state check passed.
+    port.close_on_mode = true
+    expect_raises(SerialPort::ClosedError) { port.read_some(4, 10.milliseconds) }
+
+    port.open(:read)
+    expect_raises(SerialPort::InvalidStateError, "not writable") { port.write_up_to(Bytes.new(1), 10.milliseconds) }
+    port.close
   end
 
   it "does not report a mode when opening fails" do

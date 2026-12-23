@@ -79,10 +79,19 @@ module SerialPort
       check_access!(read: events.rx_ready?, write: events.tx_ready?)
     end
 
+    # A port closed by another thread between the state and mode checks
+    # raises `ClosedError`, not a mode error: `close` publishes the state
+    # before clearing the mode, and `open` the mode before the state.
     private def check_access!(*, read : Bool = false, write : Bool = false) : Nil
       check_open!
-      raise InvalidStateError.new("Port is not readable") if read && !readable?
-      raise InvalidStateError.new("Port is not writable") if write && !writable?
+      Atomic.fence(:acquire)
+      current = mode
+      return if (!read || current.try(&.read?)) && (!write || current.try(&.write?))
+
+      Atomic.fence(:acquire)
+      check_open!
+      raise InvalidStateError.new("Port is not readable") if read && !current.try(&.read?)
+      raise InvalidStateError.new("Port is not writable")
     end
 
     protected def same_connection?(generation : UInt64) : Bool
@@ -123,6 +132,7 @@ module SerialPort
 
       was_open = open?
       @state = State::Finalized
+      Atomic.fence(:release)
       @mode = nil
 
       native_close if was_open
@@ -143,11 +153,12 @@ module SerialPort
 
       check_usable!
       SerialPort.check! native_open(mode)
-      @state = State::Open
-
       @mode = mode
       @break_state = BreakState::Inactive
       @open_generation &+= 1
+      # Publish the connection before the state (see `check_access!`).
+      Atomic.fence(:release)
+      @state = State::Open
 
       true
     end
@@ -201,6 +212,8 @@ module SerialPort
 
       # A failed close may have released the descriptor. Never retry it.
       @state = State::CloseFailed
+      # Publish the state before clearing the mode (see `check_access!`).
+      Atomic.fence(:release)
       @mode = nil
 
       {% if flag?(:unix) %}
