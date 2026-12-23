@@ -38,10 +38,6 @@ module SerialPort
   module Readiness
     # The port a wait serves, on the connection it started with.
     record Owner, port : Port, generation : UInt64 do
-      def key : UInt64
-        port.object_id
-      end
-
       def live? : Bool
         port.same_connection?(generation)
       end
@@ -67,7 +63,6 @@ module SerialPort
 
     @@fallback_reported = Atomic(Bool).new(false)
 
-    @@pending = Hash(UInt64, Array(Poller)).new
     @@lock = Mutex.new
 
     # Holds pollers reused across the waits of one port or event set: one
@@ -78,7 +73,9 @@ module SerialPort
       CAPACITY = 2
 
       protected getter leases = [] of Lease
-      # Pollers of the waits in progress, kept or not, for `Readiness.close`.
+      # Pollers of the waits in progress, kept or not, that use this slot or,
+      # for a port's slot, serve the port: `Readiness.close` and
+      # `Readiness.cancel` trigger them.
       protected getter waiters = [] of Poller
       # Whether `Readiness.close` ended the slot; its waits end at once.
       protected property? closed = false
@@ -203,8 +200,9 @@ module SerialPort
     # left untouched.
     def self.cancel(port : Port) : Nil
       @@lock.synchronize do
-        @@pending.delete(port.object_id).try &.each(&.trigger)
-        retire_locked(port.readiness_slot)
+        slot = port.readiness_slot
+        slot.waiters.each(&.trigger)
+        retire_locked(slot)
       end
     end
 
@@ -314,22 +312,19 @@ module SerialPort
       end
     end
 
+    # Lists *poller* in *slot* and in the slot of each target's port, so
+    # closing either wakes it. The lists are reused: nothing is allocated.
     private def self.register_locked(poller : Poller, targets : Indexable(Target), slot : Slot?) : Nil
       slot.waiters << poller if slot
       targets.each do |target|
-        pollers = @@pending[target.owner.key] ||= [] of Poller
-        pollers << poller unless pollers.includes?(poller)
+        waiters = target.owner.port.readiness_slot.waiters
+        waiters << poller unless waiters.includes?(poller)
       end
     end
 
     private def self.unregister_locked(poller : Poller, targets : Indexable(Target), slot : Slot?) : Nil
       slot.waiters.delete(poller) if slot
-      targets.each do |target|
-        next unless pollers = @@pending[target.owner.key]?
-
-        pollers.delete(poller)
-        @@pending.delete(target.owner.key) if pollers.empty?
-      end
+      targets.each { |target| target.owner.port.readiness_slot.waiters.delete(poller) }
     end
 
     # What a poller watches one descriptor for.
@@ -340,24 +335,38 @@ module SerialPort
       # Errors and hangups, when watching no direction.
       Hangup
 
-      def self.for(targets : Indexable(Target)) : Hash(LibC::Int, Watch)
-        watches = Hash(LibC::Int, Watch).new(Watch::None)
-
+      # Fills *watches* with what to watch each descriptor of *targets* for,
+      # in order of first appearance, and returns it. Waits watch a few
+      # descriptors, so a reused array searched linearly beats a hash.
+      def self.collect(targets : Indexable(Target), watches : Watches) : Watches
+        watches.clear
         targets.each do |target|
-          watches[target.fd] |= case target.interest
-                                in .read?  then Read
-                                in .write? then Write
-                                in .error? then Hangup
-                                end
+          watch = case target.interest
+                  in .read?  then Read
+                  in .write? then Write
+                  in .error? then Hangup
+                  end
+          if index = watches.index { |(fd, _)| fd == target.fd }
+            watches[index] = {target.fd, watches[index][1] | watch}
+          else
+            watches << {target.fd, watch}
+          end
         end
 
         # Watching a direction also reports errors and hangups.
-        watches.transform_values! do |watch|
-          watch & (Read | Write) == None ? watch : watch & ~Hangup
+        watches.map! do |(fd, watch)|
+          {fd, watch & (Read | Write) == None ? watch : watch & ~Hangup}
         end
-        watches
+      end
+
+      # What *watches* watches *fd* for; `None` if it is not watched.
+      def self.find(watches : Watches, fd : LibC::Int) : Watch
+        watches.each { |(watched, watch)| return watch if watched == fd }
+        None
       end
     end
+
+    alias Watches = Array({LibC::Int, Watch})
 
     # A private kqueue or epoll instance watching borrowed descriptors, with
     # a user event for cancellation. Level-triggered for readiness, so
@@ -451,7 +460,10 @@ module SerialPort
         SINGLE_TARGET = false
 
         @io : IO::FileDescriptor
-        @watches = Hash(LibC::Int, Watch).new
+        # What the instance watches, and a buffer for what the next wait
+        # watches; `arm` swaps them, so a reused poller allocates nothing.
+        @watches = Watches.new
+        @next_watches = Watches.new
 
         {% if flag?(:darwin) || flag?(:bsd) %}
           CANCEL_IDENTIFIER = 0
@@ -497,20 +509,20 @@ module SerialPort
           # a tty with buffered data. A wait including one retrieves pending
           # events instead (see `drain`).
           def arm(targets : Indexable(Target)) : Nil
-            watches = Watch.for(targets)
+            watches = Watch.collect(targets, @next_watches)
             changes = @changes.clear
 
             {true, false}.each do |deleting|
-              @watches.each do |fd, watch|
-                filter_changes(changes, fd, watch, watches.fetch(fd, Watch::None), deleting)
+              @watches.each do |(fd, watch)|
+                filter_changes(changes, fd, watch, Watch.find(watches, fd), deleting)
               end
-              watches.each do |fd, watch|
-                filter_changes(changes, fd, Watch::None, watch, deleting) unless @watches.has_key?(fd)
+              watches.each do |(fd, watch)|
+                filter_changes(changes, fd, Watch::None, watch, deleting) if Watch.find(@watches, fd).none?
               end
             end
 
-            @watches = watches unless watches == @watches
-            @hangups = watches.any? { |_, watch| watch.hangup? }
+            @watches, @next_watches = watches, @watches
+            @hangups = watches.any?(&.[1].hangup?)
             return if changes.empty?
 
             receipts = @receipts
@@ -622,22 +634,22 @@ module SerialPort
           end
 
           def arm(targets : Indexable(Target)) : Nil
-            watches = Watch.for(targets)
+            watches = Watch.collect(targets, @next_watches)
             return if watches == @watches
 
-            @watches.each do |fd, watch|
-              next if watches.has_key?(fd)
+            @watches.each do |(fd, _)|
               # A closed descriptor has already left the instance.
-              LibC.epoll_ctl(@io.fd, LibC::EPOLL_CTL_DEL, fd, nil)
+              LibC.epoll_ctl(@io.fd, LibC::EPOLL_CTL_DEL, fd, nil) if Watch.find(watches, fd).none?
             end
-            watches.each do |fd, watch|
-              if before = @watches[fd]?
-                control(LibC::EPOLL_CTL_MOD, fd, mask(watch)) unless before == watch
-              else
+            watches.each do |(fd, watch)|
+              before = Watch.find(@watches, fd)
+              if before.none?
                 control(LibC::EPOLL_CTL_ADD, fd, mask(watch))
+              elsif before != watch
+                control(LibC::EPOLL_CTL_MOD, fd, mask(watch))
               end
             end
-            @watches = watches
+            @watches, @next_watches = watches, @watches
           end
 
           def trigger : Nil
