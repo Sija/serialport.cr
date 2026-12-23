@@ -326,7 +326,7 @@ repeated lookups for all ports.</p>
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L12" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L14" target="_blank">
         serialport/event_set.cr
       </a>
     
@@ -563,14 +563,14 @@ repeated lookups for all ports.</p>
       <li class="entry-summary">
         <a href="#wait%28timeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3ANil-instance-method" class="signature"><strong>#wait</strong>(timeout : Time::Span | Nil = <span class="n">nil</span>) : Nil</a>
         
-          <div class="summary"><p>Blocks the calling thread until readiness or timeout (<code>nil</code> is indefinite).</p></div>
+          <div class="summary"><p>Waits until readiness or timeout (<code>nil</code> is indefinite).</p></div>
         
       </li>
     
       <li class="entry-summary">
         <a href="#wait_result%28timeout%3ATime%3A%3ASpan%7CNil%3Dnil%29%3AHash%28Port%2CWaitStatus%29-instance-method" class="signature"><strong>#wait_result</strong>(timeout : Time::Span | Nil = <span class="n">nil</span>) : Hash(Port, WaitStatus)</a>
         
-          <div class="summary"><p>Blocks until an observed event or timeout.</p></div>
+          <div class="summary"><p>Waits until an observed event or timeout.</p></div>
         
       </li>
     
@@ -641,7 +641,7 @@ repeated lookups for all ports.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L56" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L80" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -675,7 +675,7 @@ fails. Never closes the port. Returns the block's result.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L48" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L72" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -697,7 +697,7 @@ result. Closes the set on normal return, early exit or exception.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L37" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L61" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -733,7 +733,7 @@ port or closed set. A stale registration raises <code><a href="../SerialPort/Clo
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L121" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L145" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -755,7 +755,7 @@ closed set. A stale registration closes the set and raises <code><a href="../Ser
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L114" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L138" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -783,7 +783,7 @@ Returns this set for chaining.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L284" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L310" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -805,7 +805,7 @@ Closing an already closed set has no effect.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L242" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L266" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -826,7 +826,7 @@ Closing an already closed set has no effect.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L71" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L95" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -847,7 +847,7 @@ Closing an already closed set has no effect.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L66" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L90" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -870,7 +870,7 @@ valid, and even filtered-out registrations are checked for stale connections.</p
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L186" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L210" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -892,7 +892,7 @@ Follows the connection validation and iteration rules of <code><a href="../Seria
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L179" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L203" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -916,7 +916,7 @@ Do not close or reopen registered ports while iterating.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L154" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L178" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -937,7 +937,7 @@ Do not close or reopen registered ports while iterating.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L88" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L112" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -960,7 +960,7 @@ and raises <code><a href="../SerialPort/ClosedError.html">ClosedError</a></code>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L108" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L132" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -982,7 +982,7 @@ or the set is closed. A stale registration raises <code><a href="../SerialPort/C
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L127" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L151" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1003,7 +1003,7 @@ or the set is closed. A stale registration raises <code><a href="../SerialPort/C
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L132" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L156" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1026,7 +1026,7 @@ Stale registrations still raise <code><a href="../SerialPort/ClosedError.html">C
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L139" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L163" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1049,7 +1049,7 @@ if it is absent or the set is closed. A stale registration raises
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L146" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L170" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1071,7 +1071,7 @@ An absent port or a closed set returns false; stale registrations raise.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L124" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1093,7 +1093,7 @@ anywhere in the set closes the set and raises <code><a href="../SerialPort/Close
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L118" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1114,7 +1114,7 @@ anywhere in the set closes the set and raises <code><a href="../SerialPort/Close
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L257" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L283" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1137,7 +1137,7 @@ including those excluded by the filter.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L211" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L235" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1160,7 +1160,7 @@ A closed set returns an empty array; stale registrations raise <code><a href="..
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L197" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L221" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1182,7 +1182,7 @@ closes the entire set and raises <code><a href="../SerialPort/ClosedError.html">
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L81" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L105" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1206,7 +1206,7 @@ A closed set returns an empty hash; stale registrations raise <code><a href="../
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L227" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L251" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1227,7 +1227,7 @@ A closed set returns an empty hash; stale registrations raise <code><a href="../
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L265" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L291" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1242,7 +1242,8 @@ A closed set returns an empty hash; stale registrations raise <code><a href="../
       
         <div class="doc">
           
-          <p>Blocks the calling thread until readiness or timeout (<code>nil</code> is indefinite).
+          <p>Waits until readiness or timeout (<code>nil</code> is indefinite). On POSIX only
+the calling fiber waits; elsewhere the calling thread blocks.
 Both return normally. Follow with nonblocking I/O.
 A stale registration closes the set and raises <code><a href="../SerialPort/ClosedError.html">ClosedError</a></code>.</p>
         </div>
@@ -1250,7 +1251,7 @@ A stale registration closes the set and raises <code><a href="../SerialPort/Clos
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L338" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L365" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1265,7 +1266,7 @@ A stale registration closes the set and raises <code><a href="../SerialPort/Clos
       
         <div class="doc">
           
-          <p>Blocks until an observed event or timeout. Returns an independent,
+          <p>Waits until an observed event or timeout. Returns an independent,
 insertion-ordered identity-keyed hash of ports with observed events.
 An empty hash means timeout. See <code><a href="../SerialPort/WaitStatus.html">WaitStatus</a></code> for the event flags.
 Hangup and error events can accompany readiness and occur even when
@@ -1277,7 +1278,7 @@ without waiting; use <code><a href="../SerialPort/EventSet.html#wait%28timeout%3
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L357" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L386" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -1301,7 +1302,7 @@ Nested waits or registrations from hash callbacks raise <code><a href="../Serial
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/event_set.cr#L366" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/event_set.cr#L394" target="_blank">View source</a>]
         
       </div>
     </div>

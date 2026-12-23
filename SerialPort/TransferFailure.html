@@ -347,7 +347,7 @@
   </h2>
   
     
-      <a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L12" target="_blank">
+      <a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L12" target="_blank">
         serialport/error.cr
       </a>
     
@@ -370,7 +370,9 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28operation%3AOperation%2Ctransferred%3AInt32%2Cexpected%3AInt32%2Cpartial%3ABytes%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(operation : Operation, transferred : Int32, expected : Int32, partial : Bytes | Nil = <span class="n">nil</span>)</a>
+        <a href="#new%28operation%3AOperation%2Ctransferred%3AInt32%2Cexpected%3AInt32%2Cpartial%3ABytes%7CNil%3Dnil%2Ccause%3AException%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(operation : Operation, transferred : Int32, expected : Int32, partial : Bytes | Nil = <span class="n">nil</span>, cause : Exception | Nil = <span class="n">nil</span>)</a>
+        
+          <div class="summary"><p><em>cause</em> is the error that cut the transfer short, if any.</p></div>
         
       </li>
     
@@ -485,18 +487,23 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(operation:Operation,transferred:Int32,expected:Int32,partial:Bytes|Nil=nil)-class-method">
+    <div class="entry-detail" id="new(operation:Operation,transferred:Int32,expected:Int32,partial:Bytes|Nil=nil,cause:Exception|Nil=nil)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(operation : <a href="../SerialPort/TransferFailure/Operation.html">Operation</a>, transferred : Int32, expected : Int32, partial : Bytes | Nil = <span class="n">nil</span>)
+        def self.<strong>new</strong>(operation : <a href="../SerialPort/TransferFailure/Operation.html">Operation</a>, transferred : Int32, expected : Int32, partial : Bytes | Nil = <span class="n">nil</span>, cause : Exception | Nil = <span class="n">nil</span>)
 
-        <a class="method-permalink" href="#new%28operation%3AOperation%2Ctransferred%3AInt32%2Cexpected%3AInt32%2Cpartial%3ABytes%7CNil%3Dnil%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28operation%3AOperation%2Ctransferred%3AInt32%2Cexpected%3AInt32%2Cpartial%3ABytes%7CNil%3Dnil%2Ccause%3AException%7CNil%3Dnil%29-class-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p><em>cause</em> is the error that cut the transfer short, if any.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L46" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L47" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -533,7 +540,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L27" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L27" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -554,7 +561,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L21" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L21" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -577,7 +584,7 @@ reads into caller-provided buffers this is <code>nil</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L32" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L32" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -598,7 +605,7 @@ reads into caller-provided buffers this is <code>nil</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L37" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L37" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -614,7 +621,7 @@ reads into caller-provided buffers this is <code>nil</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -630,7 +637,7 @@ reads into caller-provided buffers this is <code>nil</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -651,7 +658,7 @@ reads into caller-provided buffers this is <code>nil</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L42" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L42" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -672,7 +679,7 @@ reads into caller-provided buffers this is <code>nil</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L24" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L24" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -688,7 +695,7 @@ reads into caller-provided buffers this is <code>nil</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -704,7 +711,7 @@ reads into caller-provided buffers this is <code>nil</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/Sija/serialport.cr/blob/bd4253e/src/serialport/error.cr#L34" target="_blank">View source</a>]
+          [<a href="https://github.com/Sija/serialport.cr/blob/cb8ed8c/src/serialport/error.cr#L34" target="_blank">View source</a>]
         
       </div>
     </div>
