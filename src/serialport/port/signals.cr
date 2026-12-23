@@ -35,8 +35,9 @@ module SerialPort
       check_open!
       check_break_scope!
 
-      on_same_connection("ending break") { SerialPort.check! native_end_break }
-
+      on_same_connection("ending break") do
+        SerialPort.check! native_end_break
+      end
       @break_state = BreakState::Inactive
     end
 
@@ -55,7 +56,10 @@ module SerialPort
         @break_state = BreakState::Manual
         end_break
       end
-      with_connection_cleanup(generation, "end break on", cleanup) { yield self }
+
+      with_connection_cleanup(generation, "end break on", cleanup) do
+        yield self
+      end
     end
 
     # Asserts a break for a positive duration, then releases it.

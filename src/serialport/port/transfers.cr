@@ -1,6 +1,6 @@
 module SerialPort
   class Port
-    # Blocks until *count* bytes are received or the timeout expires. A timeout
+    # Waits until *count* bytes are received or the timeout expires. A timeout
     # raises `TransferTimeoutError` with the received bytes in its `partial`
     # property.
     def read_fully(count : Int32, timeout : Time::Span? = nil) : Bytes
@@ -11,7 +11,8 @@ module SerialPort
     # Reads exactly *count* bytes, returning nil only if a finite timeout
     # expires without receiving any data. Returns an empty slice for a
     # zero-length request. Partial reads raise `TransferTimeoutError`, and
-    # short indefinite reads raise `IncompleteTransferError`. Both retain
+    # short indefinite reads (or reads cut short by an error, its `cause`)
+    # raise `IncompleteTransferError`. Both retain
     # the received prefix in `partial`.
     def read_fully?(count : Int32, timeout : Time::Span? = nil) : Bytes?
       data = read_up_to(count, timeout)
@@ -36,7 +37,7 @@ module SerialPort
       read_fully?(count, timeout)
     end
 
-    # Blocks until *buffer* is full or the timeout expires. A timeout raises
+    # Waits until *buffer* is full or the timeout expires. A timeout raises
     # `TransferTimeoutError`; bytes already received remain in *buffer*.
     def read_fully(buffer : Bytes, timeout : Time::Span? = nil) : Int32
       read_fully?(buffer, timeout) ||
@@ -51,7 +52,7 @@ module SerialPort
       read_exactly_into?(buffer, timeout) { nil }
     end
 
-    # Blocks until all bytes are accepted or the timeout expires. A timeout
+    # Waits until all bytes are accepted or the timeout expires. A timeout
     # raises `TransferTimeoutError`. Use `drain` to wait for transmission.
     def write_fully(data : String | Bytes, timeout : Time::Span? = nil) : Int32
       unless write_fully?(data, timeout)
@@ -86,6 +87,7 @@ module SerialPort
     end
 
     # Never retry a short exact transfer; only a finite wait can time out.
+    # A transfer cut short by an error did not time out: report that error.
     private def raise_transfer_failure(operation : TransferFailure::Operation, transferred : Int32, expected : Int32, timeout : Time::Span?, partial : Bytes? = nil)
       progress = {
         operation:   operation,
@@ -93,10 +95,21 @@ module SerialPort
         expected:    expected,
         partial:     partial,
       }
-      if timeout
+      cause = take_interruption(operation) if transferred.positive?
+      if cause
+        raise IncompleteTransferError.new(**progress, cause: cause)
+      elsif timeout
         raise TransferTimeoutError.new(**progress)
       else
         raise IncompleteTransferError.new(**progress)
+      end
+    end
+
+    private def take_interruption(operation : TransferFailure::Operation) : (NativeError | ClosedError)?
+      if operation.write?
+        @write_interruption.tap { @write_interruption = nil }
+      else
+        @read_interruption.tap { @read_interruption = nil }
       end
     end
   end

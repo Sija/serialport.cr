@@ -1,3 +1,5 @@
+require "./readiness"
+
 module SerialPort
   # A reusable set of events on open ports.
   #
@@ -23,8 +25,30 @@ module SerialPort
     end
 
     {% if flag?(:unix) %}
+      # The owner of each descriptor, by index, so closing a registered port
+      # can cancel a pending wait.
+      private struct Owners
+        include Indexable(Readiness::Owner)
+
+        def initialize(@registrations : Array(Registration))
+        end
+
+        def size : Int32
+          @registrations.size
+        end
+
+        def unsafe_fetch(index : Int) : Readiness::Owner
+          registration = @registrations.unsafe_fetch(index)
+          Readiness::Owner.new(registration.port, registration.generation)
+        end
+      end
+    {% end %}
+
+    {% if flag?(:unix) %}
       @descriptors = [] of LibPoll::Descriptor
       @closed = true
+      # The poller reused by this set's waits.
+      @readiness_slot = Readiness::Slot.new
     {% else %}
       @ptr = Pointer(LibSerialPort::EventSet).null
     {% end %}
@@ -245,6 +269,8 @@ module SerialPort
       {% if flag?(:unix) %}
         @descriptors = [] of LibPoll::Descriptor
         @closed = true
+        # Wakes a wait on this set from another fiber; it raises `ClosedError`.
+        Readiness.close(@readiness_slot)
       {% else %}
         LibSerialPort.free_event_set(@ptr)
         @ptr = Pointer(LibSerialPort::EventSet).null
@@ -332,21 +358,24 @@ module SerialPort
       raise ClosedError.new("Event set is closed") if closed?
     end
 
-    # Blocks the calling thread until readiness or timeout (`nil` is indefinite).
+    # Waits until readiness or timeout (`nil` is indefinite). On POSIX only
+    # the calling fiber waits; elsewhere the calling thread blocks.
     # Both return normally. Follow with nonblocking I/O.
     # A stale registration closes the set and raises `ClosedError`.
     def wait(timeout : Time::Span? = nil) : Nil
-      check_idle!
-      validate_wait!(timeout)
+      # Other fibers run during a POSIX wait; keep them from changing the set.
+      without_reentry do
+        validate_wait!(timeout)
 
-      {% if flag?(:unix) %}
-        EventWait.wait(@descriptors, timeout)
-      {% else %}
-        EventWait.wait(@ptr, timeout)
-      {% end %}
+        {% if flag?(:unix) %}
+          EventWait.wait(@descriptors, Owners.new(@registrations), timeout, @readiness_slot) { validate_registrations! }
+        {% else %}
+          EventWait.wait(@ptr, timeout)
+        {% end %}
+      end
     end
 
-    # Blocks until an observed event or timeout. Returns an independent,
+    # Waits until an observed event or timeout. Returns an independent,
     # insertion-ordered identity-keyed hash of ports with observed events.
     # An empty hash means timeout. See `WaitStatus` for the event flags.
     # Hangup and error events can accompany readiness and occur even when
@@ -355,8 +384,7 @@ module SerialPort
     # Supported on POSIX. Other platforms raise `UnsupportedOperationError`
     # without waiting; use `wait` for portable notification without status.
     def wait_result(timeout : Time::Span? = nil) : Hash(Port, WaitStatus)
-      check_idle!
-      collect_results(nil, timeout)
+      without_reentry { collect_results(nil, timeout) }
     end
 
     # Like `wait_result`, but reuses an identity-keyed hash. Returns the same
@@ -379,7 +407,7 @@ module SerialPort
         callbacks = results && results.class != Hash(Port, WaitStatus)
         results.clear if results && !results.empty?
         validate_registrations! if callbacks
-        count = EventWait.poll_count(@descriptors, timeout)
+        count = EventWait.poll_count(@descriptors, Owners.new(@registrations), timeout, @readiness_slot) { validate_registrations! }
         # A capacity hint forces a larger backing allocation for a single key.
         capacity = count > 1 ? count : 0
         result = results || Hash(Port, WaitStatus).new(initial_capacity: capacity).compare_by_identity

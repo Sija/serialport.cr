@@ -23,6 +23,7 @@ module SerialPort
         raw = uninitialized UInt8[sizeof({{ type }})]
         buffer = raw.to_slice
         return unless read_exactly_into?(buffer, timeout) { |count| buffer[0, count] }
+
         value = format.decode(type, buffer)
         unless value.is_a?({{ type }})
           raise ::ArgumentError.new("Decoder for #{type} returned #{value.class}; expected #{type}")
@@ -47,9 +48,13 @@ module SerialPort
         # invoking it and never send the result on a replacement connection.
         Timeout.validate!(timeout)
         check_writable!
+
         raw = StaticArray(UInt8, sizeof({{ type }})).new(0_u8)
         buffer = raw.to_slice
-        on_same_connection("encoding bytes for writing") { format.encode(value, buffer) }
+
+        on_same_connection("encoding bytes for writing") do
+          format.encode(value, buffer)
+        end
         write_fully?(buffer, timeout)
       end
     {% end %}
@@ -90,6 +95,7 @@ module SerialPort
       # Preserve validation before dispatching to an overridable raw transfer.
       Timeout.validate!(timeout)
       check_writable!
+
       buffer = StaticArray[byte]
       write_fully?(buffer.to_slice, timeout)
     end

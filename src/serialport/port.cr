@@ -1,9 +1,15 @@
 require "./port/*"
 
 module SerialPort
-  # Owns a port descriptor. Device operations run synchronously on the calling thread.
+  # Owns a port descriptor. On POSIX, waiting transfers and event waits suspend
+  # only the calling fiber; other device operations run synchronously.
   class Port
     @ptr : LibSerialPort::Port*
+
+    {% if flag?(:unix) %}
+      # The poller reused by this port's waits.
+      protected getter readiness_slot = Readiness::Slot.new
+    {% end %}
 
     # Shows local lifecycle state without querying the device.
     def inspect(io : IO) : Nil

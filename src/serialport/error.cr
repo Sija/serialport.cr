@@ -43,13 +43,14 @@ module SerialPort
       expected - transferred
     end
 
-    def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, partial : Bytes? = nil)
+    # *cause* is the error that cut the transfer short, if any.
+    def initialize(@operation : Operation, @transferred : Int32, @expected : Int32, partial : Bytes? = nil, cause : ::Exception? = nil)
       validate_progress!(partial)
       # A received prefix can alias a much larger or reusable buffer.
       @partial = partial.try(&.dup)
 
       super "#{failure_prefix} #{operation.to_s.downcase}: " \
-            "transferred #{transferred} of #{expected} bytes"
+            "transferred #{transferred} of #{expected} bytes", cause
     end
 
     private def validate_progress!(partial : Bytes?) : Nil
@@ -59,6 +60,7 @@ module SerialPort
       if transferred.negative? || transferred >= expected
         raise ::ArgumentError.new("Transferred byte count must be nonnegative and less than expected")
       end
+
       if partial
         raise ::ArgumentError.new("Write failures cannot include partial read data") if operation.write?
         raise ::ArgumentError.new("Partial byte count must match transferred count") unless partial.size == transferred
@@ -93,7 +95,8 @@ module SerialPort
     end
   end
 
-  # An indefinite exact transfer returned fewer bytes than requested.
+  # An exact transfer returned fewer bytes than requested: an indefinite
+  # transfer ended early, or an error cut a transfer short (then `cause`).
   class IncompleteTransferError < IO::Error
     include TransferFailure
 

@@ -391,8 +391,9 @@ STDOUT.write(reply)
 ```
 
 > [!IMPORTANT]
-> Blocking calls occupy the calling thread. Omitting the timeout (or passing
-> `nil`) means there is no time limit.
+> On POSIX, waiting transfers and event waits suspend only the calling fiber,
+> so other fibers keep running. On Windows they occupy the calling thread.
+> Omitting the timeout (or passing `nil`) means there is no time limit.
 > Zero or negative timeouts raise `ArgumentError`. Use a nonblocking method
 > to try once without waiting.
 
@@ -468,6 +469,8 @@ end
 > `SerialPort::TransferTimeoutError` instead of returning `nil`.
 
 Without a timeout, a short exact transfer raises `SerialPort::IncompleteTransferError`.
+So does one cut short by an error after some progress, with or without a
+timeout; the error is its `cause`.
 The shard does not retry. [Check progress before retrying](#check-transfer-progress).
 
 <details>
@@ -485,9 +488,15 @@ these limits raise `ArgumentError`.
   Bound lengths from the wire before allocating a buffer.
 - Zero-length transfers skip I/O, even on a closed port. An explicit timeout
   must still be valid. Empty reads return an empty slice or zero.
-- On POSIX, blocking transfers require a valid descriptor below `FD_SETSIZE`.
-  Otherwise the shard raises `SerialPort::UnsupportedOperationError`.
-  Use event waits with nonblocking I/O instead.
+- On POSIX, a transfer that stops making progress after a hangup, or
+  that keeps waking ready yet transfers nothing (EOF without a hangup),
+  returns the bytes received so far. Without any progress it raises
+  `SerialPort::OSError` with `EIO`. Likewise, a native error or a close
+  from another fiber after some progress returns the bytes transferred so
+  far. Exact transfers then raise `IncompleteTransferError` with that
+  error as `cause` (the `EIO` `OSError` after a hangup or EOF), and a
+  persistent error surfaces on the next call.
+- `drain` blocks the calling thread on every platform.
 
 </details>
 
@@ -699,9 +708,19 @@ the ports are still open.
 
 - Combine event flags in one registration per port. Register at least one port
   before waiting. A native registration failure closes the set.
-- POSIX waits retry interrupted polls against a monotonic deadline. The polling
-  budget starts after setup, rounds up to milliseconds, and invalid descriptors
-  raise `SerialPort::OSError`.
+- POSIX waits suspend only the calling fiber. They measure a monotonic deadline
+  that starts after setup and rounds up to milliseconds. Invalid descriptors
+  raise `SerialPort::OSError`. Error-only selections sleep until the system
+  signals an error or a hangup; on macOS and the BSDs, ttys receiving data
+  also wake them, at most about every 10 milliseconds. Closing a registered
+  port, or the set from another fiber, wakes the wait, which raises
+  `SerialPort::ClosedError`. On macOS and the BSDs, Crystal versions before
+  1.22 poll error-only waits and waits on more than one descriptor every
+  10 milliseconds, including a single port waiting for both `:rx_ready` and
+  `:tx_ready`.
+  Readiness is polled again at least once a second. If a descriptor cannot
+  be watched, waits poll every 10 milliseconds instead and the first such
+  fallback logs a warning to the `serialport` log source.
 - Windows allows 64 wait handles per set. RX and error share a handle; TX uses
   another. Exceeding the limit raises `ArgumentError` without changing the set.
 
@@ -796,11 +815,20 @@ to the port, including while the fiber sleeps.
 > [!IMPORTANT]
 > The wrapper does not lock ports or event sets. Coordinate access across
 > threads and fibers, including across yields in a block.
-> On a shared port, run one operation at a time. Wait for active I/O to
-> finish before closing the port.
+> On a shared port, run one operation at a time, except that on POSIX one
+> fiber may read while another writes. Wait for active I/O to finish
+> before closing the port, except as described for POSIX below.
 
-- **Ports:** Keep the connection open throughout a transfer. Use finite
-  timeouts if a worker needs to stop on request.
+- **Ports:** Keep the connection open throughout a transfer. On POSIX, a
+  reader and a writer fiber wait independently, and an error that cuts
+  one's transfer short is never reported by the other. A fiber may also
+  close a port that other fibers on the same thread are waiting on:
+  closing wakes them, and their transfers or waits raise
+  `SerialPort::ClosedError` or return the progress made so far. Across
+  threads, closing still wakes waiting fibers, but a fiber may be inside a
+  native call on the descriptor at that moment, which can then reach
+  another file that reused its number. Stop such workers before closing,
+  for example with finite timeouts, as on other platforms.
 - **Event sets:** Don't overlap queries, registration or waits on the same
   set. It retains its ports until closed and cannot be duplicated.
 - **Buffers:** Keep the storage alive. Give a read exclusive access to its
@@ -888,7 +916,7 @@ separately. The names below are in the `SerialPort` namespace.
 | Rescue | When |
 | --- | --- |
 | `TransferTimeoutError` | A timed exact transfer fell short. |
-| `IncompleteTransferError` | An exact transfer without a timeout fell short. |
+| `IncompleteTransferError` | An exact transfer without a timeout fell short, or an error cut one short after some progress (see `cause`). |
 | `DeadlineExceededError` | The shared budget expired before the next operation. Check `duration` and `elapsed`. |
 | `InvalidStateError` | The operation conflicts with the mode or current state. Includes `ClosedError` and `ConfigurationConflictError`. |
 | `UnsupportedOperationError` | The wrapper doesn't support the requested operation. |

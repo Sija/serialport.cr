@@ -358,7 +358,9 @@ module SerialPort
         return self if Config.empty_update?(incoming)
 
         current ||= snapshot_settings(only: incoming)
-        resolved = resolve_settings(current, incoming) { |field, left, right| yield field, left, right }
+        resolved = resolve_settings(current, incoming) do |field, left, right|
+          yield field, left, right
+        end
 
         {% for field in FIELDS.keys %}
           self.{{ field.id }} = resolved[:{{ field.id }}] if incoming[:{{ field.id }}]

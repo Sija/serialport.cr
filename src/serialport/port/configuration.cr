@@ -69,7 +69,9 @@ module SerialPort
     # through a public override which could retain them after release.
     private def apply_settings(config : Config) : Nil
       check_config_write!
-      empty = on_same_connection("checking configuration settings") { config.empty? }
+      empty = on_same_connection("checking configuration settings") do
+        config.empty?
+      end
       write_config(config) unless empty
     end
 
@@ -88,21 +90,27 @@ module SerialPort
 
     private def config_overrides(settings : Config)
       check_config_write!
-      on_same_connection("reading configuration overrides") { settings.to_named_tuple }
+      on_same_connection("reading configuration overrides") do
+        settings.to_named_tuple
+      end
     end
 
     # Apply keyword overrides to a fresh snapshot, then yield it for editing.
     # Applies the edited settings only if the block completes normally.
     def_config_keywords :configure, Nil, flow_control: true, accepts_block: true do |settings|
       check_config_write!
-      configure_snapshot(settings, flow_control) { |snapshot| yield snapshot }
+      configure_snapshot(settings, flow_control) do |snapshot|
+        yield snapshot
+      end
     end
 
     # Overlay the specified fields on a fresh snapshot before editing it.
     # The supplied configuration is not modified. A *flow_control* preset
     # requires the individual handshake settings to be unspecified.
     def configure(settings : Config, *, flow_control : FlowControl? = nil, & : Config ->) : Nil
-      configure_snapshot(config_overrides(settings), flow_control) { |snapshot| yield snapshot }
+      configure_snapshot(config_overrides(settings), flow_control) do |snapshot|
+        yield snapshot
+      end
     end
 
     private def configure_snapshot(overrides : NamedTuple, flow_control : FlowControl?, & : Config ->) : Nil
@@ -160,7 +168,9 @@ module SerialPort
     # Without overrides, skips the initial write but still restores on exit.
     def_config_keywords :with_config, flow_control: true, accepts_block: true do |settings|
       check_config_write!
-      with_temporary_config(settings, flow_control) { yield self }
+      with_temporary_config(settings, flow_control) do
+        yield self
+      end
     end
 
     # Temporarily overlays the specified fields of *settings* without changing it.
@@ -168,7 +178,9 @@ module SerialPort
     # As in `configure`, a *flow_control* preset cannot override individual
     # handshake fields specified in *settings*.
     def with_config(settings : Config, *, flow_control : FlowControl? = nil, &)
-      with_temporary_config(config_overrides(settings), flow_control) { yield self }
+      with_temporary_config(config_overrides(settings), flow_control) do
+        yield self
+      end
     end
 
     private def with_temporary_config(settings : NamedTuple, flow_control : FlowControl?, &)

@@ -45,7 +45,19 @@ module SerialPort
       mode.try(&.write?) || false
     end
 
-    protected getter open_generation = 0_u64
+    # Identifies the current connection, unique across all ports in the
+    # process, so a kept poller can recognize a connection without holding
+    # its port. Zero until the first open. Atomic, so a thread checking the
+    # connection never sees a half-written value where 64-bit stores are
+    # not single instructions; the fences around `@state` order it.
+    @open_generation = Atomic(UInt64).new(0_u64)
+
+    protected def open_generation : UInt64
+      @open_generation.get(:relaxed)
+    end
+
+    # The last generation handed out by `open`, across all ports.
+    @@last_generation = Atomic(UInt64).new(0_u64)
 
     # Whether this port currently owns an open connection.
     def open? : Bool
@@ -79,14 +91,34 @@ module SerialPort
       check_access!(read: events.rx_ready?, write: events.tx_ready?)
     end
 
+    # A port closed by another thread between the state and mode checks
+    # raises `ClosedError`, not a mode error: `close` publishes the state
+    # before clearing the mode, and `open` the mode before the state.
     private def check_access!(*, read : Bool = false, write : Bool = false) : Nil
       check_open!
-      raise InvalidStateError.new("Port is not readable") if read && !readable?
-      raise InvalidStateError.new("Port is not writable") if write && !writable?
+      Atomic.fence(:acquire)
+      current = mode
+      return if (!read || current.try(&.read?)) && (!write || current.try(&.write?))
+
+      Atomic.fence(:acquire)
+      check_open!
+      raise InvalidStateError.new("Port is not readable") if read && !current.try(&.read?)
+      raise InvalidStateError.new("Port is not writable")
     end
 
+    # Always called on `Port` itself, so subclasses share one sequence.
+    protected def self.next_generation : UInt64
+      @@last_generation.add(1, :relaxed) &+ 1
+    end
+
+    # Reads the state before the generation, which `open` publishes first, so
+    # another thread reopening the port cannot pair the new state with the
+    # previous generation.
     protected def same_connection?(generation : UInt64) : Bool
-      open? && open_generation == generation
+      return false unless open?
+
+      Atomic.fence(:acquire)
+      open_generation == generation
     end
 
     private def check_connection!(generation : UInt64, operation : String) : Nil
@@ -123,6 +155,7 @@ module SerialPort
 
       was_open = open?
       @state = State::Finalized
+      Atomic.fence(:release)
       @mode = nil
 
       native_close if was_open
@@ -143,11 +176,12 @@ module SerialPort
 
       check_usable!
       SerialPort.check! native_open(mode)
-      @state = State::Open
-
       @mode = mode
       @break_state = BreakState::Inactive
-      @open_generation &+= 1
+      @open_generation.set(Port.next_generation, :relaxed)
+      # Publish the connection before the state (see `check_access!`).
+      Atomic.fence(:release)
+      @state = State::Open
 
       true
     end
@@ -192,12 +226,24 @@ module SerialPort
     end
 
     # Closes the connection synchronously. Returns `false` if already closed.
+    #
+    # On POSIX, fibers waiting on this port wake and raise `ClosedError` (or
+    # return their progress). Closing from another thread can race with a
+    # native call in progress on the descriptor: stop such I/O first.
     def close : Bool
       return false if closed?
 
       # A failed close may have released the descriptor. Never retry it.
       @state = State::CloseFailed
+      # Publish the state before clearing the mode (see `check_access!`).
+      Atomic.fence(:release)
       @mode = nil
+
+      {% if flag?(:unix) %}
+        # Wake fibers waiting on this connection; they observe the change.
+        # After the state change, so waits registering later skip waiting.
+        Readiness.cancel(self)
+      {% end %}
 
       SerialPort.check! native_close
       @state = State::Closed
