@@ -814,12 +814,15 @@ to the port, including while the fiber sleeps.
 > [!IMPORTANT]
 > The wrapper does not lock ports or event sets. Coordinate access across
 > threads and fibers, including across yields in a block.
-> On a shared port, run one operation at a time. Wait for active I/O to
-> finish before closing the port, except as described for POSIX below.
+> On a shared port, run one operation at a time, except that on POSIX one
+> fiber may read while another writes. Wait for active I/O to finish
+> before closing the port, except as described for POSIX below.
 
 - **Ports:** Keep the connection open throughout a transfer. On POSIX, a
-  fiber may close a port that other fibers on the same thread are waiting
-  on: closing wakes them, and their transfers or waits raise
+  reader and a writer fiber wait independently, and an error that cuts
+  one's transfer short is never reported by the other. A fiber may also
+  close a port that other fibers on the same thread are waiting on:
+  closing wakes them, and their transfers or waits raise
   `SerialPort::ClosedError` or return the progress made so far. Across
   threads, closing still wakes waiting fibers, but a fiber may be inside a
   native call on the descriptor at that moment, which can then reach
