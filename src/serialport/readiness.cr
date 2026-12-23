@@ -151,6 +151,9 @@ module SerialPort
     # Polling fallbacks return `true`: a target may be ready.
     def self.wait_any(targets : Indexable(Target), timeout : Time::Span?, slot : Slot? = nil) : Bool
       raise ::ArgumentError.new("No readiness targets") if targets.empty?
+      # Skip building a poller or sleeping for an owner known to be stale;
+      # `acquire` and `register` check again under the registry lock.
+      return false unless targets.all?(&.owner.live?)
 
       if Poller::SINGLE_TARGET
         unless duplicable?(targets)

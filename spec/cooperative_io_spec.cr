@@ -737,6 +737,21 @@ require "socket"
       end
     end
 
+    it "skips a wait on several descriptors for a stale owner without polling" do
+      IO.pipe do |reader, writer|
+        port = TestPort.new.tap(&.open(:read))
+        owner = live_owner(port)
+        port.close
+        targets = StaticArray[
+          SerialPort::Readiness::Target.new(reader.fd, :read, owner),
+          SerialPort::Readiness::Target.new(writer.fd, :write, owner),
+        ]
+        woke = true
+        Time.measure { woke = SerialPort::Readiness.wait_any(targets, 2.seconds) }.should be < 5.milliseconds
+        woke.should be_false
+      end
+    end
+
     it "does not report a polling fallback for a stale owner" do
       port = TestPort.new.tap(&.open(:read))
       owner = live_owner(port)
