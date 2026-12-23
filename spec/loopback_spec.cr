@@ -17,9 +17,9 @@ end
 
 # On Windows, an error can wake an RX wait before any bytes arrive.
 private def wait_for_input(timeout : Time::Span = 1.second, & : Time::Span -> Bool)
-  deadline = Time.instant + timeout
+  started = Time.instant
   loop do
-    remaining = deadline - Time.instant
+    remaining = timeout - started.elapsed
     raise IO::TimeoutError.new("Timed out waiting for loopback input") unless remaining.positive?
     return if yield remaining
   end

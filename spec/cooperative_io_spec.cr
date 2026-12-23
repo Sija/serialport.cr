@@ -134,9 +134,9 @@ require "socket"
   # Waits until the block holds, failing the spec if it does not within
   # *limit*, so a spec can order steps on observed progress.
   private def wait_until(limit : Time::Span = 2.seconds, & : -> Bool) : Nil
-    deadline = Time.instant + limit
+    started = Time.instant
     until yield
-      fail "Condition not met within #{limit}" if Time.instant >= deadline
+      fail "Condition not met within #{limit}" if started.elapsed >= limit
       sleep 1.millisecond
     end
   end
@@ -1236,14 +1236,17 @@ require "socket"
         {cancelled, cancelled, other}.each do |owner|
           spawn do
             target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
-            deadline = Time.instant + 10.seconds
+            started, budget = Time.instant, 10.seconds
             event = false
-            until event || Time.instant >= deadline
-              if owner == other && cancelled_at.get && deadline - Time.instant > 300.milliseconds
-                deadline = Time.instant + 300.milliseconds
+            loop do
+              # Once the cancel is done, the other owner waits 300 ms more.
+              if owner == other && cancelled_at.get && budget > 300.milliseconds
+                started, budget = Time.instant, 300.milliseconds
               end
-              slice = owner == other ? Math.min(deadline - Time.instant, 50.milliseconds) : deadline - Time.instant
-              event = SerialPort::Readiness.wait(target, slice)
+              left = budget - started.elapsed
+              break if event || !left.positive?
+
+              event = SerialPort::Readiness.wait(target, owner == other ? Math.min(left, 50.milliseconds) : left)
             end
             woke.send({owner, event})
           end

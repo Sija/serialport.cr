@@ -72,7 +72,7 @@ module SerialPort
         error_only = targets.any?(&.interest.error?)
         polled = !Readiness.watchable?(targets)
         woke = false
-        quiet_until = nil
+        quiet_since = nil
 
         loop do
           if polled
@@ -80,13 +80,13 @@ module SerialPort
             return count if count.positive?
 
             # A wakeup that found nothing may come from an error-only watch.
-            quiet_until = Time.instant + ERROR_QUIET_INTERVAL if woke && error_only
+            quiet_since = Time.instant if woke && error_only
           end
 
           remaining = deadline.try(&.remaining?)
           return polled ? 0 : poll_now(descriptors) if deadline && remaining.nil?
 
-          quiet = quiet_until.try { |instant| instant - Time.instant }.try { |span| span if span.positive? }
+          quiet = quiet_since.try { |since| ERROR_QUIET_INTERVAL - since.elapsed }.try { |span| span if span.positive? }
           waited = quiet ? (quiet_targets ||= targets.reject(&.interest.error?)) : targets
           woke = suspend(waited, remaining, slot, quiet)
           polled = true

@@ -15,11 +15,10 @@ describe SerialPort::Deadline do
     deadline = SerialPort::Deadline.new(duration)
     first = deadline.remaining
     second = deadline.remaining?.should_not be_nil
-    after = Time.instant
 
     first.should be <= duration
     second.should be <= first
-    second.should be >= duration - (after - before)
+    second.should be >= duration - before.elapsed
     second.should be > Time::Span::ZERO
     deadline.expired?.should be_false
   end
