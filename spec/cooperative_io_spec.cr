@@ -75,26 +75,18 @@ require "socket"
     end
   end
 
-  # Counts how often another fiber runs while the block executes. A block
-  # that blocks the thread leaves it no tick at all; how many it gets
-  # otherwise depends on the machine's timer resolution, so callers only
-  # check that it ran.
-  private def other_fiber_ticks(&) : Int32
-    ticks = 0
-    running = true
-    spawn do
-      while running
-        sleep 5.milliseconds
-        ticks += 1
-      end
+  # Whether another fiber made progress while the block ran: a fiber
+  # spawned before it can only complete its send if the block suspends the
+  # calling fiber. A block that blocks the thread returns `false`, whatever
+  # the runner's speed.
+  private def lets_other_fibers_run?(&) : Bool
+    progressed = Channel(Nil).new(1)
+    spawn { progressed.send(nil) }
+    yield
+    select
+    when progressed.receive then true
+    else                         false
     end
-    Fiber.yield
-    begin
-      yield
-    ensure
-      running = false
-    end
-    ticks
   end
 
   private def deliver(writer : IO, data : String, after : Time::Span) : Nil
@@ -127,7 +119,7 @@ require "socket"
         port = PipePort.new(reader).tap(&.open(:read))
         deliver(writer, "ab", 60.milliseconds)
         data = Bytes.empty
-        other_fiber_ticks { data = port.read_some(8, 2.seconds) }.should be > 0
+        lets_other_fibers_run? { data = port.read_some(8, 2.seconds) }.should be_true
         data.should eq("ab".to_slice)
         port.close
       end
@@ -138,7 +130,7 @@ require "socket"
         port = PipePort.new(reader).tap(&.open(:read))
         deliver(writer, "abc", 60.milliseconds)
         buffer = Bytes.new(8)
-        other_fiber_ticks { port.read_some(buffer).should eq(3) }.should be > 0
+        lets_other_fibers_run? { port.read_some(buffer).should eq(3) }.should be_true
         buffer[0, 3].should eq("abc".to_slice)
         port.close
       end
@@ -148,11 +140,11 @@ require "socket"
       IO.pipe do |reader, _|
         port = PipePort.new(reader).tap(&.open(:read))
         elapsed = Time::Span.zero
-        ticks = other_fiber_ticks do
+        ran = lets_other_fibers_run? do
           elapsed = Time.measure { port.read_some(8, 100.milliseconds).should be_empty }
         end
         elapsed.should be >= 95.milliseconds
-        ticks.should be > 0
+        ran.should be_true
         port.close
       end
     end
@@ -420,7 +412,7 @@ require "socket"
           reader.read(Bytes.new(65536))
         end
         data = Bytes.new(1024, 7_u8)
-        other_fiber_ticks { port.write_up_to(data, 2.seconds).should eq(1024) }.should be > 0
+        lets_other_fibers_run? { port.write_up_to(data, 2.seconds).should eq(1024) }.should be_true
         port.close
       end
     end
@@ -461,10 +453,10 @@ require "socket"
     it "lets other fibers run during wait and wait_result" do
       IO.pipe do |reader, writer|
         port = PipePort.new(reader).tap(&.open(:read))
-        other_fiber_ticks { port.wait(:rx_ready, 60.milliseconds) }.should be > 0
+        lets_other_fibers_run? { port.wait(:rx_ready, 60.milliseconds) }.should be_true
         deliver(writer, "a", 40.milliseconds)
         status = SerialPort::WaitStatus::None
-        other_fiber_ticks { status = port.wait_result(:rx_ready, 2.seconds) }.should be > 0
+        lets_other_fibers_run? { status = port.wait_result(:rx_ready, 2.seconds) }.should be_true
         status.rx_ready?.should be_true
         port.close
       end
@@ -474,11 +466,11 @@ require "socket"
       IO.pipe do |reader, _|
         port = PipePort.new(reader).tap(&.open(:read))
         elapsed = Time::Span.zero
-        ticks = other_fiber_ticks do
+        ran = lets_other_fibers_run? do
           elapsed = Time.measure { port.wait_result(:error, 60.milliseconds).timeout?.should be_true }
         end
         elapsed.should be >= 55.milliseconds
-        ticks.should be > 0
+        ran.should be_true
         port.close
       end
     end
@@ -516,11 +508,11 @@ require "socket"
           ports = [first, second].map { |io| PipePort.new(io).tap(&.open(:read)) }
           SerialPort::EventSet.open do |set|
             ports.each { |port| set.add(port, :rx_ready) }
-            other_fiber_ticks { set.wait(60.milliseconds) }.should be > 0
+            lets_other_fibers_run? { set.wait(60.milliseconds) }.should be_true
 
             deliver(second_writer, "x", 40.milliseconds)
             results = {} of SerialPort::Port => SerialPort::WaitStatus
-            other_fiber_ticks { results = set.wait_result(2.seconds) }.should be > 0
+            lets_other_fibers_run? { results = set.wait_result(2.seconds) }.should be_true
             results.keys.should eq([ports[1]])
             results[ports[1]].rx_ready?.should be_true
           end
