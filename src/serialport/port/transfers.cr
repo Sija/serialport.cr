@@ -95,13 +95,21 @@ module SerialPort
         expected:    expected,
         partial:     partial,
       }
-      cause = @interruption.tap { @interruption = nil } if transferred.positive?
+      cause = take_interruption(operation) if transferred.positive?
       if cause
         raise IncompleteTransferError.new(**progress, cause: cause)
       elsif timeout
         raise TransferTimeoutError.new(**progress)
       else
         raise IncompleteTransferError.new(**progress)
+      end
+    end
+
+    private def take_interruption(operation : TransferFailure::Operation) : (NativeError | ClosedError)?
+      if operation.write?
+        @write_interruption.tap { @write_interruption = nil }
+      else
+        @read_interruption.tap { @read_interruption = nil }
       end
     end
   end

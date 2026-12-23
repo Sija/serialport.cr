@@ -271,6 +271,35 @@ require "socket"
       end
     end
 
+    it "keeps a writer's error out of a concurrent reader's timeout" do
+      UNIXSocket.pair do |local, remote|
+        port = PipePort.new(local).tap(&.open(:read_write))
+        result = Channel(Exception).new
+        spawn do
+          port.read_fully(10, 300.milliseconds)
+        rescue ex
+          result.send(ex)
+        end
+        remote.write("abc".to_slice)
+        sleep 20.milliseconds
+
+        # The write makes progress, waits for space, then fails.
+        spawn do
+          sleep 30.milliseconds
+          port.failing = true
+          buffer = Bytes.new(1 << 20)
+          LibC.read(remote.fd, buffer, buffer.size)
+        end
+        port.write_up_to(Bytes.new(1 << 22, 1_u8)).should be > 0
+        port.failing = false
+
+        error = result.receive.should be_a(SerialPort::TransferTimeoutError)
+        error.partial.should eq("abc".to_slice)
+        error.cause.should be_nil
+        port.close
+      end
+    end
+
     it "returns the received prefix when another fiber closes the port after progress" do
       IO.pipe do |reader, writer|
         port = PipePort.new(reader).tap(&.open(:read))
