@@ -310,6 +310,47 @@ require "socket"
       end
     end
 
+    {% for timeout in [nil, "5.seconds".id] %}
+      it "reports an exact read{{ timeout ? " with a timeout".id : "".id }} cut short by a hangup as incomplete, with the disconnect as cause" do
+        IO.pipe do |reader, writer|
+          port = PipePort.new(reader).tap(&.open(:read))
+          spawn do
+            writer.write("ab".to_slice)
+            writer.flush
+            sleep 20.milliseconds
+            writer.close
+          end
+          error = expect_raises(SerialPort::IncompleteTransferError) { port.read_fully(4, {{ timeout }}) }
+          error.should_not be_a(SerialPort::TransferTimeoutError)
+          error.partial.should eq("ab".to_slice)
+          cause = error.cause.should be_a(SerialPort::OSError)
+          cause.os_error_code.should eq(Errno::EIO.value)
+          port.close
+        end
+      end
+
+      it "reports an exact read{{ timeout ? " with a timeout".id : "".id }} cut short by a persistent EOF as incomplete, with the disconnect as cause" do
+        IO.pipe do |reader, writer|
+          port = PipePort.new(reader).tap(&.open(:read))
+          spawn do
+            writer.write("ab".to_slice)
+            writer.flush
+            sleep 20.milliseconds
+            # Readable from now on, yet every read delivers nothing.
+            port.stuck = true
+            writer.write("c".to_slice)
+            writer.flush
+          end
+          error = expect_raises(SerialPort::IncompleteTransferError) { port.read_fully(4, {{ timeout }}) }
+          error.should_not be_a(SerialPort::TransferTimeoutError)
+          error.partial.should eq("ab".to_slice)
+          cause = error.cause.should be_a(SerialPort::OSError)
+          cause.os_error_code.should eq(Errno::EIO.value)
+          port.close
+        end
+      end
+    {% end %}
+
     it "keeps a writer's error out of a concurrent reader's timeout" do
       UNIXSocket.pair do |local, remote|
         port = PipePort.new(local).tap(&.open(:read_write))

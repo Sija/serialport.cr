@@ -80,7 +80,7 @@ module SerialPort
             ready = write ? status.tx_ready? : status.rx_ready?
             stalls = ready ? stalls + 1 : 0
             if status.hangup? || status.error? || stalls >= STALL_LIMIT
-              return done if done.positive?
+              # After progress, the rescue below keeps it and the cause.
               raise OSError.new("Device disconnected", Errno::EIO.value)
             end
             # Ready without progress may be EOF: back off briefly and retry.
