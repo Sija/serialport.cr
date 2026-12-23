@@ -38,6 +38,14 @@ require "socket"
     # When set, native transfers report no progress, like a device at EOF
     # that stays readable without a hangup.
     property? stuck = false
+    # At most this many bytes per native transfer, when set.
+    property limit : Int32? = nil
+    # Turn `failing` or `stuck` on once native transfers have moved this
+    # many bytes in total, so a spec orders progress before the failure
+    # without depending on timing.
+    property failing_after : Int32? = nil
+    property stuck_after : Int32? = nil
+    getter transferred = 0
 
     @fd : Int32
 
@@ -55,12 +63,16 @@ require "socket"
     private def native_nonblocking_read(ptr, size)
       @requests << size.to_i
       return 0 if stuck?
-      native_result(LibC.read(@fd, ptr, size))
+      native_result(LibC.read(@fd, ptr, capped(size)))
     end
 
     private def native_nonblocking_write(ptr, size)
       @requests << size.to_i
-      native_result(LibC.write(@fd, ptr, size))
+      native_result(LibC.write(@fd, ptr, capped(size)))
+    end
+
+    private def capped(size)
+      limit.try { |most| Math.min(size, LibC::SizeT.new(most)) } || size
     end
 
     # Mirror libserialport: EAGAIN is no progress, other failures SP_ERR_FAIL.
@@ -70,8 +82,12 @@ require "socket"
         Errno.value = Errno::EIO
         return SerialPort::ReturnCode::ErrFail.value
       end
-      return count.to_i32 unless count == -1
-      Errno.value == Errno::EAGAIN ? 0 : SerialPort::ReturnCode::ErrFail.value
+      return Errno.value == Errno::EAGAIN ? 0 : SerialPort::ReturnCode::ErrFail.value if count == -1
+
+      @transferred += count
+      failing_after.try { |total| self.failing = true if @transferred >= total }
+      stuck_after.try { |total| self.stuck = true if @transferred >= total }
+      count.to_i32
     end
   end
 
@@ -89,12 +105,18 @@ require "socket"
     end
   end
 
-  # Expects the block's exact read to raise `IncompleteTransferError`, not
-  # a timeout, keeping *partial* and an `EIO` error as cause.
-  private def expect_cut_short_by_eio(partial : String, &) : Nil
+  # Expects the block's exact transfer to raise `IncompleteTransferError`,
+  # not a timeout, with an `EIO` error as cause, after receiving *partial*
+  # or sending as many bytes.
+  private def expect_cut_short_by_eio(partial : String | Int32, &) : Nil
     error = expect_raises(SerialPort::IncompleteTransferError) { yield }
     error.should_not be_a(SerialPort::TransferTimeoutError)
-    error.partial.should eq(partial.to_slice)
+    if partial.is_a?(String)
+      error.partial.should eq(partial.to_slice)
+      error.transferred.should eq(partial.bytesize)
+    else
+      error.transferred.should eq(partial)
+    end
     cause = error.cause.should be_a(SerialPort::OSError)
     cause.os_error_code.should eq(Errno::EIO.value)
   end
@@ -268,14 +290,8 @@ require "socket"
     it "returns the received prefix when an error follows progress" do
       IO.pipe do |reader, writer|
         port = PipePort.new(reader).tap(&.open(:read))
-        spawn do
-          writer.write("ab".to_slice)
-          writer.flush
-          sleep 20.milliseconds
-          port.failing = true
-          writer.write("c".to_slice)
-          writer.flush
-        end
+        port.failing_after = 2
+        writer.write("ab".to_slice)
         port.read_up_to(4).should eq("ab".to_slice)
         error = expect_raises(SerialPort::OSError) { port.read_up_to(4) }
         error.os_error_code.should eq(Errno::EIO.value)
@@ -287,18 +303,13 @@ require "socket"
     it "reports an exact read cut short by an error as incomplete, with the error as cause" do
       IO.pipe do |reader, writer|
         port = PipePort.new(reader).tap(&.open(:read))
-        spawn do
-          writer.write("ab".to_slice)
-          writer.flush
-          sleep 20.milliseconds
-          port.failing = true
-          writer.write("c".to_slice)
-          writer.flush
-        end
+        port.failing_after = 2
+        writer.write("ab".to_slice)
         # A finite timeout that never expires: the error, not time, ends it.
         expect_cut_short_by_eio("ab") { port.read_fully(4, 5.seconds) }
 
         # The error does not leak into a later timeout.
+        port.failing_after = nil
         port.failing = false
         expect_raises(SerialPort::TransferTimeoutError) do
           writer.write("d".to_slice)
@@ -327,16 +338,22 @@ require "socket"
       it "reports an exact read{{ timeout ? " with a timeout".id : "".id }} cut short by a persistent EOF as incomplete, with the disconnect as cause" do
         IO.pipe do |reader, writer|
           port = PipePort.new(reader).tap(&.open(:read))
-          spawn do
-            writer.write("ab".to_slice)
-            writer.flush
-            sleep 20.milliseconds
-            # Readable from now on, yet every read delivers nothing.
-            port.stuck = true
-            writer.write("c".to_slice)
-            writer.flush
-          end
+          # "c" stays readable, yet every read after "ab" delivers nothing.
+          port.limit = 2
+          port.stuck_after = 2
+          writer.write("abc".to_slice)
           expect_cut_short_by_eio("ab") { port.read_fully(4, {{ timeout }}) }
+          port.close
+        end
+      end
+
+      it "reports an exact write{{ timeout ? " with a timeout".id : "".id }} cut short by a device that stops accepting as incomplete, with the disconnect as cause" do
+        IO.pipe do |_, writer|
+          port = PipePort.new(writer).tap(&.open(:write))
+          # Writable throughout, yet every write after "ab" accepts nothing.
+          port.limit = 2
+          port.stuck_after = 2
+          expect_cut_short_by_eio(2) { port.write_fully("abcd", {{ timeout }}) }
           port.close
         end
       end
@@ -420,13 +437,9 @@ require "socket"
       IO.pipe do |reader, writer|
         port = PipePort.new(writer).tap(&.open(:write))
         fill(port)
-        spawn do
-          sleep 20.milliseconds
-          drain(reader)
-          sleep 20.milliseconds
-          port.failing = true
-          drain(reader)
-        end
+        # Fails right after the write's first progress, which the drain allows.
+        port.failing_after = port.transferred + 1
+        spawn { drain(reader) }
         accepted = port.write_up_to(Bytes.new(256 * 1024))
         accepted.should be > 0
         accepted.should be < 256 * 1024

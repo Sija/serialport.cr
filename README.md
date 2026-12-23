@@ -494,7 +494,8 @@ these limits raise `ArgumentError`.
   `SerialPort::OSError` with `EIO`. Likewise, a native error or a close
   from another fiber after some progress returns the bytes transferred so
   far. Exact transfers then raise `IncompleteTransferError` with that
-  error as `cause`, and a persistent error surfaces on the next call.
+  error as `cause` (the `EIO` `OSError` after a hangup or EOF), and a
+  persistent error surfaces on the next call.
 - `drain` blocks the calling thread on every platform.
 
 </details>
