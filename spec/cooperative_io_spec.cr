@@ -35,6 +35,11 @@ require "socket"
     getter requests = [] of Int32
     # When set, the next native transfers fail with EIO.
     property? failing = false
+    # When set, the next native writes fail with EIO; reads are unaffected.
+    property? writes_failing = false
+    # Turns `writes_failing` on once native transfers have moved this many
+    # bytes in total.
+    property writes_failing_after : Int32? = nil
     # When set, native transfers report no progress, like a device at EOF
     # that stays readable without a hangup.
     property? stuck = false
@@ -63,12 +68,12 @@ require "socket"
     private def native_nonblocking_read(ptr, size)
       @requests << size.to_i
       return 0 if stuck?
-      native_result(LibC.read(@fd, ptr, capped(size)))
+      native_result(LibC.read(@fd, ptr, capped(size)), write: false)
     end
 
     private def native_nonblocking_write(ptr, size)
       @requests << size.to_i
-      native_result(LibC.write(@fd, ptr, capped(size)))
+      native_result(LibC.write(@fd, ptr, capped(size)), write: true)
     end
 
     private def capped(size)
@@ -76,9 +81,9 @@ require "socket"
     end
 
     # Mirror libserialport: EAGAIN is no progress, other failures SP_ERR_FAIL.
-    private def native_result(count) : Int32
+    private def native_result(count, *, write : Bool) : Int32
       return 0 if stuck?
-      if failing?
+      if failing? || (write && writes_failing?)
         Errno.value = Errno::EIO
         return SerialPort::ReturnCode::ErrFail.value
       end
@@ -86,6 +91,7 @@ require "socket"
 
       @transferred += count
       failing_after.try { |total| self.failing = true if @transferred >= total }
+      writes_failing_after.try { |total| self.writes_failing = true if @transferred >= total }
       stuck_after.try { |total| self.stuck = true if @transferred >= total }
       count.to_i32
     end
@@ -119,6 +125,17 @@ require "socket"
     end
     cause = error.cause.should be_a(SerialPort::OSError)
     cause.os_error_code.should eq(Errno::EIO.value)
+  end
+
+  # Waits until the block holds, failing the spec if it does not within
+  # *limit*, so a spec can order steps on observed progress.
+  private def wait_until(limit : Time::Span = 2.seconds, & : -> Bool) : Nil
+    elapsed = Time::Span.zero
+    until yield
+      fail "Condition not met within #{limit}" if elapsed >= limit
+      sleep 1.millisecond
+      elapsed += 1.millisecond
+    end
   end
 
   private def deliver(writer : IO, data : String, after : Time::Span) : Nil
@@ -292,6 +309,11 @@ require "socket"
         port = PipePort.new(reader).tap(&.open(:read))
         port.failing_after = 2
         writer.write("ab".to_slice)
+        # Wakes the read waiting for more once "ab" armed the failure.
+        spawn do
+          wait_until { port.failing? }
+          writer.write("c".to_slice)
+        end
         port.read_up_to(4).should eq("ab".to_slice)
         error = expect_raises(SerialPort::OSError) { port.read_up_to(4) }
         error.os_error_code.should eq(Errno::EIO.value)
@@ -305,6 +327,11 @@ require "socket"
         port = PipePort.new(reader).tap(&.open(:read))
         port.failing_after = 2
         writer.write("ab".to_slice)
+        # Wakes the read waiting for more once "ab" armed the failure.
+        spawn do
+          wait_until { port.failing? }
+          writer.write("c".to_slice)
+        end
         # A finite timeout that never expires: the error, not time, ends it.
         expect_cut_short_by_eio("ab") { port.read_fully(4, 5.seconds) }
 
@@ -369,17 +396,20 @@ require "socket"
           result.send(ex)
         end
         remote.write("abc".to_slice)
-        sleep 20.milliseconds
+        wait_until { port.transferred >= 3 }
 
-        # The write makes progress, waits for space, then fails.
+        # The write fills the socket and waits for space, which the drain
+        # gives only once that progress armed the failure. Only writes fail,
+        # so the reader never meets the error.
+        port.writes_failing_after = port.transferred + 1
         spawn do
-          sleep 30.milliseconds
-          port.failing = true
+          wait_until { port.writes_failing? }
           buffer = Bytes.new(1 << 20)
           LibC.read(remote.fd, buffer, buffer.size)
         end
         port.write_up_to(Bytes.new(1 << 22, 1_u8)).should be > 0
-        port.failing = false
+        port.writes_failing_after = nil
+        port.writes_failing = false
 
         error = result.receive.should be_a(SerialPort::TransferTimeoutError)
         error.partial.should eq("abc".to_slice)
@@ -437,9 +467,15 @@ require "socket"
       IO.pipe do |reader, writer|
         port = PipePort.new(writer).tap(&.open(:write))
         fill(port)
-        # Fails right after the write's first progress, which the drain allows.
+        # The first drain lets the write progress, which arms the failure.
+        # Once armed, the second wakes the write if it refilled the pipe, so
+        # it does not wait out a whole suspension before failing.
         port.failing_after = port.transferred + 1
-        spawn { drain(reader) }
+        spawn do
+          drain(reader)
+          wait_until { port.failing? }
+          drain(reader)
+        end
         accepted = port.write_up_to(Bytes.new(256 * 1024))
         accepted.should be > 0
         accepted.should be < 256 * 1024
@@ -710,8 +746,12 @@ require "socket"
           poller_open = slot_poller(port).try { |poller| !poller_closed?(poller) } || false
         end
         expect_raises(SerialPort::ClosedError) { port.read_some(4) }
-        retiring.should be_true
-        poller_open.should be_true
+        # With one thread, the woken wait resumes only after the closing
+        # fiber's checks; with several, it may return first.
+        {% unless flag?(:preview_mt) %}
+          retiring.should be_true
+          poller_open.should be_true
+        {% end %}
         slot_poller(port).should be_nil
       end
     end
