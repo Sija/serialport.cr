@@ -346,7 +346,7 @@ module SerialPort
                   in .write? then Write
                   in .error? then Hangup
                   end
-          if index = watches.index { |(fd, _)| fd == target.fd }
+          if index = watches.index { |(watched, _)| watched == target.fd }
             watches[index] = {target.fd, watches[index][1] | watch}
           else
             watches << {target.fd, watch}
@@ -354,8 +354,8 @@ module SerialPort
         end
 
         # Watching a direction also reports errors and hangups.
-        watches.map! do |(fd, watch)|
-          {fd, watch & (Read | Write) == None ? watch : watch & ~Hangup}
+        watches.map! do |(descriptor, watch)|
+          {descriptor, watch & (Read | Write) == None ? watch : watch & ~Hangup}
         end
       end
 
@@ -513,11 +513,11 @@ module SerialPort
             changes = @changes.clear
 
             {true, false}.each do |deleting|
-              @watches.each do |(fd, watch)|
-                filter_changes(changes, fd, watch, Watch.find(watches, fd), deleting)
+              @watches.each do |(descriptor, watch)|
+                filter_changes(changes, descriptor, watch, Watch.find(watches, descriptor), deleting)
               end
-              watches.each do |(fd, watch)|
-                filter_changes(changes, fd, Watch::None, watch, deleting) if Watch.find(@watches, fd).none?
+              watches.each do |(descriptor, watch)|
+                filter_changes(changes, descriptor, Watch::None, watch, deleting) if Watch.find(@watches, descriptor).none?
               end
             end
 
@@ -637,16 +637,16 @@ module SerialPort
             watches = Watch.collect(targets, @next_watches)
             return if watches == @watches
 
-            @watches.each do |(fd, _)|
+            @watches.each do |(descriptor, _)|
               # A closed descriptor has already left the instance.
-              LibC.epoll_ctl(@io.fd, LibC::EPOLL_CTL_DEL, fd, nil) if Watch.find(watches, fd).none?
+              LibC.epoll_ctl(@io.fd, LibC::EPOLL_CTL_DEL, descriptor, nil) if Watch.find(watches, descriptor).none?
             end
-            watches.each do |(fd, watch)|
-              before = Watch.find(@watches, fd)
+            watches.each do |(descriptor, watch)|
+              before = Watch.find(@watches, descriptor)
               if before.none?
-                control(LibC::EPOLL_CTL_ADD, fd, mask(watch))
+                control(LibC::EPOLL_CTL_ADD, descriptor, mask(watch))
               elsif before != watch
-                control(LibC::EPOLL_CTL_MOD, fd, mask(watch))
+                control(LibC::EPOLL_CTL_MOD, descriptor, mask(watch))
               end
             end
             @watches, @next_watches = watches, @watches
