@@ -903,16 +903,24 @@ require "socket"
           elapsed = Time.measure { results = set.wait_result(150.milliseconds) }
           if results.empty?
             elapsed.should be >= 145.milliseconds
+
+            # Readiness still wakes the set after the error-only event.
+            deliver(data_writer, "b", 30.milliseconds)
+            elapsed = Time.measure do
+              set.wait_result(2.seconds)[data_port].rx_ready?.should be_true
+            end
+            elapsed.should be < 1.second
           else
             results[error_port].hangup?.should be_true
-          end
 
-          # Readiness still wakes the set after the error-only event.
-          deliver(data_writer, "b", 30.milliseconds)
-          elapsed = Time.measure do
-            set.wait_result(2.seconds)[data_port].rx_ready?.should be_true
+            # The hangup persists (as on Linux), so every later wait ends at
+            # once; readiness is still reported alongside it.
+            data_writer.write("b".to_slice)
+            data_writer.flush
+            results = set.wait_result(2.seconds)
+            results[error_port].hangup?.should be_true
+            results[data_port].rx_ready?.should be_true
           end
-          elapsed.should be < 1.second
           set.close
           data_port.close
           error_port.close
