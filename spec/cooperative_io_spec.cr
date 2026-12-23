@@ -685,10 +685,17 @@ require "socket"
 
     @@polls = Atomic(Int32).new(0)
 
-    # How many waits are listed in *port*'s slot, read under the registry
-    # lock that registration takes.
-    def self.waiter_count(port : Port) : Int32
-      @@lock.synchronize { port.readiness_slot.waiters.size }
+    # Cancels *port*'s waits, as `cancel` does, once each port of
+    # *registered* lists that many waits, checking and cancelling under one
+    # hold of the registry lock, so no wait can unregister in between.
+    # Returns whether it cancelled.
+    def self.cancel_once_registered(port : Port, registered : Hash(Port, Int32)) : Bool
+      @@lock.synchronize do
+        return false unless registered.all? { |(listed, count)| listed.readiness_slot.waiters.size == count }
+
+        cancel_locked(port)
+        true
+      end
     end
 
     # How many polling intervals waits have slept, in total.
@@ -1228,36 +1235,34 @@ require "socket"
         cancelled, other = live_owner, live_owner
         cancelled_at = Atomic(Bool).new(false)
         # Each fiber reports whether an event ended its wait. A wait that ends
-        # without one, after a capped suspension, waits again: the cancelled
-        # owner's until its cancel, the other owner's until 300 ms after it.
-        # The cancelled owner's suspensions run the full cap, so none ends
-        # between the registration check and the cancel.
+        # without one before the cancel waits again. The other owner stops
+        # after the wait that was registered at the cancel, which shows
+        # whether the cancel woke it.
         woke = Channel({SerialPort::Readiness::Owner, Bool}).new(3)
         {cancelled, cancelled, other}.each do |owner|
           spawn do
             target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
-            started, budget = Time.instant, 10.seconds
+            started = Time.instant
             event = false
             loop do
-              # Once the cancel is done, the other owner waits 300 ms more.
-              if owner == other && cancelled_at.get && budget > 300.milliseconds
-                started, budget = Time.instant, 300.milliseconds
-              end
-              left = budget - started.elapsed
+              left = 10.seconds - started.elapsed
               break if event || !left.positive?
 
-              event = SerialPort::Readiness.wait(target, owner == other ? Math.min(left, 50.milliseconds) : left)
+              event = SerialPort::Readiness.wait(target, left)
+              break if owner == other && cancelled_at.get
             end
             woke.send({owner, event})
           end
         end
-        # Cancel triggers only the waits registered by then.
-        wait_until { SerialPort::Readiness.waiter_count(cancelled.port) == 2 }
-        SerialPort::Readiness.cancel(cancelled.port)
+        # Cancel triggers only the waits registered by then, so it waits
+        # until all three are, checking under the same lock hold.
+        registered = {cancelled.port => 2, other.port => 1} of SerialPort::Port => Int32
+        wait_until { SerialPort::Readiness.cancel_once_registered(cancelled.port, registered) }
         cancelled_at.set(true)
-        woke.receive.should eq({cancelled, true})
-        woke.receive.should eq({cancelled, true})
-        woke.receive.should eq({other, false})
+        results = Array.new(3) { woke.receive }.map do |(owner, event)|
+          {owner == cancelled ? "cancelled" : "other", event}
+        end
+        results.tally.should eq({ {"cancelled", true} => 2, {"other", false} => 1 })
       end
     end
   end

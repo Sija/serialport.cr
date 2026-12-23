@@ -205,11 +205,13 @@ module SerialPort
     # registering later see the change. The descriptors they borrowed are
     # left untouched.
     def self.cancel(port : Port) : Nil
-      @@lock.synchronize do
-        slot = port.readiness_slot
-        slot.waiters.each(&.trigger)
-        retire_locked(slot)
-      end
+      @@lock.synchronize { cancel_locked(port) }
+    end
+
+    private def self.cancel_locked(port : Port) : Nil
+      slot = port.readiness_slot
+      slot.waiters.each(&.trigger)
+      retire_locked(slot)
     end
 
     # Ends *slot* for good: wakes the waits using it, which return `false`
