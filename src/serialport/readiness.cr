@@ -482,6 +482,10 @@ module SerialPort
           # waits, so a new event always reaches the event loop, without
           # retrieving events: on macOS, retrieving events from a kqueue
           # delays the next wakeup through the event loop by about 12 µs.
+          # Every delete comes before every add: the event loop sees the
+          # instance become readable only when its queue was empty, so a
+          # filter re-added (and ready) while another's old event is still
+          # queued would not wake it.
           #
           # Error-only watches stay registered: re-adding one fires at once on
           # a tty with buffered data. A wait including one retrieves pending
@@ -490,11 +494,13 @@ module SerialPort
             watches = Watch.for(targets)
             changes = @changes.clear
 
-            @watches.each do |fd, watch|
-              filter_changes(changes, fd, watch, watches.fetch(fd, Watch::None))
-            end
-            watches.each do |fd, watch|
-              filter_changes(changes, fd, Watch::None, watch) unless @watches.has_key?(fd)
+            {true, false}.each do |deleting|
+              @watches.each do |fd, watch|
+                filter_changes(changes, fd, watch, watches.fetch(fd, Watch::None), deleting)
+              end
+              watches.each do |fd, watch|
+                filter_changes(changes, fd, Watch::None, watch, deleting) unless @watches.has_key?(fd)
+              end
             end
 
             @watches = watches unless watches == @watches
@@ -542,13 +548,15 @@ module SerialPort
 
           # Appends the changes from *before* to *after* for one descriptor,
           # re-arming readiness filters that stay watched.
-          private def filter_changes(changes : Array(LibC::Kevent), fd : LibC::Int, before : Watch, after : Watch) : Nil
-            mode_before = read_mode(before)
-            mode_after = read_mode(after)
+          private def filter_changes(changes : Array(LibC::Kevent), fd : LibC::Int, before : Watch, after : Watch, deleting : Bool) : Nil
+            if deleting
+              changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_DELETE | LibC::EV_RECEIPT) if rearmed_read?(before, after) && read_mode(before)
+              changes << kevent(fd, LibC::EVFILT_WRITE, LibC::EV_DELETE | LibC::EV_RECEIPT) if before.write?
+              return
+            end
 
-            unless mode_before == :hangup && mode_after == :hangup
-              changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_DELETE | LibC::EV_RECEIPT) unless mode_before.nil?
-              case mode_after
+            if rearmed_read?(before, after)
+              case read_mode(after)
               when :level
                 changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_ADD | LibC::EV_RECEIPT)
               when :hangup
@@ -558,9 +566,12 @@ module SerialPort
                 changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_ADD | LibC::EV_CLEAR | LibC::EV_RECEIPT, NOTE_LOWAT, Int32::MAX)
               end
             end
-
-            changes << kevent(fd, LibC::EVFILT_WRITE, LibC::EV_DELETE | LibC::EV_RECEIPT) if before.write?
             changes << kevent(fd, LibC::EVFILT_WRITE, LibC::EV_ADD | LibC::EV_RECEIPT) if after.write?
+          end
+
+          # Whether the read filter changes: all but a hangup watch that stays.
+          private def rearmed_read?(before : Watch, after : Watch) : Bool
+            !(read_mode(before) == :hangup && read_mode(after) == :hangup)
           end
 
           private def read_mode(watch : Watch) : Symbol?

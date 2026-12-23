@@ -650,6 +650,34 @@ require "socket"
       end
     end
 
+    it "wakes at once for a descriptor ready before a wait that leaves another's event behind" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      IO.pipe do |first, first_writer|
+        IO.pipe do |second, second_writer|
+          port = TestPort.new.tap(&.open(:read))
+          owner = live_owner(port)
+          slot = SerialPort::Readiness::Slot.new
+          targets = StaticArray[
+            SerialPort::Readiness::Target.new(first.fd, :read, owner),
+            SerialPort::Readiness::Target.new(second.fd, :read, owner),
+          ]
+          # The wakeup for the second pipe leaves its event in the poller.
+          second_writer.write_byte(1_u8)
+          second_writer.flush
+          SerialPort::Readiness.wait_any(targets, 2.seconds, slot).should be_true
+          second.read_byte
+
+          first_writer.write_byte(1_u8)
+          first_writer.flush
+          elapsed = Time.measure { SerialPort::Readiness.wait_any(targets, 2.seconds, slot).should be_true }
+          elapsed.should be < 500.milliseconds
+          SerialPort::Readiness.close(slot)
+          port.close
+        end
+      end
+    end
+
     it "does not return early for events left from an earlier wait" do
       IO.pipe do |reader, writer|
         owner = live_owner
