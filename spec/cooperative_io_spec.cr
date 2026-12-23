@@ -2,6 +2,33 @@ require "./spec_helper"
 require "socket"
 
 {% if flag?(:unix) %}
+  lib LibPty
+    fun posix_openpt(flags : LibC::Int) : LibC::Int
+    fun grantpt(fd : LibC::Int) : LibC::Int
+    fun unlockpt(fd : LibC::Int) : LibC::Int
+    fun ptsname(fd : LibC::Int) : LibC::Char*
+  end
+
+  # Yields both ends of a raw pseudo-terminal, or `nil` without one.
+  private def with_pty(& : {IO::FileDescriptor, File}? ->) : Nil
+    master = LibPty.posix_openpt(LibC::O_RDWR)
+    if master < 0 || LibPty.grantpt(master) != 0 || LibPty.unlockpt(master) != 0
+      LibC.close(master) unless master < 0
+      return yield nil
+    end
+
+    # macOS refuses a nonblocking master until the terminal is open.
+    File.open(String.new(LibPty.ptsname(master)), "r+") do |terminal|
+      controller = IO::FileDescriptor.new(master)
+      begin
+        terminal.raw!
+        yield({controller, terminal})
+      ensure
+        controller.close
+      end
+    end
+  end
+
   # Routes the native nonblocking calls to one end of a pipe, so transfers
   # and waits use real descriptors and the real event loop.
   private class PipePort < TestPort
@@ -675,6 +702,36 @@ require "socket"
         end
         # At most one wakeup per polling interval.
         wakeups.should be <= 25
+        port.close
+      end
+    end
+
+    it "limits wakeups of an error-only wait on a tty receiving data" do
+      with_pty do |pty|
+        next pending!("No pseudo-terminal available") unless pty
+        controller, terminal = pty
+        port = PipePort.new(terminal).tap(&.open(:read))
+        feeding = true
+        spawn do
+          # Stays below the tty input buffer, so every byte arrives.
+          250.times do
+            break unless feeding
+            controller.write("x".to_slice)
+            controller.flush
+            sleep 1.millisecond
+          end
+        end
+
+        owner = SerialPort::Readiness::Owner.new(port, port.@open_generation)
+        descriptors = StaticArray[SerialPort::EventWait.descriptor(terminal.fd, :error)]
+        wakeups = 0
+        SerialPort::EventWait.poll_count(descriptors.to_slice, StaticArray[owner], 250.milliseconds, port.@readiness_slot) do
+          wakeups += 1
+        end
+        feeding = false
+        # Per 10 ms, at most a wakeup and the end of a quiet period, not a
+        # wakeup per arriving byte (about 390 without the quiet periods).
+        wakeups.should be <= 60
         port.close
       end
     end

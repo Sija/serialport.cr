@@ -2,6 +2,11 @@ module SerialPort
   # :nodoc:
   module EventWait
     {% if flag?(:unix) %}
+      # How long error-only watches stay out of a wait after a wakeup that
+      # found nothing. On macOS and the BSDs, data arriving on a tty wakes an
+      # error-only watch, which would otherwise wake the wait for each arrival.
+      ERROR_QUIET_INTERVAL = 10.milliseconds
+
       # Waits for *mask* on the borrowed descriptor, reusing the poller of the
       # owner's port. The block runs after every wakeup, before polling again,
       # to reject a replaced connection.
@@ -52,15 +57,21 @@ module SerialPort
         # Convert once. The budget starts after setup and rounds up to whole
         # milliseconds, so a sub-millisecond wait still gets one tick.
         deadline = Deadline.new(Timeout.to_ms(timeout).milliseconds) if timeout
+        error_only = descriptors.any? { |entry| entry.events & (LibPoll::POLLIN | LibPoll::POLLOUT) == 0 }
+        woke = false
+        quiet_until = nil
 
         loop do
           count = poll_now(descriptors)
           return count if count.positive?
 
+          # A wakeup that found nothing may come from an error-only watch.
+          quiet_until = Time.instant + ERROR_QUIET_INTERVAL if woke && error_only
           remaining = deadline.try(&.remaining?)
           return 0 if deadline && remaining.nil?
 
-          suspend(descriptors, owners, remaining, slot)
+          quiet = quiet_until.try { |instant| instant - Time.instant }.try { |span| span if span.positive? }
+          woke = suspend(descriptors, owners, remaining, slot, quiet)
           yield
         end
       end
@@ -76,7 +87,9 @@ module SerialPort
         end
       end
 
-      private def self.suspend(descriptors, owners : Indexable(Readiness::Owner), timeout : Time::Span?, slot : Readiness::Slot?) : Nil
+      # Returns `false` if the wait ended without any event. For *quiet*,
+      # error-only watches are left out and the wait ends after it at most.
+      private def self.suspend(descriptors, owners : Indexable(Readiness::Owner), timeout : Time::Span?, slot : Readiness::Slot?, quiet : Time::Span?) : Bool
         targets = Array(Readiness::Target).new(descriptors.size)
 
         descriptors.each_with_index do |entry, index|
@@ -85,9 +98,16 @@ module SerialPort
           targets << Readiness::Target.new(entry.fd, :read, owners[index]) if read
           targets << Readiness::Target.new(entry.fd, :write, owners[index]) if write
           # Errors have no readiness direction: watch for errors and hangups.
-          targets << Readiness::Target.new(entry.fd, :error, owners[index]) unless read || write
+          targets << Readiness::Target.new(entry.fd, :error, owners[index]) unless read || write || quiet
         end
 
+        if quiet
+          timeout = timeout ? Math.min(timeout, quiet) : quiet
+          if targets.empty?
+            sleep(timeout)
+            return false
+          end
+        end
         Readiness.wait_any(targets, timeout, slot)
       end
 
