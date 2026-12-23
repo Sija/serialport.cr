@@ -685,6 +685,12 @@ require "socket"
 
     @@polls = Atomic(Int32).new(0)
 
+    # How many waits are listed in *port*'s slot, read under the registry
+    # lock that registration takes.
+    def self.waiter_count(port : Port) : Int32
+      @@lock.synchronize { port.readiness_slot.waiters.size }
+    end
+
     # How many polling intervals waits have slept, in total.
     def self.polls : Int32
       @@polls.get
@@ -1220,23 +1226,35 @@ require "socket"
     it "wakes every wait of an owner on cancel, leaving other owners waiting" do
       IO.pipe do |reader, _|
         cancelled, other = live_owner, live_owner
-        woke = Channel(SerialPort::Readiness::Owner).new(3)
+        cancelled_at = Atomic(Bool).new(false)
+        # Each fiber reports whether an event ended its wait. A wait that ends
+        # without one, after a capped suspension, waits again: the cancelled
+        # owner's until its cancel, the other owner's until 300 ms after it.
+        # The cancelled owner's suspensions run the full cap, so none ends
+        # between the registration check and the cancel.
+        woke = Channel({SerialPort::Readiness::Owner, Bool}).new(3)
         {cancelled, cancelled, other}.each do |owner|
           spawn do
             target = SerialPort::Readiness::Target.new(reader.fd, :read, owner)
-            SerialPort::Readiness.wait(target, 300.milliseconds)
-            woke.send(owner)
+            deadline = Time.instant + 10.seconds
+            event = false
+            until event || Time.instant >= deadline
+              if owner == other && cancelled_at.get && deadline - Time.instant > 300.milliseconds
+                deadline = Time.instant + 300.milliseconds
+              end
+              slice = owner == other ? Math.min(deadline - Time.instant, 50.milliseconds) : deadline - Time.instant
+              event = SerialPort::Readiness.wait(target, slice)
+            end
+            woke.send({owner, event})
           end
         end
         # Cancel triggers only the waits registered by then.
-        wait_until { cancelled.port.@readiness_slot.@waiters.size == 2 }
+        wait_until { SerialPort::Readiness.waiter_count(cancelled.port) == 2 }
         SerialPort::Readiness.cancel(cancelled.port)
-        elapsed = Time.measure do
-          woke.receive.should eq(cancelled)
-          woke.receive.should eq(cancelled)
-        end
-        elapsed.should be < 200.milliseconds
-        woke.receive.should eq(other)
+        cancelled_at.set(true)
+        woke.receive.should eq({cancelled, true})
+        woke.receive.should eq({cancelled, true})
+        woke.receive.should eq({other, false})
       end
     end
   end
