@@ -1,6 +1,6 @@
 module SerialPort
   class Port
-    # Blocks until *count* bytes are received or the timeout expires. A timeout
+    # Waits until *count* bytes are received or the timeout expires. A timeout
     # raises `TransferTimeoutError` with the received bytes in its `partial`
     # property.
     def read_fully(count : Int32, timeout : Time::Span? = nil) : Bytes
@@ -37,7 +37,7 @@ module SerialPort
       read_fully?(count, timeout)
     end
 
-    # Blocks until *buffer* is full or the timeout expires. A timeout raises
+    # Waits until *buffer* is full or the timeout expires. A timeout raises
     # `TransferTimeoutError`; bytes already received remain in *buffer*.
     def read_fully(buffer : Bytes, timeout : Time::Span? = nil) : Int32
       read_fully?(buffer, timeout) ||
@@ -52,7 +52,7 @@ module SerialPort
       read_exactly_into?(buffer, timeout) { nil }
     end
 
-    # Blocks until all bytes are accepted or the timeout expires. A timeout
+    # Waits until all bytes are accepted or the timeout expires. A timeout
     # raises `TransferTimeoutError`. Use `drain` to wait for transmission.
     def write_fully(data : String | Bytes, timeout : Time::Span? = nil) : Int32
       unless write_fully?(data, timeout)

@@ -237,7 +237,7 @@ module SerialPort
       end
     {% end %}
 
-    # Blocks until all bytes are accepted or the timeout expires. Returns the accepted count.
+    # Waits until all bytes are accepted or the timeout expires. Returns the accepted count.
     def write_up_to(data : String | Bytes, timeout : Time::Span? = nil) : Int32
       ms = Timeout.transfer_ms(timeout)
 

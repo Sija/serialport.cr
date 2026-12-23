@@ -375,7 +375,7 @@ module SerialPort
       end
     end
 
-    # Blocks until an observed event or timeout. Returns an independent,
+    # Waits until an observed event or timeout. Returns an independent,
     # insertion-ordered identity-keyed hash of ports with observed events.
     # An empty hash means timeout. See `WaitStatus` for the event flags.
     # Hangup and error events can accompany readiness and occur even when
