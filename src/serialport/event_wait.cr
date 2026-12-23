@@ -57,32 +57,39 @@ module SerialPort
       # Each poll is nonblocking. Between polls only the calling fiber is
       # suspended, until a descriptor may be ready, so other fibers keep
       # running. poll overwrites revents on every call; fd and events are inputs.
+      #
+      # On macOS, polling a descriptor that is not ready right before
+      # suspending delays the next wakeup through the event loop by about
+      # 12 µs. Readiness watches are level-triggered, so the first check
+      # suspends instead and a ready descriptor ends that wait at once.
+      # Polling fallbacks sleep, so their waits poll first.
       def self.poll_count(descriptors : Array(LibPoll::Descriptor) | Slice(LibPoll::Descriptor), owners : Indexable(Readiness::Owner), timeout : Time::Span?, slot : Readiness::Slot? = nil, & : ->) : Int32
         # Convert once. The budget starts after setup and rounds up to whole
         # milliseconds, so a sub-millisecond wait still gets one tick.
         deadline = Deadline.new(Timeout.to_ms(timeout).milliseconds) if timeout
-        error_only = descriptors.any? do |entry|
-          entry.events & (LibPoll::POLLIN | LibPoll::POLLOUT) == 0
-        end
-
+        targets = targets_for(descriptors, owners)
+        quiet_targets = nil
+        error_only = targets.any?(&.interest.error?)
+        polled = !Readiness.watchable?(targets)
         woke = false
         quiet_until = nil
 
         loop do
-          count = poll_now(descriptors)
-          return count if count.positive?
+          if polled
+            count = poll_now(descriptors)
+            return count if count.positive?
 
-          # A wakeup that found nothing may come from an error-only watch.
-          quiet_until = Time.instant + ERROR_QUIET_INTERVAL if woke && error_only
+            # A wakeup that found nothing may come from an error-only watch.
+            quiet_until = Time.instant + ERROR_QUIET_INTERVAL if woke && error_only
+          end
 
           remaining = deadline.try(&.remaining?)
-          return 0 if deadline && remaining.nil?
+          return polled ? 0 : poll_now(descriptors) if deadline && remaining.nil?
 
-          quiet = quiet_until
-            .try { |instant| instant - Time.instant }
-            .try { |span| span if span.positive? }
-
-          woke = suspend(descriptors, owners, remaining, slot, quiet)
+          quiet = quiet_until.try { |instant| instant - Time.instant }.try { |span| span if span.positive? }
+          waited = quiet ? (quiet_targets ||= targets.reject(&.interest.error?)) : targets
+          woke = suspend(waited, remaining, slot, quiet)
+          polled = true
           yield
         end
       end
@@ -98,21 +105,24 @@ module SerialPort
         end
       end
 
-      # Returns `false` if the wait ended without any event. For *quiet*,
-      # error-only watches are left out and the wait ends after it at most.
-      private def self.suspend(descriptors, owners : Indexable(Readiness::Owner), timeout : Time::Span?, slot : Readiness::Slot?, quiet : Time::Span?) : Bool
+      # Targets for a wait on *descriptors*; descriptors with no readiness
+      # direction are watched for errors and hangups.
+      private def self.targets_for(descriptors, owners : Indexable(Readiness::Owner)) : Array(Readiness::Target)
         targets = Array(Readiness::Target).new(descriptors.size)
-
         descriptors.each_with_index do |entry, index|
           read = (entry.events & LibPoll::POLLIN) != 0
           write = (entry.events & LibPoll::POLLOUT) != 0
-
           targets << Readiness::Target.new(entry.fd, :read, owners[index]) if read
           targets << Readiness::Target.new(entry.fd, :write, owners[index]) if write
-          # Errors have no readiness direction: watch for errors and hangups.
-          targets << Readiness::Target.new(entry.fd, :error, owners[index]) unless read || write || quiet
+          targets << Readiness::Target.new(entry.fd, :error, owners[index]) unless read || write
         end
+        targets
+      end
 
+      # Returns `false` if the wait ended without any event. For *quiet*,
+      # *targets* leave out error-only watches and the wait ends after it
+      # at most.
+      private def self.suspend(targets : Array(Readiness::Target), timeout : Time::Span?, slot : Readiness::Slot?, quiet : Time::Span?) : Bool
         if quiet
           timeout = timeout ? Math.min(timeout, quiet) : quiet
           if targets.empty?

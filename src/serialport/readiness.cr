@@ -230,6 +230,12 @@ module SerialPort
       sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
     end
 
+    # Whether a wait on *targets* ends as soon as one may be ready, instead
+    # of polling at intervals.
+    def self.watchable?(targets : Indexable(Target)) : Bool
+      !Poller::SINGLE_TARGET || duplicable?(targets)
+    end
+
     # Whether a wait is over before it starts: an owner left its connection
     # or *slot* was closed.
     private def self.over?(targets : Indexable(Target), slot : Slot?) : Bool
