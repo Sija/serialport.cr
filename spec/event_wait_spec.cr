@@ -115,6 +115,14 @@ require "./spec_helper"
       entry.revents = 0_i16
       SerialPort::EventWait.status(entry).timeout?.should be_true
     end
+
+    it "raises poll failures other than an interruption" do
+      # An unmapped descriptor array makes poll fail with EFAULT everywhere.
+      entry = SerialPort::EventWait.descriptor(0, :rx_ready)
+      descriptors = Slice.new(Pointer(typeof(entry)).new(8_u64), 1)
+      error = expect_raises(SerialPort::OSError) { SerialPort::EventWait.poll_now(descriptors) }
+      error.os_error_code.should eq(Errno::EFAULT.value)
+    end
   end
 {% end %}
 

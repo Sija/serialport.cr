@@ -154,6 +154,40 @@ require "socket"
       end
     end
 
+    it "returns the shared empty slice when a timed read receives nothing" do
+      IO.pipe do |reader, _|
+        port = PipePort.new(reader).tap(&.open(:read))
+        {% for method in [:read_up_to, :read_some] %}
+          result = port.{{ method.id }}(8, 10.milliseconds)
+          result.should be_empty
+          result.to_unsafe.should eq(Bytes.empty.to_unsafe)
+        {% end %}
+        port.close
+      end
+    end
+
+    it "yields only the received prefix of a caller buffer, and nothing without data" do
+      IO.pipe do |reader, writer|
+        port = PipePort.new(reader).tap(&.open(:read))
+        {% for method in [:read_up_to, :read_some] %}
+          writer.write("ab".to_slice)
+          writer.flush
+          buffer = Bytes.new(4, 255_u8)
+          yielded = nil
+          count = port.{{ method.id }}(buffer, 20.milliseconds) do |prefix|
+            prefix.to_unsafe.should eq(buffer.to_unsafe)
+            yielded = prefix.dup
+          end
+          count.should eq(2)
+          yielded.should eq("ab".to_slice)
+          buffer.should eq(Bytes[97, 98, 255, 255])
+
+          port.{{ method.id }}(buffer, 10.milliseconds) { fail "yielded without data" }.should eq(0)
+        {% end %}
+        port.close
+      end
+    end
+
     it "assembles read_up_to from several deliveries, requesting only the remainder" do
       IO.pipe do |reader, writer|
         port = PipePort.new(reader).tap(&.open(:read))
