@@ -641,6 +641,38 @@ require "socket"
       end
     end
 
+    it "stops watching a descriptor that a reused poller's next wait leaves out" do
+      next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
+
+      IO.pipe do |first, first_writer|
+        IO.pipe do |second, _|
+          owner = live_owner
+          slot = SerialPort::Readiness::Slot.new
+          first_target = StaticArray[SerialPort::Readiness::Target.new(first.fd, :read, owner)]
+          second_target = StaticArray[SerialPort::Readiness::Target.new(second.fd, :read, owner)]
+
+          SerialPort::Readiness.wait_any(first_target, 10.milliseconds, slot).should be_false
+          poller = slot.@leases.first.@poller.should_not be_nil
+
+          # The first descriptor turns ready, but the next wait watches only
+          # the second: it must time out, on the same poller.
+          first_writer.write("x".to_slice)
+          first_writer.flush
+          woke = true
+          elapsed = Time.measure { woke = SerialPort::Readiness.wait_any(second_target, 50.milliseconds, slot) }
+          woke.should be_false
+          elapsed.should be >= 45.milliseconds
+          slot.@leases.first.@poller.should be(poller)
+
+          # Watched again, the ready descriptor ends the wait at once.
+          elapsed = Time.measure { SerialPort::Readiness.wait_any(first_target, 2.seconds, slot).should be_true }
+          elapsed.should be < 100.milliseconds
+          slot.@leases.first.@poller.should be(poller)
+          SerialPort::Readiness.close(slot)
+        end
+      end
+    end
+
     it "keeps a poller for each of two concurrent waits on a port" do
       next pending!("This event loop needs a duplicate of one descriptor") unless multi_target?
 
@@ -1046,4 +1078,57 @@ require "socket"
       end
     end
   end
+
+  {% if flag?(:linux) || flag?(:solaris) %}
+    describe SerialPort::Readiness::Poller, "on epoll" do
+      it "closes its cancel eventfd with the poller" do
+        poller = SerialPort::Readiness::Poller.new
+        cancel = poller.@cancel
+        LibC.fcntl(cancel, LibC::F_GETFD).should_not eq(-1)
+        poller.close
+        poller.@cancel.should eq(-1)
+        LibC.fcntl(cancel, LibC::F_GETFD).should eq(-1)
+        Errno.value.should eq(Errno::EBADF)
+      end
+
+      it "closes its cancel eventfd when collected, and never one it already closed" do
+        dropped = SerialPort::Readiness::Poller.new
+        cancel = dropped.@cancel
+        dropped.finalize
+        LibC.fcntl(cancel, LibC::F_GETFD).should eq(-1)
+        dropped.@io.close
+
+        # A descriptor that reuses the number survives a later collection.
+        closed = SerialPort::Readiness::Poller.new
+        closed.close
+        File.open(__FILE__) do |file|
+          closed.finalize
+          LibC.fcntl(file.fd, LibC::F_GETFD).should_not eq(-1)
+          file.read_byte.should_not be_nil
+        end
+      end
+
+      it "refuses a regular file, so a wait on one polls instead" do
+        File.open(__FILE__) do |file|
+          target = SerialPort::Readiness::Target.new(file.fd, :read, live_owner)
+          poller = SerialPort::Readiness::Poller.new
+          begin
+            error = expect_raises(SerialPort::OSError) { poller.arm(StaticArray[target]) }
+            error.os_error_code.should eq(Errno::EPERM.value)
+          ensure
+            poller.close
+          end
+
+          log = SerialPort::Log
+          level = log.level
+          begin
+            log.level = :error
+            SerialPort::Readiness.wait(target, 2.seconds).should be_true
+          ensure
+            log.level = level
+          end
+        end
+      end
+    end
+  {% end %}
 {% end %}
