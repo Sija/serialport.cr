@@ -89,6 +89,16 @@ require "socket"
     end
   end
 
+  # Expects the block's exact read to raise `IncompleteTransferError`, not
+  # a timeout, keeping *partial* and an `EIO` error as cause.
+  private def expect_cut_short_by_eio(partial : String, &) : Nil
+    error = expect_raises(SerialPort::IncompleteTransferError) { yield }
+    error.should_not be_a(SerialPort::TransferTimeoutError)
+    error.partial.should eq(partial.to_slice)
+    cause = error.cause.should be_a(SerialPort::OSError)
+    cause.os_error_code.should eq(Errno::EIO.value)
+  end
+
   private def deliver(writer : IO, data : String, after : Time::Span) : Nil
     spawn do
       sleep after
@@ -286,10 +296,7 @@ require "socket"
           writer.flush
         end
         # A finite timeout that never expires: the error, not time, ends it.
-        error = expect_raises(SerialPort::IncompleteTransferError) { port.read_fully(4, 5.seconds) }
-        error.partial.should eq("ab".to_slice)
-        cause = error.cause.should be_a(SerialPort::OSError)
-        cause.os_error_code.should eq(Errno::EIO.value)
+        expect_cut_short_by_eio("ab") { port.read_fully(4, 5.seconds) }
 
         # The error does not leak into a later timeout.
         port.failing = false
@@ -312,11 +319,7 @@ require "socket"
             sleep 20.milliseconds
             writer.close
           end
-          error = expect_raises(SerialPort::IncompleteTransferError) { port.read_fully(4, {{ timeout }}) }
-          error.should_not be_a(SerialPort::TransferTimeoutError)
-          error.partial.should eq("ab".to_slice)
-          cause = error.cause.should be_a(SerialPort::OSError)
-          cause.os_error_code.should eq(Errno::EIO.value)
+          expect_cut_short_by_eio("ab") { port.read_fully(4, {{ timeout }}) }
           port.close
         end
       end
@@ -333,11 +336,7 @@ require "socket"
             writer.write("c".to_slice)
             writer.flush
           end
-          error = expect_raises(SerialPort::IncompleteTransferError) { port.read_fully(4, {{ timeout }}) }
-          error.should_not be_a(SerialPort::TransferTimeoutError)
-          error.partial.should eq("ab".to_slice)
-          cause = error.cause.should be_a(SerialPort::OSError)
-          cause.os_error_code.should eq(Errno::EIO.value)
+          expect_cut_short_by_eio("ab") { port.read_fully(4, {{ timeout }}) }
           port.close
         end
       end
