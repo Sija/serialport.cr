@@ -60,6 +60,7 @@ module SerialPort
       if transferred.negative? || transferred >= expected
         raise ::ArgumentError.new("Transferred byte count must be nonnegative and less than expected")
       end
+
       if partial
         raise ::ArgumentError.new("Write failures cannot include partial read data") if operation.write?
         raise ::ArgumentError.new("Partial byte count must match transferred count") unless partial.size == transferred

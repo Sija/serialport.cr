@@ -19,7 +19,9 @@ module SerialPort
         single = StaticArray[descriptor(fd, mask)]
         descriptors = single.to_slice
         count = poll_count(descriptors, StaticArray[owner], timeout, owner.port.readiness_slot) { yield }
-        each_ready(descriptors, count) { |entry| return status(entry) }
+        each_ready(descriptors, count) do |entry|
+          return status(entry)
+        end
         WaitStatus::None
       end
 
@@ -27,7 +29,9 @@ module SerialPort
       def self.poll_status(fd : LibC::Int, mask : Event) : WaitStatus
         single = StaticArray[descriptor(fd, mask)]
         descriptors = single.to_slice
-        each_ready(descriptors, poll_now(descriptors)) { |entry| return status(entry) }
+        each_ready(descriptors, poll_now(descriptors)) do |entry|
+          return status(entry)
+        end
         WaitStatus::None
       end
 
@@ -57,7 +61,10 @@ module SerialPort
         # Convert once. The budget starts after setup and rounds up to whole
         # milliseconds, so a sub-millisecond wait still gets one tick.
         deadline = Deadline.new(Timeout.to_ms(timeout).milliseconds) if timeout
-        error_only = descriptors.any? { |entry| entry.events & (LibPoll::POLLIN | LibPoll::POLLOUT) == 0 }
+        error_only = descriptors.any? do |entry|
+          entry.events & (LibPoll::POLLIN | LibPoll::POLLOUT) == 0
+        end
+
         woke = false
         quiet_until = nil
 
@@ -67,10 +74,14 @@ module SerialPort
 
           # A wakeup that found nothing may come from an error-only watch.
           quiet_until = Time.instant + ERROR_QUIET_INTERVAL if woke && error_only
+
           remaining = deadline.try(&.remaining?)
           return 0 if deadline && remaining.nil?
 
-          quiet = quiet_until.try { |instant| instant - Time.instant }.try { |span| span if span.positive? }
+          quiet = quiet_until
+            .try { |instant| instant - Time.instant }
+            .try { |span| span if span.positive? }
+
           woke = suspend(descriptors, owners, remaining, slot, quiet)
           yield
         end
@@ -95,6 +106,7 @@ module SerialPort
         descriptors.each_with_index do |entry, index|
           read = (entry.events & LibPoll::POLLIN) != 0
           write = (entry.events & LibPoll::POLLOUT) != 0
+
           targets << Readiness::Target.new(entry.fd, :read, owners[index]) if read
           targets << Readiness::Target.new(entry.fd, :write, owners[index]) if write
           # Errors have no readiness direction: watch for errors and hangups.
@@ -118,7 +130,9 @@ module SerialPort
         descriptors.each_with_index do |entry, index|
           next if entry.revents.zero?
           raise_invalid_descriptor! if (entry.revents & LibPoll::POLLNVAL) != 0
+
           yield entry, index
+
           remaining -= 1
           return if remaining.zero?
         end

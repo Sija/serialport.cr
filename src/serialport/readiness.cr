@@ -165,21 +165,26 @@ module SerialPort
 
       lease = poller = nil
       registered = armed = false
+
       begin
         if slot
           return false unless claimed = acquire(slot, targets)
           lease, poller = claimed
           registered = !poller.nil?
         end
+
         poller ||= Poller.new.tap { |built| lease.try(&.poller = built) }
         poller.arm(targets)
         armed = true
+
         registered ||= register(poller, targets)
         return false unless registered
+
         poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
       rescue error : OSError
         # A port closed meanwhile can leave a stale descriptor: no fallback.
         return false unless targets.all?(&.owner.live?)
+
         fallback(timeout, error)
         true
       ensure
@@ -277,6 +282,7 @@ module SerialPort
     private def self.register(poller : Poller, targets : Indexable(Target)) : Bool
       @@lock.synchronize do
         return false unless targets.all?(&.owner.live?)
+
         register_locked(poller, targets)
         true
       end
@@ -292,6 +298,7 @@ module SerialPort
     private def self.unregister_locked(poller : Poller, targets : Indexable(Target)) : Nil
       targets.each do |target|
         next unless pollers = @@pending[target.owner.key]?
+
         pollers.delete(poller)
         @@pending.delete(target.owner.key) if pollers.empty?
       end
@@ -307,6 +314,7 @@ module SerialPort
 
       def self.for(targets : Indexable(Target)) : Hash(LibC::Int, Watch)
         watches = Hash(LibC::Int, Watch).new(Watch::None)
+
         targets.each do |target|
           watches[target.fd] |= case target.interest
                                 in .read?  then Read
@@ -314,8 +322,11 @@ module SerialPort
                                 in .error? then Hangup
                                 end
         end
+
         # Watching a direction also reports errors and hangups.
-        watches.transform_values! { |watch| watch & (Read | Write) == None ? watch : watch & ~Hangup }
+        watches.transform_values! do |watch|
+          watch & (Read | Write) == None ? watch : watch & ~Hangup
+        end
         watches
       end
     end
@@ -456,18 +467,21 @@ module SerialPort
           def arm(targets : Indexable(Target)) : Nil
             watches = Watch.for(targets)
             changes = @changes.clear
+
             @watches.each do |fd, watch|
               filter_changes(changes, fd, watch, watches.fetch(fd, Watch::None))
             end
             watches.each do |fd, watch|
               filter_changes(changes, fd, Watch::None, watch) unless @watches.has_key?(fd)
             end
+
             @watches = watches unless watches == @watches
             @hangups = watches.any? { |_, watch| watch.hangup? }
             return if changes.empty?
 
             receipts = @receipts
             (changes.size - receipts.size).times { receipts << LibC::Kevent.new }
+
             count = Poller.check!(LibC.kevent(@io.fd, changes.to_unsafe, changes.size, receipts.to_unsafe, changes.size, nil))
             count.times do |index|
               receipt = receipts.unsafe_fetch(index)
@@ -509,6 +523,7 @@ module SerialPort
           private def filter_changes(changes : Array(LibC::Kevent), fd : LibC::Int, before : Watch, after : Watch) : Nil
             mode_before = read_mode(before)
             mode_after = read_mode(after)
+
             unless mode_before == :hangup && mode_after == :hangup
               changes << kevent(fd, LibC::EVFILT_READ, LibC::EV_DELETE | LibC::EV_RECEIPT) unless mode_before.nil?
               case mode_after
