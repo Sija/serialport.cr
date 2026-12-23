@@ -78,6 +78,10 @@ module SerialPort
       CAPACITY = 2
 
       protected getter leases = [] of Lease
+      # Pollers of the waits in progress, kept or not, for `Readiness.close`.
+      protected getter waiters = [] of Poller
+      # Whether `Readiness.close` ended the slot; its waits end at once.
+      protected property? closed = false
 
       # One kept poller; a busy lease belongs to one waiter.
       class Lease
@@ -151,24 +155,25 @@ module SerialPort
     # Polling fallbacks return `true`: a target may be ready.
     def self.wait_any(targets : Indexable(Target), timeout : Time::Span?, slot : Slot? = nil) : Bool
       raise ::ArgumentError.new("No readiness targets") if targets.empty?
-      # Skip building a poller or sleeping for an owner known to be stale;
-      # `acquire` and `register` check again under the registry lock.
-      return false unless targets.all?(&.owner.live?)
+      # Skip building a poller or sleeping for an owner known to be stale or
+      # a closed slot; `acquire` and `register` check again under the lock.
+      return false if over?(targets, slot)
 
+      kept = slot
       if Poller::SINGLE_TARGET
         unless duplicable?(targets)
           sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
           return true
         end
-        slot = nil
+        kept = nil
       end
 
       lease = poller = nil
       registered = armed = false
 
       begin
-        if slot
-          return false unless claimed = acquire(slot, targets)
+        if kept
+          return false unless claimed = acquire(kept, targets)
           lease, poller = claimed
           registered = !poller.nil?
         end
@@ -177,7 +182,7 @@ module SerialPort
         poller.arm(targets)
         armed = true
 
-        registered ||= register(poller, targets)
+        registered ||= register(poller, targets, slot)
         return false unless registered
 
         poller.wait(timeout ? Math.min(timeout, MAX_SUSPENSION) : MAX_SUSPENSION)
@@ -188,7 +193,7 @@ module SerialPort
         fallback(timeout, error)
         true
       ensure
-        finish(poller, targets, lease, registered: registered, armed: armed)
+        finish(poller, targets, slot, lease, registered: registered, armed: armed)
       end
     end
 
@@ -203,9 +208,15 @@ module SerialPort
       end
     end
 
-    # Closes the pollers kept in *slot*, each once no wait is using it.
-    def self.retire(slot : Slot) : Nil
-      @@lock.synchronize { retire_locked(slot) }
+    # Ends *slot* for good: wakes the waits using it, which return `false`
+    # like waits of a stale owner, as does every later wait with it, and
+    # closes its pollers, each once no wait is using it.
+    def self.close(slot : Slot) : Nil
+      @@lock.synchronize do
+        slot.closed = true
+        slot.waiters.each(&.trigger)
+        retire_locked(slot)
+      end
     end
 
     # Sleeps for at most `FALLBACK_INTERVAL`, when no poller can be used.
@@ -217,6 +228,12 @@ module SerialPort
         end
       end
       sleep(timeout ? Math.min(timeout, FALLBACK_INTERVAL) : FALLBACK_INTERVAL)
+    end
+
+    # Whether a wait is over before it starts: an owner left its connection
+    # or *slot* was closed.
+    private def self.over?(targets : Indexable(Target), slot : Slot?) : Bool
+      !targets.all?(&.owner.live?) || (slot.nil? ? false : slot.closed?)
     end
 
     # Whether a duplicate can watch *targets*: one direction of one
@@ -234,6 +251,8 @@ module SerialPort
     # its cancel event does not depend on what it watches.
     private def self.acquire(slot : Slot, targets : Indexable(Target)) : {Slot::Lease?, Poller?}?
       @@lock.synchronize do
+        return if slot.closed?
+
         unless targets.all?(&.owner.live?)
           # Pollers built for a connection that ended are of no further use.
           slot.leases.each { |lease| lease.discard unless lease.busy? || lease.owners.all?(&.live?) }
@@ -242,7 +261,7 @@ module SerialPort
 
         return {nil, nil} unless lease = slot.claim(targets)
         poller = lease.poller
-        register_locked(poller, targets) if poller
+        register_locked(poller, targets, slot) if poller
         {lease, poller}
       end
     end
@@ -252,10 +271,10 @@ module SerialPort
     # meanwhile, was triggered (its cancel event stays pending), or serves an
     # owner that left its connection: a close that found the lease idle
     # cannot retire a poller built after it. A temporary poller is closed.
-    private def self.finish(poller : Poller?, targets : Indexable(Target), lease : Slot::Lease?, *, registered : Bool, armed : Bool) : Nil
+    private def self.finish(poller : Poller?, targets : Indexable(Target), slot : Slot?, lease : Slot::Lease?, *, registered : Bool, armed : Bool) : Nil
       if registered || lease
         @@lock.synchronize do
-          unregister_locked(poller, targets) if poller && registered
+          unregister_locked(poller, targets, slot) if poller && registered
           if lease
             lease.busy = false
             if !armed || lease.retiring? || lease.poller.try(&.triggered?) || !lease.owners.all?(&.live?)
@@ -278,24 +297,27 @@ module SerialPort
       end
     end
 
-    # Returns `false`, registering nothing, if an owner's connection changed.
-    private def self.register(poller : Poller, targets : Indexable(Target)) : Bool
+    # Returns `false`, registering nothing, if an owner's connection changed
+    # or *slot* was closed.
+    private def self.register(poller : Poller, targets : Indexable(Target), slot : Slot?) : Bool
       @@lock.synchronize do
-        return false unless targets.all?(&.owner.live?)
+        return false if over?(targets, slot)
 
-        register_locked(poller, targets)
+        register_locked(poller, targets, slot)
         true
       end
     end
 
-    private def self.register_locked(poller : Poller, targets : Indexable(Target)) : Nil
+    private def self.register_locked(poller : Poller, targets : Indexable(Target), slot : Slot?) : Nil
+      slot.waiters << poller if slot
       targets.each do |target|
         pollers = @@pending[target.owner.key] ||= [] of Poller
         pollers << poller unless pollers.includes?(poller)
       end
     end
 
-    private def self.unregister_locked(poller : Poller, targets : Indexable(Target)) : Nil
+    private def self.unregister_locked(poller : Poller, targets : Indexable(Target), slot : Slot?) : Nil
+      slot.waiters.delete(poller) if slot
       targets.each do |target|
         next unless pollers = @@pending[target.owner.key]?
 

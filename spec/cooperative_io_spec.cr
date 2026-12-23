@@ -442,6 +442,28 @@ require "socket"
       end
     end
 
+    {% for ports in [1, 2] %}
+      it "wakes a wait on {{ ports }} port(s) when another fiber closes the set" do
+        IO.pipe do |first_reader, _|
+          IO.pipe do |second_reader, _|
+            ports = [first_reader, second_reader].first({{ ports }}).map { |reader| PipePort.new(reader).tap(&.open(:read)) }
+            set = SerialPort::EventSet.new
+            ports.each { |port| set.add(port, :rx_ready) }
+            spawn do
+              sleep 30.milliseconds
+              set.close
+            end
+            elapsed = Time.measure do
+              expect_raises(SerialPort::ClosedError, "Event set is closed") { set.wait_result(3.seconds) }
+            end
+            elapsed.should be < 500.milliseconds
+            slot_pollers(set).should be_empty
+            ports.each(&.close)
+          end
+        end
+      end
+    {% end %}
+
     it "closes the set when a registered port closes during an indefinite wait" do
       IO.pipe do |first, _|
         IO.pipe do |second, _|

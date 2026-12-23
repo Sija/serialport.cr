@@ -269,7 +269,8 @@ module SerialPort
       {% if flag?(:unix) %}
         @descriptors = [] of LibPoll::Descriptor
         @closed = true
-        Readiness.retire(@readiness_slot)
+        # Wakes a wait on this set from another fiber; it raises `ClosedError`.
+        Readiness.close(@readiness_slot)
       {% else %}
         LibSerialPort.free_event_set(@ptr)
         @ptr = Pointer(LibSerialPort::EventSet).null
