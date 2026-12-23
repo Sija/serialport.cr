@@ -662,17 +662,23 @@ module SerialPort
           # without closing leaves one to the collector. The instance closes
           # itself; the cancel eventfd is a plain descriptor.
           def finalize
-            LibC.close(@cancel) unless @cancel == -1
+            close_cancel
           end
 
           def close : Nil
-            LibC.close(@cancel) unless @cancel == -1
-            @cancel = -1
+            close_cancel
             begin
               @io.close
             rescue
               # The instance is private; a failed close cannot affect any port.
             end
+          end
+
+          # Closes the cancel eventfd at most once, so a later close or
+          # collection cannot close a descriptor that reused its number.
+          private def close_cancel : Nil
+            cancel, @cancel = @cancel, -1
+            LibC.close(cancel) unless cancel == -1
           end
 
           # Retrieves pending events without waiting. Returns whether any was.
