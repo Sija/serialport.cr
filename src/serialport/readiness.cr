@@ -629,6 +629,13 @@ module SerialPort
             LibC.write(@cancel, pointerof(value), sizeof(UInt64))
           end
 
+          # Slots keep pollers between waits, so a port or event set dropped
+          # without closing leaves one to the collector. The instance closes
+          # itself; the cancel eventfd is a plain descriptor.
+          def finalize
+            LibC.close(@cancel) unless @cancel == -1
+          end
+
           def close : Nil
             LibC.close(@cancel) unless @cancel == -1
             @cancel = -1
